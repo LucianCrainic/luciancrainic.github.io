@@ -1,0 +1,274 @@
+---
+import { ArrowRight, CalendarDays, Clock3, Sparkles } from '@lucide/astro';
+import BlogDefaultArtwork from '@/components/illustrations/BlogDefaultArtwork.astro';
+import Media from '@/components/media/Media.astro';
+import { getBlogCategoryLabel, getBlogCoverSource } from '@/lib/blog';
+import { formatDate } from '@/lib/utils/date';
+import type { BlogPostSummary } from '@/types/blog';
+
+interface Props {
+  post: BlogPostSummary;
+  featured?: boolean;
+  headingLevel?: 2 | 3;
+  categoryLabel?: string;
+}
+
+const { post, featured = false, headingLevel = 3, categoryLabel } = Astro.props;
+const Heading = headingLevel === 2 ? 'h2' : 'h3';
+const updatedIsDifferent =
+  post.updated &&
+  post.updated.toISOString().slice(0, 10) !== post.published.toISOString().slice(0, 10);
+const coverSrc = getBlogCoverSource(post.cover);
+---
+
+<article
+  class:list={['blog-card', { 'blog-card--featured': featured }]}
+  data-blog-card
+  data-search={[post.title, post.description, post.category, ...post.tags]
+    .join(' ')
+    .toLocaleLowerCase()}
+  data-category={post.category}
+  data-tags={post.tags.map((tag) => tag.toLocaleLowerCase()).join('|')}
+  data-featured={String(post.featured)}
+  data-component-id={`article:${post.slug}`}
+>
+  <span class="blog-card__trace-label mono" aria-hidden="true">note → published</span>
+
+  <div class="blog-card__meta">
+    <span class="badge badge--accent">{categoryLabel ?? getBlogCategoryLabel(post.category)}</span>
+    {
+      post.featured && (
+        <span class="badge">
+          <Sparkles aria-hidden="true" size={12} />
+          Featured
+        </span>
+      )
+    }
+  </div>
+
+  <div class="blog-card__art" aria-hidden={coverSrc ? undefined : 'true'}>
+    {
+      coverSrc ? (
+        <Media
+          src={coverSrc}
+          alt={post.coverAlt}
+          width={1280}
+          height={720}
+          aspectRatio="16 / 9"
+          fallbackSrc="/images/artwork/blog-default.svg"
+          objectFit="cover"
+          maxHeight="8.5rem"
+        />
+      ) : (
+        <BlogDefaultArtwork category={post.category} />
+      )
+    }
+  </div>
+
+  <div class="blog-card__body">
+    <p class="blog-card__index mono" aria-hidden="true">
+      /{post.slug.replaceAll('-', '_')}
+    </p>
+    <Heading class="blog-card__title"><a href={post.url}>{post.title}</a></Heading>
+    <p class="blog-card__description">{post.description}</p>
+  </div>
+
+  <div class="blog-card__tags" aria-label="Article tags">
+    {post.tags.slice(0, featured ? 5 : 4).map((tag) => <span class="tag">#{tag}</span>)}
+  </div>
+
+  <div class="blog-card__footer">
+    <div class="blog-card__dates">
+      <span>
+        <CalendarDays aria-hidden="true" size={14} />
+        <time datetime={post.published.toISOString()}>{formatDate(post.published)}</time>
+      </span>
+      <span>
+        <Clock3 aria-hidden="true" size={14} />
+        {post.readingTime.text}
+      </span>
+      {updatedIsDifferent && <span>Updated {formatDate(post.updated!)}</span>}
+    </div>
+    <a class="text-link" href={post.url}>
+      Read article <ArrowRight aria-hidden="true" size={15} />
+    </a>
+  </div>
+
+  <span class="blog-card__coordinate mono" aria-hidden="true">article://{post.slug}</span>
+</article>
+
+<style>
+  .blog-card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 22rem;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    flex-direction: column;
+    transition:
+      transform var(--duration),
+      border-color var(--duration),
+      box-shadow var(--duration);
+  }
+
+  .blog-card::before {
+    position: absolute;
+    top: -1px;
+    left: 1.25rem;
+    width: 3rem;
+    height: 2px;
+    transform: scaleX(0.38);
+    transform-origin: left;
+    background: var(--accent);
+    content: '';
+    transition: transform var(--duration);
+  }
+
+  .blog-card:hover,
+  .blog-card:focus-within {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-3px);
+  }
+
+  .blog-card:hover::before,
+  .blog-card:focus-within::before {
+    transform: scaleX(1);
+  }
+
+  .blog-card__trace-label {
+    position: absolute;
+    top: 1rem;
+    right: 1.25rem;
+    transform: translateY(-0.2rem);
+    color: var(--accent-text);
+    font-size: 0.56rem;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity var(--duration-fast),
+      transform var(--duration-fast);
+  }
+
+  .blog-card:hover .blog-card__trace-label,
+  .blog-card:focus-within .blog-card__trace-label {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  .blog-card__meta,
+  .blog-card__tags,
+  .blog-card__dates,
+  .blog-card__footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .blog-card__body {
+    margin-block: 1.1rem 1rem;
+  }
+
+  .blog-card__art {
+    margin-top: 1rem;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+  }
+
+  .blog-card__art :global(svg) {
+    max-height: 8.5rem;
+  }
+
+  .blog-card__index {
+    margin: 0 0 0.6rem;
+    overflow: hidden;
+    color: var(--text-faint);
+    font-size: 0.64rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .blog-card__title {
+    margin: 0;
+    font-size: clamp(1.28rem, 3vw, 1.65rem);
+    letter-spacing: -0.035em;
+    line-height: 1.24;
+    text-wrap: balance;
+  }
+
+  .blog-card__title a {
+    text-decoration: none;
+  }
+
+  .blog-card__title a:hover {
+    color: var(--accent-text);
+  }
+
+  .blog-card__description {
+    display: -webkit-box;
+    margin: 0.75rem 0 0;
+    overflow: hidden;
+    color: var(--text-soft);
+    font-size: 0.9rem;
+    line-height: 1.65;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .blog-card__tags {
+    margin-bottom: 1.2rem;
+  }
+
+  .blog-card__footer {
+    align-items: end;
+    justify-content: space-between;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+    margin-top: auto;
+  }
+
+  .blog-card__dates {
+    color: var(--text-faint);
+    font-size: 0.68rem;
+  }
+
+  .blog-card__dates span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .blog-card[hidden] {
+    display: none;
+  }
+
+  .blog-card__coordinate {
+    display: none;
+    margin-top: 0.65rem;
+    overflow: hidden;
+    color: var(--text-faint);
+    font-size: 0.54rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(html[data-lab-mode='true']) .blog-card__coordinate {
+    display: block;
+  }
+
+  @media (max-width: 26rem) {
+    .blog-card__trace-label {
+      display: none;
+    }
+
+    .blog-card__footer {
+      align-items: start;
+      flex-direction: column;
+    }
+  }
+</style>

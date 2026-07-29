@@ -1,0 +1,291 @@
+---
+import { ListFilter, Search, Sparkles, X } from '@lucide/astro';
+import type { BlogCategoryDefinition, BlogPostSummary, BlogTaxonomy } from '@/types/blog';
+
+interface Props {
+  posts: BlogPostSummary[];
+  taxonomy: BlogTaxonomy;
+  categories: BlogCategoryDefinition[];
+}
+
+const { posts, taxonomy, categories } = Astro.props;
+const categoryLabel = new Map(categories.map((category) => [category.id, category.label]));
+---
+
+<section class="blog-filter surface" aria-labelledby="blog-search-label" data-blog-filter>
+  <div class="blog-filter__controls">
+    <label class="search-field">
+      <span id="blog-search-label">Search articles</span>
+      <span class="input-shell">
+        <Search aria-hidden="true" size={17} />
+        <input
+          type="search"
+          name="q"
+          placeholder="Title, topic, or keyword…"
+          autocomplete="off"
+          data-blog-search
+        />
+      </span>
+    </label>
+
+    <label>
+      <span>Category</span>
+      <select name="category" data-blog-select>
+        <option value="">All categories</option>
+        {
+          taxonomy.categories.map((category) => (
+            <option value={category.id}>
+              {categoryLabel.get(category.id as never) ?? category.label} ({category.count})
+            </option>
+          ))
+        }
+      </select>
+    </label>
+
+    <label>
+      <span>Tag</span>
+      <select name="tag" data-blog-select>
+        <option value="">All tags</option>
+        {
+          taxonomy.tags.map((tag) => (
+            <option value={tag.id}>
+              #{tag.label} ({tag.count})
+            </option>
+          ))
+        }
+      </select>
+    </label>
+
+    <label class="featured-toggle">
+      <input type="checkbox" name="featured" data-blog-featured />
+      <span aria-hidden="true"><Sparkles size={15} /></span>
+      Featured only
+    </label>
+  </div>
+
+  <div class="blog-filter__status">
+    <p aria-live="polite" aria-atomic="true">
+      <ListFilter aria-hidden="true" size={15} />
+      <span data-blog-result-count>{posts.length} articles</span>
+    </p>
+    <button type="button" data-blog-clear hidden>
+      <X aria-hidden="true" size={14} />
+      Clear filters
+    </button>
+  </div>
+</section>
+
+<script>
+  function initializeBlogFilters() {
+    const root = document.querySelector<HTMLElement>('[data-blog-filter]');
+    if (!root || root.dataset.initialized === 'true') return;
+    root.dataset.initialized = 'true';
+
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-blog-card]')];
+    const search = root.querySelector<HTMLInputElement>('[data-blog-search]');
+    const category = root.querySelector<HTMLSelectElement>('select[name="category"]');
+    const tag = root.querySelector<HTMLSelectElement>('select[name="tag"]');
+    const featured = root.querySelector<HTMLInputElement>('[data-blog-featured]');
+    const result = root.querySelector<HTMLElement>('[data-blog-result-count]');
+    const clear = root.querySelector<HTMLButtonElement>('[data-blog-clear]');
+    const empty = document.querySelector<HTMLElement>('[data-blog-empty]');
+    if (!search || !category || !tag || !featured || !result) return;
+
+    const restore = () => {
+      const params = new URLSearchParams(window.location.search);
+      search.value = params.get('q') ?? '';
+      category.value = params.get('category') ?? '';
+      tag.value = params.get('tag') ?? '';
+      featured.checked = params.get('featured') === '1';
+    };
+
+    const apply = (write = true) => {
+      const q = search.value.trim().toLocaleLowerCase();
+      const chosenCategory = category.value;
+      const chosenTag = tag.value.toLocaleLowerCase();
+      let visible = 0;
+      cards.forEach((card) => {
+        const matches =
+          (!q || (card.dataset.search ?? '').includes(q)) &&
+          (!chosenCategory || card.dataset.category === chosenCategory) &&
+          (!chosenTag || (card.dataset.tags ?? '').split('|').includes(chosenTag)) &&
+          (!featured.checked || card.dataset.featured === 'true');
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      result.textContent = `${visible} ${visible === 1 ? 'article' : 'articles'}`;
+      if (empty) empty.hidden = visible > 0;
+      const active = Boolean(q || chosenCategory || chosenTag || featured.checked);
+      if (clear) clear.hidden = !active;
+
+      if (write) {
+        const params = new URLSearchParams();
+        if (q) params.set('q', search.value.trim());
+        if (chosenCategory) params.set('category', chosenCategory);
+        if (chosenTag) params.set('tag', tag.value);
+        if (featured.checked) params.set('featured', '1');
+        const query = params.toString();
+        history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+      }
+    };
+
+    restore();
+    apply(false);
+    let timer: number | undefined;
+    search.addEventListener('input', () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => apply(), 120);
+    });
+    category.addEventListener('change', () => apply());
+    tag.addEventListener('change', () => apply());
+    featured.addEventListener('change', () => apply());
+    clear?.addEventListener('click', () => {
+      search.value = '';
+      category.value = '';
+      tag.value = '';
+      featured.checked = false;
+      apply();
+      search.focus();
+    });
+    window.addEventListener('popstate', () => {
+      restore();
+      apply(false);
+    });
+  }
+
+  initializeBlogFilters();
+  document.addEventListener('astro:page-load', initializeBlogFilters);
+</script>
+
+<style>
+  .blog-filter {
+    padding: 1rem;
+  }
+
+  .blog-filter__controls {
+    display: grid;
+    grid-template-columns: minmax(14rem, 1fr) repeat(2, minmax(9rem, 0.4fr)) auto;
+    align-items: end;
+    gap: 0.75rem;
+  }
+
+  label > span:first-child,
+  .search-field > span:first-child {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: var(--text-soft);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .input-shell {
+    display: flex !important;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    margin: 0 !important;
+    background: var(--page);
+    color: var(--text-faint);
+  }
+
+  input[type='search'] {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.83rem;
+  }
+
+  select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 1.8rem 0 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--page);
+    color: var(--text);
+    font-size: 0.78rem;
+  }
+
+  .featured-toggle {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.72rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--page);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .featured-toggle > span {
+    display: flex !important;
+    margin: 0 !important;
+    color: var(--accent-text);
+  }
+
+  .featured-toggle input {
+    accent-color: var(--accent);
+  }
+
+  .blog-filter__status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--border);
+    margin-top: 1rem;
+  }
+
+  .blog-filter__status p {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 0.72rem;
+  }
+
+  .blog-filter__status button {
+    display: inline-flex;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.45rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--accent-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  @media (max-width: 55rem) {
+    .blog-filter__controls {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .search-field {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 30rem) {
+    .blog-filter__controls {
+      grid-template-columns: 1fr;
+    }
+
+    .search-field {
+      grid-column: auto;
+    }
+  }
+</style>
