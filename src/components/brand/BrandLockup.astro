@@ -1,0 +1,117 @@
+---
+import Logo from './Logo.astro';
+
+interface Props {
+  /** Pass the configured public display name; do not hard-code it here. */
+  displayName: string;
+  /** Omit href for a non-link identity treatment. */
+  href?: string;
+  mode?: 'compact' | 'hero' | 'footer';
+  markOnly?: boolean;
+  animated?: boolean;
+  muted?: boolean;
+  /** Accessible label for a mark-only instance. */
+  label?: string;
+  class?: string;
+}
+
+const {
+  displayName,
+  href,
+  mode = 'compact',
+  markOnly = false,
+  animated = false,
+  muted = false,
+  label = href === '/' ? `${displayName} — Home` : displayName,
+  class: className = ''
+} = Astro.props;
+const logoIsDecorative = !markOnly || Boolean(href);
+const lockupClass = ['brand-lockup', className].filter(Boolean).join(' ');
+---
+
+{
+  href ? (
+    <a
+      class={lockupClass}
+      href={href}
+      data-brand-mode={mode}
+      aria-label={markOnly ? label : undefined}
+    >
+      <Logo
+        decorative={logoIsDecorative}
+        animated={animated}
+        variant={muted ? 'muted' : 'default'}
+        size="var(--brand-mark-size)"
+      />
+      {!markOnly && <span class="brand-lockup__name">{displayName}</span>}
+    </a>
+  ) : (
+    <div class={lockupClass} data-brand-mode={mode}>
+      <Logo
+        decorative={!markOnly}
+        label={label}
+        animated={animated}
+        variant={muted ? 'muted' : 'default'}
+        size="var(--brand-mark-size)"
+      />
+      {!markOnly && <span class="brand-lockup__name">{displayName}</span>}
+    </div>
+  )
+}
+
+<style>
+  .brand-lockup {
+    --brand-mark-size: 1.85rem;
+
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.7rem;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .brand-lockup__name {
+    overflow: hidden;
+    font-size: 0.9rem;
+    font-weight: 720;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .brand-lockup[data-brand-mode='hero'] {
+    --brand-mark-size: clamp(3.2rem, 8vw, 5.25rem);
+
+    align-items: flex-end;
+    gap: clamp(0.85rem, 2vw, 1.4rem);
+  }
+
+  .brand-lockup[data-brand-mode='hero'] .brand-lockup__name {
+    font-size: clamp(1.45rem, 4vw, 2.8rem);
+    letter-spacing: -0.045em;
+  }
+
+  .brand-lockup[data-brand-mode='footer'] {
+    --brand-mark-size: 2.1rem;
+  }
+
+  .brand-lockup[data-brand-mode='footer'] .brand-lockup__name {
+    font-size: 1rem;
+  }
+
+  .brand-lockup:is(a):hover .brand-lockup__name {
+    color: var(--accent-text, var(--text));
+  }
+
+  @media (max-width: 24rem) {
+    .brand-lockup[data-brand-mode='compact'] {
+      gap: 0.5rem;
+    }
+
+    .brand-lockup[data-brand-mode='compact'] .brand-lockup__name {
+      max-width: 9.5rem;
+    }
+  }
+</style>
