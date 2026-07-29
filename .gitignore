@@ -1,0 +1,10 @@
+node_modules/
+.astro/
+dist/
+.env
+.DS_Store
+playwright-report/
+test-results/
+coverage/
+src/generated/.github-cache.json
+public/cv/*.tmp
