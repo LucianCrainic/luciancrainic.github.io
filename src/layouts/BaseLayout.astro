@@ -1,0 +1,169 @@
+---
+import Footer from '@/components/layout/Footer.astro';
+import Header from '@/components/layout/Header.astro';
+import InteractionShell from '@/components/interactions/InteractionShell.astro';
+import { loadSiteConfig } from '@/lib/config';
+import '@/styles/global.css';
+
+interface ArticleMeta {
+  published?: string | Date;
+  updated?: string | Date;
+  tags?: string[];
+}
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  imageAlt?: string;
+  type?: 'website' | 'article' | 'profile';
+  noindex?: boolean;
+  article?: ArticleMeta;
+  structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
+  bodyClass?: string;
+}
+
+const config = loadSiteConfig();
+const displayName = config.identity.display_name;
+const fullName = config.identity.full_name;
+const {
+  title,
+  description = config.site.description,
+  image = config.media.social_preview.src,
+  imageAlt = config.media.social_preview.alt,
+  type = 'website',
+  noindex = false,
+  article,
+  structuredData,
+  bodyClass
+} = Astro.props;
+
+const pageTitle = title ? `${title} · ${displayName}` : `${displayName} · ${config.site.title}`;
+const canonical = new URL(Astro.url.pathname, config.site.site_url).toString();
+const socialImage = new URL(image, config.site.site_url).toString();
+const defaultStructuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: fullName,
+    url: config.site.site_url,
+    jobTitle: config.identity.primary_role,
+    description: config.profile.short_bio,
+    sameAs: [config.social.github, config.social.linkedin].filter(Boolean)
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: displayName,
+    url: config.site.site_url,
+    description: config.site.description,
+    inLanguage: config.site.language
+  }
+];
+const jsonLd = structuredData
+  ? [
+      ...defaultStructuredData,
+      ...(Array.isArray(structuredData) ? structuredData : [structuredData])
+    ]
+  : defaultStructuredData;
+---
+
+<!doctype html>
+<html lang={config.site.language} data-motion={config.theme.motion}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111316" media="(prefers-color-scheme: dark)" />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${displayName} blog`}
+      href="/rss.xml"
+    />
+
+    <meta property="og:type" content={type} />
+    <meta property="og:site_name" content={displayName} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={socialImage} />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={socialImage} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+    {
+      type === 'article' && article?.published && (
+        <meta
+          property="article:published_time"
+          content={new Date(article.published).toISOString()}
+        />
+      )
+    }
+    {
+      type === 'article' && article?.updated && (
+        <meta property="article:modified_time" content={new Date(article.updated).toISOString()} />
+      )
+    }
+    {
+      type === 'article' &&
+        article?.tags?.map((tag) => <meta property="article:tag" content={tag} />)
+    }
+
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('lucian-theme');
+          const mode = saved === 'light' || saved === 'dark' ? saved : 'system';
+          const resolved =
+            mode === 'system'
+              ? window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+              : mode;
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.dataset.themeMode = mode;
+        } catch {
+          // The CSS system-theme fallback remains active when storage is unavailable.
+        }
+      })();
+    </script>
+
+    <title>{pageTitle}</title>
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')}
+    />
+    <slot name="head" />
+  </head>
+  <body class={bodyClass}>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <Header siteName={displayName} navigation={config.navigation} social={config.social} />
+    <main id="main-content">
+      <slot />
+    </main>
+    <Footer
+      siteName={displayName}
+      navigation={config.navigation}
+      location={config.contact.show_location ? config.identity.location : undefined}
+      social={config.social}
+    />
+    <InteractionShell
+      displayName={displayName}
+      navigation={config.navigation}
+      social={config.social}
+    />
+  </body>
+</html>

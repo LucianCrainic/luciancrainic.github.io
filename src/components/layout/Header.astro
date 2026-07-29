@@ -1,0 +1,744 @@
+---
+import { ContactRound, GitBranch, Mail, Menu, Monitor, Moon, Search, Sun, X } from '@lucide/astro';
+import BrandLockup from '@/components/brand/BrandLockup.astro';
+
+interface NavigationItem {
+  label: string;
+  href: string;
+}
+
+interface SocialLinks {
+  github?: string;
+  linkedin?: string;
+  email?: string;
+}
+
+interface Props {
+  siteName: string;
+  navigation: NavigationItem[];
+  social?: SocialLinks;
+}
+
+const { siteName, navigation, social = {} } = Astro.props;
+const pathname = Astro.url.pathname;
+const isHome = pathname === '/';
+const isActive = (href: string) =>
+  href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+const emailHref = social.email
+  ? social.email.startsWith('mailto:')
+    ? social.email
+    : `mailto:${social.email}`
+  : '';
+---
+
+<header class="site-header" data-site-header>
+  <div class="shell header-inner">
+    <BrandLockup displayName={siteName} href="/" mode="compact" class="header-brand" />
+
+    <nav class="desktop-nav" aria-label="Primary navigation">
+      <ul>
+        {
+          navigation.map((item) => (
+            <li>
+              <a
+                href={item.href}
+                aria-current={isActive(item.href) ? 'page' : undefined}
+                class:list={{ active: isActive(item.href) }}
+              >
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <div class="header-actions">
+      <button
+        class="command-button"
+        type="button"
+        aria-label="Open command palette"
+        aria-haspopup="dialog"
+        aria-controls="command-palette"
+        aria-keyshortcuts="Control+K Meta+K"
+        data-command-palette-open
+      >
+        <Search aria-hidden="true" size={16} stroke-width={1.8} />
+        <kbd>⌘K</kbd>
+      </button>
+
+      <div class="social-links desktop-social" aria-label="Social links">
+        {
+          social.github && (
+            <a href={social.github} target="_blank" rel="me noreferrer" aria-label="GitHub profile">
+              <GitBranch aria-hidden="true" size={18} stroke-width={1.8} />
+            </a>
+          )
+        }
+        {
+          social.linkedin && (
+            <a
+              href={social.linkedin}
+              target="_blank"
+              rel="me noreferrer"
+              aria-label="LinkedIn profile"
+            >
+              <ContactRound aria-hidden="true" size={18} stroke-width={1.8} />
+            </a>
+          )
+        }
+        {
+          emailHref && (
+            <a href={emailHref} aria-label="Send email">
+              <Mail aria-hidden="true" size={18} stroke-width={1.8} />
+            </a>
+          )
+        }
+      </div>
+
+      <div class="theme-control desktop-theme" role="group" aria-label="Color theme">
+        <button type="button" data-theme-value="light" aria-label="Use light theme">
+          <Sun aria-hidden="true" size={15} stroke-width={1.8} />
+          <span class="sr-only">Light</span>
+        </button>
+        <button type="button" data-theme-value="system" aria-label="Use system theme">
+          <Monitor aria-hidden="true" size={15} stroke-width={1.8} />
+          <span class="sr-only">System</span>
+        </button>
+        <button type="button" data-theme-value="dark" aria-label="Use dark theme">
+          <Moon aria-hidden="true" size={15} stroke-width={1.8} />
+          <span class="sr-only">Dark</span>
+        </button>
+      </div>
+
+      <button
+        class="menu-button"
+        type="button"
+        aria-label="Open navigation menu"
+        aria-haspopup="dialog"
+        aria-controls="mobile-menu"
+        data-menu-open
+      >
+        <Menu aria-hidden="true" size={21} stroke-width={1.8} />
+      </button>
+    </div>
+  </div>
+
+  {
+    isHome && (
+      <div class="page-progress" data-page-progress aria-hidden="true">
+        <span />
+      </div>
+    )
+  }
+
+  <dialog class="mobile-menu" id="mobile-menu" aria-labelledby="mobile-menu-title">
+    <div class="mobile-menu__panel">
+      <div class="mobile-menu__heading">
+        <p id="mobile-menu-title">Navigation</p>
+        <button type="button" data-menu-close aria-label="Close navigation menu">
+          <X aria-hidden="true" size={21} stroke-width={1.8} />
+        </button>
+      </div>
+
+      <nav aria-label="Mobile navigation">
+        <ul>
+          {
+            navigation.map((item, index) => (
+              <li>
+                <a
+                  href={item.href}
+                  data-menu-link
+                  aria-current={isActive(item.href) ? 'page' : undefined}
+                >
+                  <span class="mono">{String(index + 1).padStart(2, '0')}</span>
+                  {item.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <div class="mobile-menu__footer">
+        <div>
+          <p class="control-label">Theme</p>
+          <div class="theme-control theme-control--labeled" role="group" aria-label="Color theme">
+            <button type="button" data-theme-value="light">
+              <Sun aria-hidden="true" size={15} /> Light
+            </button>
+            <button type="button" data-theme-value="system">
+              <Monitor aria-hidden="true" size={15} /> System
+            </button>
+            <button type="button" data-theme-value="dark">
+              <Moon aria-hidden="true" size={15} /> Dark
+            </button>
+          </div>
+        </div>
+
+        {
+          (social.github || social.linkedin || emailHref) && (
+            <div>
+              <p class="control-label">Elsewhere</p>
+              <div class="social-links social-links--labeled">
+                {social.github && (
+                  <a href={social.github} target="_blank" rel="me noreferrer">
+                    <GitBranch aria-hidden="true" size={17} /> GitHub
+                  </a>
+                )}
+                {social.linkedin && (
+                  <a href={social.linkedin} target="_blank" rel="me noreferrer">
+                    <ContactRound aria-hidden="true" size={17} /> LinkedIn
+                  </a>
+                )}
+                {emailHref && (
+                  <a href={emailHref}>
+                    <Mail aria-hidden="true" size={17} /> Email
+                  </a>
+                )}
+              </div>
+            </div>
+          )
+        }
+      </div>
+    </div>
+  </dialog>
+</header>
+
+<script>
+  const THEME_KEY = 'lucian-theme';
+  const themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function getMode(): 'light' | 'dark' | 'system' {
+    try {
+      const stored = localStorage.getItem(THEME_KEY);
+      return stored === 'light' || stored === 'dark' ? stored : 'system';
+    } catch {
+      return 'system';
+    }
+  }
+
+  function applyTheme(mode: 'light' | 'dark' | 'system', persist = true) {
+    const resolved = mode === 'system' ? (themeQuery.matches ? 'dark' : 'light') : mode;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.themeMode = mode;
+    if (persist) {
+      try {
+        if (mode === 'system') {
+          localStorage.removeItem(THEME_KEY);
+        } else {
+          localStorage.setItem(THEME_KEY, mode);
+        }
+      } catch {
+        // Theme switching still works for the current page when storage is unavailable.
+      }
+    }
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-value]').forEach((button) => {
+      const active = button.dataset.themeValue === mode;
+      button.setAttribute('aria-pressed', String(active));
+    });
+    window.dispatchEvent(new CustomEvent('themechange', { detail: { mode, resolved } }));
+  }
+
+  function initializeHeader() {
+    const header = document.querySelector<HTMLElement>('[data-site-header]');
+    if (!header || header.dataset.initialized === 'true') return;
+    header.dataset.initialized = 'true';
+
+    applyTheme(getMode(), false);
+
+    header.querySelectorAll<HTMLButtonElement>('[data-theme-value]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const mode = button.dataset.themeValue as 'light' | 'dark' | 'system';
+        applyTheme(mode);
+      });
+    });
+
+    const dialog = header.querySelector<HTMLDialogElement>('#mobile-menu');
+    const openButton = header.querySelector<HTMLButtonElement>('[data-menu-open]');
+    const closeButton = header.querySelector<HTMLButtonElement>('[data-menu-close]');
+
+    openButton?.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('ldc:close-overlays'));
+      dialog?.showModal();
+      document.body.dataset.menuOpen = 'true';
+      document.body.dataset.modalOpen = 'true';
+    });
+
+    const syncModalState = () => {
+      queueMicrotask(() => {
+        if (document.querySelector('dialog[open]')) {
+          document.body.dataset.modalOpen = 'true';
+        } else {
+          delete document.body.dataset.modalOpen;
+        }
+      });
+    };
+
+    const closeMenu = () => {
+      dialog?.close();
+      delete document.body.dataset.menuOpen;
+      syncModalState();
+      openButton?.focus();
+    };
+
+    closeButton?.addEventListener('click', closeMenu);
+    dialog?.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeMenu();
+    });
+    dialog?.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusable = [
+        ...dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ].filter((element) => !element.hidden);
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!first || !last) return;
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+    dialog?.querySelectorAll('[data-menu-link]').forEach((link) => {
+      link.addEventListener('click', () => dialog.close());
+    });
+    dialog?.addEventListener('close', () => {
+      delete document.body.dataset.menuOpen;
+      syncModalState();
+    });
+    dialog?.addEventListener('click', (event) => {
+      if (event.target === dialog) closeMenu();
+    });
+  }
+
+  function initializePageProgress() {
+    const progress = document.querySelector<HTMLElement>('[data-page-progress]');
+    if (!progress || progress.dataset.initialized === 'true') return;
+    progress.dataset.initialized = 'true';
+
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const scrollRange = document.documentElement.scrollHeight - window.innerHeight;
+      const value = scrollRange > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollRange)) : 0;
+      progress.style.setProperty('--page-progress', String(value));
+      progress.dataset.visible = String(value > 0);
+    };
+    const requestUpdate = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(update);
+    };
+
+    update();
+    window.addEventListener('scroll', requestUpdate, { passive: true });
+    window.addEventListener('resize', requestUpdate);
+  }
+
+  initializeHeader();
+  initializePageProgress();
+  document.addEventListener('astro:after-swap', initializeHeader);
+  document.addEventListener('astro:after-swap', initializePageProgress);
+  themeQuery.addEventListener('change', () => {
+    if (getMode() === 'system') applyTheme('system', false);
+  });
+  window.addEventListener('ldc:theme-toggle', () => {
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  });
+</script>
+
+<style>
+  .site-header {
+    position: sticky;
+    z-index: 50;
+    top: 0;
+    height: var(--nav-height);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 84%, transparent);
+    background: color-mix(in srgb, var(--page) 88%, transparent);
+    backdrop-filter: blur(14px) saturate(1.2);
+  }
+
+  .page-progress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .page-progress span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform: scaleX(var(--page-progress, 0));
+    transform-origin: left;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity var(--duration-fast);
+  }
+
+  .page-progress[data-visible='true'] span {
+    opacity: 1;
+  }
+
+  .header-inner {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.2rem;
+  }
+
+  .header-inner :global(.header-brand) {
+    min-width: max-content;
+  }
+
+  .desktop-nav {
+    align-self: stretch;
+  }
+
+  .desktop-nav ul {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .desktop-nav a {
+    position: relative;
+    display: inline-flex;
+    height: 100%;
+    align-items: center;
+    padding: 0 0.7rem;
+    color: var(--text-soft);
+    font-size: 0.82rem;
+    font-weight: 650;
+    text-decoration: none;
+    transition: color var(--duration-fast);
+  }
+
+  .desktop-nav a::after {
+    position: absolute;
+    right: 0.7rem;
+    bottom: -1px;
+    left: 0.7rem;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
+    content: '';
+    opacity: 0;
+    transform: scaleX(0.5);
+    transition:
+      opacity var(--duration-fast),
+      transform var(--duration-fast);
+  }
+
+  .desktop-nav a:hover,
+  .desktop-nav a.active {
+    color: var(--text);
+  }
+
+  .desktop-nav a.active::after {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  .header-actions,
+  .social-links,
+  .theme-control {
+    display: flex;
+    align-items: center;
+  }
+
+  .header-actions {
+    gap: 0.55rem;
+  }
+
+  .command-button {
+    display: inline-flex;
+    min-width: 3.4rem;
+    height: 2.3rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding-inline: 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-soft);
+    cursor: pointer;
+  }
+
+  .command-button:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .command-button kbd {
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+  }
+
+  .social-links {
+    gap: 0.15rem;
+  }
+
+  .desktop-social {
+    padding-inline: 0.3rem;
+    border-inline: 1px solid var(--border);
+    margin-inline: 0.05rem;
+  }
+
+  .social-links a,
+  .menu-button,
+  .mobile-menu__heading button {
+    display: inline-flex;
+    width: 2.45rem;
+    height: 2.45rem;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-soft);
+    cursor: pointer;
+    transition:
+      color var(--duration-fast),
+      background var(--duration-fast);
+  }
+
+  .social-links a:hover,
+  .menu-button:hover,
+  .mobile-menu__heading button:hover {
+    background: var(--page-soft);
+    color: var(--text);
+  }
+
+  .theme-control {
+    padding: 0.18rem;
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+    background: var(--surface);
+  }
+
+  .theme-control button {
+    display: inline-flex;
+    width: 1.9rem;
+    height: 1.9rem;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 0.37rem;
+    background: transparent;
+    color: var(--text-faint);
+    cursor: pointer;
+  }
+
+  .theme-control button:hover {
+    color: var(--text);
+  }
+
+  .theme-control button[aria-pressed='true'] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .menu-button {
+    display: none;
+  }
+
+  .mobile-menu {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    margin: 0;
+    background: color-mix(in srgb, var(--text) 20%, transparent);
+  }
+
+  .mobile-menu::backdrop {
+    background: transparent;
+  }
+
+  .mobile-menu__panel {
+    display: flex;
+    width: min(23rem, calc(100% - 1rem));
+    min-height: 100%;
+    margin-left: auto;
+    flex-direction: column;
+    background: var(--surface-raised);
+    box-shadow: -12px 0 40px rgb(0 0 0 / 0.16);
+  }
+
+  .mobile-menu[open] .mobile-menu__panel {
+    animation: menu-enter var(--duration) ease-out;
+  }
+
+  .mobile-menu__heading {
+    display: flex;
+    height: var(--nav-height);
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1rem 0 1.2rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mobile-menu__heading p {
+    margin: 0;
+    font-weight: 720;
+  }
+
+  .mobile-menu nav ul {
+    padding: 1rem;
+    margin: 0;
+    list-style: none;
+  }
+
+  .mobile-menu nav a {
+    display: flex;
+    min-height: 3.4rem;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.65rem;
+    border-radius: var(--radius-md);
+    font-size: 1.05rem;
+    font-weight: 650;
+    text-decoration: none;
+  }
+
+  .mobile-menu nav a:hover,
+  .mobile-menu nav a[aria-current='page'] {
+    background: var(--page-soft);
+  }
+
+  .mobile-menu nav a .mono {
+    color: var(--accent-text);
+    font-size: 0.68rem;
+  }
+
+  .mobile-menu__footer {
+    display: grid;
+    gap: 1.4rem;
+    padding: 1.2rem;
+    border-top: 1px solid var(--border);
+    margin-top: auto;
+  }
+
+  .control-label {
+    margin: 0 0 0.45rem;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+  }
+
+  .theme-control--labeled {
+    width: 100%;
+  }
+
+  .theme-control--labeled button {
+    width: auto;
+    min-height: 2.75rem;
+    flex: 1;
+    gap: 0.35rem;
+    padding-inline: 0.5rem;
+    font-size: 0.72rem;
+  }
+
+  .social-links--labeled {
+    flex-wrap: wrap;
+  }
+
+  .social-links--labeled a {
+    width: auto;
+    min-height: 2.75rem;
+    gap: 0.4rem;
+    padding-inline: 0.65rem;
+    font-size: 0.76rem;
+    text-decoration: none;
+  }
+
+  @keyframes menu-enter {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+
+  @media (max-width: 54rem) {
+    .desktop-nav,
+    .desktop-theme,
+    .desktop-social {
+      display: none;
+    }
+
+    .menu-button {
+      display: inline-flex;
+    }
+
+    .command-button {
+      width: 2.75rem;
+      min-width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .menu-button,
+    .mobile-menu__heading button {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+
+    .header-actions {
+      gap: 0.2rem;
+    }
+
+    .command-button kbd {
+      display: none;
+    }
+  }
+
+  @media (max-width: 24rem) {
+    .header-inner {
+      gap: 0.4rem;
+    }
+
+    .header-inner :global(.header-brand) {
+      font-size: 0.72rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-menu[open] .mobile-menu__panel {
+      animation: none;
+    }
+
+    .page-progress span {
+      transition: none;
+    }
+  }
+</style>

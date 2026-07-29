@@ -1,0 +1,184 @@
+---
+import { ArrowUpRight, ContactRound, GitBranch, Mail } from '@lucide/astro';
+import BrandLockup from '@/components/brand/BrandLockup.astro';
+
+interface NavigationItem {
+  label: string;
+  href: string;
+}
+
+interface Props {
+  siteName: string;
+  navigation: NavigationItem[];
+  location?: string;
+  social?: {
+    github?: string;
+    linkedin?: string;
+    email?: string;
+  };
+}
+
+const { siteName, navigation, location, social = {} } = Astro.props;
+const year = new Date().getFullYear();
+const emailHref = social.email
+  ? social.email.startsWith('mailto:')
+    ? social.email
+    : `mailto:${social.email}`
+  : '';
+---
+
+<footer class="site-footer">
+  <div class="shell footer-grid">
+    <div class="footer-intro">
+      <BrandLockup displayName={siteName} mode="footer" class="footer-brand" />
+      <p>Software quality, systems performance, and careful technical experimentation.</p>
+    </div>
+
+    <nav aria-label="Footer navigation">
+      <p class="footer-label">Explore</p>
+      <ul>
+        {
+          navigation.map((item) => (
+            <li>
+              <a href={item.href}>{item.label}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <div>
+      <p class="footer-label">Elsewhere</p>
+      <ul>
+        {
+          social.github && (
+            <li>
+              <a href={social.github} target="_blank" rel="me noreferrer">
+                <GitBranch aria-hidden="true" size={15} />
+                GitHub
+                <ArrowUpRight aria-hidden="true" size={13} />
+              </a>
+            </li>
+          )
+        }
+        {
+          social.linkedin && (
+            <li>
+              <a href={social.linkedin} target="_blank" rel="me noreferrer">
+                <ContactRound aria-hidden="true" size={15} />
+                LinkedIn
+                <ArrowUpRight aria-hidden="true" size={13} />
+              </a>
+            </li>
+          )
+        }
+        {
+          emailHref && (
+            <li>
+              <a href={emailHref}>
+                <Mail aria-hidden="true" size={15} />
+                Email
+              </a>
+            </li>
+          )
+        }
+      </ul>
+    </div>
+  </div>
+
+  <div class="shell footer-bottom">
+    <p>© {year} {siteName}. Built as static HTML with Astro.</p>
+    {location && <p class="mono">{location}</p>}
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    padding-top: clamp(3rem, 7vw, 5.5rem);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .footer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(8rem, 0.7fr));
+    gap: 2rem;
+    padding-bottom: 3rem;
+  }
+
+  .footer-intro {
+    max-width: 30rem;
+  }
+
+  .footer-intro :global(.footer-brand) {
+    margin-bottom: 0.7rem;
+  }
+
+  .footer-intro > p:last-child {
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 0.9rem;
+  }
+
+  .footer-label {
+    margin: 0 0 0.7rem;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  li a {
+    display: inline-flex;
+    min-height: 1.9rem;
+    align-items: center;
+    gap: 0.38rem;
+    color: var(--text-soft);
+    font-size: 0.84rem;
+    text-decoration: none;
+  }
+
+  li a:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
+
+  .footer-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 1.25rem;
+    border-top: 1px solid var(--border);
+    color: var(--text-faint);
+    font-size: 0.72rem;
+  }
+
+  .footer-bottom p {
+    margin: 0;
+  }
+
+  @media (max-width: 42rem) {
+    .footer-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .footer-intro {
+      grid-column: 1 / -1;
+    }
+
+    .footer-bottom {
+      align-items: start;
+      flex-direction: column;
+    }
+  }
+</style>

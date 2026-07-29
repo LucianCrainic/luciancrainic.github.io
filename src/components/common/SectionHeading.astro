@@ -1,0 +1,31 @@
+---
+import { ArrowRight } from '@lucide/astro';
+
+interface Props {
+  eyebrow?: string;
+  title: string;
+  description?: string;
+  linkHref?: string;
+  linkLabel?: string;
+  level?: 1 | 2 | 3;
+}
+
+const { eyebrow, title, description, linkHref, linkLabel, level = 2 } = Astro.props;
+const Heading = `h${level}` as const;
+---
+
+<div class="section-heading">
+  <div class="section-heading__copy">
+    {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+    <Heading class="section-title">{title}</Heading>
+    {description && <p class="section-heading__description">{description}</p>}
+  </div>
+  {
+    linkHref && linkLabel && (
+      <a class="text-link" href={linkHref}>
+        {linkLabel}
+        <ArrowRight aria-hidden="true" size={16} stroke-width={1.8} />
+      </a>
+    )
+  }
+</div>
