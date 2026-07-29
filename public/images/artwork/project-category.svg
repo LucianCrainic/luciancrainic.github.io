@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="title description">
+  <title id="title">Abstract project category artwork</title>
+  <desc id="description">A technical composition of repository metadata and a data trace; it is not a project screenshot.</desc>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #f6f6f3;
+      --surface: #fdfdfb;
+      --surface-soft: #efefeb;
+      --line: #d9dad5;
+      --line-strong: #b9bcb7;
+      --text: #525761;
+      --accent: #4d55d7;
+      --accent-soft: #e8e9ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #111316;
+        --surface: #171a1e;
+        --surface-soft: #1c2025;
+        --line: #2d3239;
+        --line-strong: #434a54;
+        --text: #b5bac3;
+        --accent: #8d93ff;
+        --accent-soft: #242851;
+      }
+    }
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+  <rect width="1600" height="1000" rx="72" fill="var(--background)"/>
+  <rect x="86" y="92" width="1428" height="816" rx="42" fill="var(--surface)" stroke="var(--line)" stroke-width="3"/>
+  <path d="M86 196h1428" stroke="var(--line)" stroke-width="3"/>
+  <g>
+    <circle cx="140" cy="144" r="9" fill="var(--line-strong)"/>
+    <circle cx="174" cy="144" r="9" fill="var(--line)" />
+    <circle cx="208" cy="144" r="9" fill="var(--line)"/>
+  </g>
+  <rect x="270" y="122" width="292" height="44" rx="22" fill="var(--surface-soft)"/>
+  <text x="416" y="151" fill="var(--text)" font-size="17" letter-spacing="2" text-anchor="middle">PROJECT · CATEGORY MAP</text>
+  <rect x="130" y="242" width="314" height="622" rx="26" fill="var(--surface-soft)" stroke="var(--line)"/>
+  <g stroke="var(--line-strong)" stroke-width="3" stroke-linecap="round">
+    <path d="M184 304h204M184 350h142M184 396h172"/>
+  </g>
+  <g fill="var(--surface)" stroke="var(--line)">
+    <rect x="176" y="464" width="222" height="80" rx="18"/>
+    <rect x="176" y="568" width="222" height="80" rx="18"/>
+    <rect x="176" y="672" width="222" height="80" rx="18"/>
+  </g>
+  <g fill="var(--accent)">
+    <circle cx="216" cy="504" r="8"/>
+    <circle cx="216" cy="608" r="8" opacity=".65"/>
+    <circle cx="216" cy="712" r="8" opacity=".35"/>
+  </g>
+  <rect x="490" y="242" width="980" height="390" rx="26" fill="var(--surface-soft)" stroke="var(--line)"/>
+  <path d="M546 550l102-72 94 26 92-124 98 68 110-152 98 66 90-48 98 92 86-34" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linejoin="round"/>
+  <g stroke="var(--line)" stroke-width="2">
+    <path d="M546 300v268M546 568h868"/>
+    <path d="M546 478h868M546 388h868" opacity=".7"/>
+  </g>
+  <g fill="var(--surface-soft)" stroke="var(--line)">
+    <rect x="490" y="676" width="300" height="188" rx="26"/>
+    <rect x="814" y="676" width="300" height="188" rx="26"/>
+    <rect x="1138" y="676" width="332" height="188" rx="26"/>
+  </g>
+  <g stroke="var(--line-strong)" stroke-width="3" stroke-linecap="round">
+    <path d="M540 730h102M540 766h188M540 802h136"/>
+    <path d="M864 730h126M864 766h188M864 802h96"/>
+    <path d="M1188 730h144M1188 766h218M1188 802h166"/>
+  </g>
+</svg>

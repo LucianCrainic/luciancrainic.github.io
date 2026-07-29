@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">LDC editorial blog artwork</title>
+  <desc id="description">An editorial composition combining a research note, code lines, and a technical data path.</desc>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #f6f6f3;
+      --surface: #fdfdfb;
+      --surface-soft: #efefeb;
+      --line: #d9dad5;
+      --line-strong: #b9bcb7;
+      --text: #525761;
+      --accent: #4d55d7;
+      --accent-soft: #e8e9ff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #111316;
+        --surface: #171a1e;
+        --surface-soft: #1c2025;
+        --line: #2d3239;
+        --line-strong: #434a54;
+        --text: #b5bac3;
+        --accent: #8d93ff;
+        --accent-soft: #242851;
+      }
+    }
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+  <defs>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0v56" fill="none" stroke="var(--line)" opacity=".35"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" rx="64" fill="var(--background)"/>
+  <rect x="48" y="48" width="1504" height="804" rx="38" fill="url(#grid)" stroke="var(--line)"/>
+  <rect x="178" y="142" width="1244" height="616" rx="36" fill="var(--surface)" stroke="var(--line)" stroke-width="3"/>
+  <rect x="178" y="142" width="32" height="616" rx="16" fill="var(--accent)"/>
+  <g stroke="var(--line-strong)" stroke-width="4" stroke-linecap="round">
+    <path d="M282 256h504"/>
+    <path d="M282 310h372" opacity=".7"/>
+    <path d="M282 400h658M282 448h580M282 496h626M282 544h438" opacity=".7"/>
+  </g>
+  <rect x="1020" y="230" width="282" height="282" rx="28" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="3"/>
+  <path d="M1072 444l50-60 46 20 45-86 42 52" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="var(--surface)" stroke="var(--accent)" stroke-width="2">
+    <circle cx="1072" cy="444" r="9"/>
+    <circle cx="1122" cy="384" r="9"/>
+    <circle cx="1168" cy="404" r="9"/>
+    <circle cx="1213" cy="318" r="9"/>
+    <circle cx="1255" cy="370" r="9"/>
+  </g>
+  <rect x="282" y="630" width="294" height="48" rx="24" fill="var(--surface-soft)" stroke="var(--line)"/>
+  <text x="429" y="661" fill="var(--text)" font-size="17" letter-spacing="2" text-anchor="middle">NOTE → ARTICLE · LDC</text>
+</svg>
