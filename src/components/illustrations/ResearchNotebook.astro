@@ -1,0 +1,144 @@
+---
+interface Props {
+  decorative?: boolean;
+  label?: string;
+  description?: string;
+  class?: string;
+}
+
+const {
+  decorative = true,
+  label = 'Research notebook and experiment graph',
+  description = 'A research question connects observations, experiment notes, measurements, and a conclusion.',
+  class: className = ''
+} = Astro.props;
+---
+
+<svg
+  class:list={['research-notebook technical-illustration', className]}
+  viewBox="0 0 720 420"
+  role={decorative ? undefined : 'img'}
+  aria-label={decorative ? undefined : label}
+  aria-hidden={decorative ? 'true' : undefined}
+  focusable="false"
+  preserveAspectRatio="xMidYMid meet"
+>
+  {
+    !decorative && (
+      <>
+        <title>{label}</title>
+        <desc>{description}</desc>
+      </>
+    )
+  }
+  <rect class="surface" x="1" y="1" width="718" height="418" rx="28"></rect>
+  <path class="desk-grid" d="M32 98h656M32 210h656M32 322h656M144 28v364M360 28v364M576 28v364"
+  ></path>
+
+  <g class="notebook">
+    <path d="M128 72h205c26 0 47 21 47 47v238H175c-26 0-47-21-47-47z"></path>
+    <path d="M380 119c0-26 21-47 47-47h165v238c0 26-21 47-47 47H380z"></path>
+    <path d="M380 116v241" class="spine"></path>
+    <path d="M175 128h128M175 162h92M175 232h142M175 266h108M175 300h132" class="notes"></path>
+  </g>
+
+  <g class="experiment-graph">
+    <path d="M430 276V130M430 276h118"></path>
+    <path d="m448 250 26-41 23 13 28-61" class="accent-line"></path>
+    <circle cx="448" cy="250" r="6"></circle>
+    <circle cx="474" cy="209" r="6"></circle>
+    <circle cx="497" cy="222" r="6"></circle>
+    <circle cx="525" cy="161" r="6"></circle>
+  </g>
+
+  <g class="research-nodes">
+    <circle cx="128" cy="72" r="8"></circle>
+    <circle cx="592" cy="72" r="8"></circle>
+    <path d="M128 72 86 42H48M592 72l42-30h38"></path>
+  </g>
+</svg>
+
+<style>
+  .technical-illustration {
+    --svg-primary: var(--text, currentColor);
+    --svg-secondary: var(--text-soft, currentColor);
+    --svg-surface: var(--surface, transparent);
+    --svg-surface-soft: var(--page-soft, transparent);
+    --svg-border: var(--border, currentColor);
+    --svg-accent: var(--accent, currentColor);
+
+    width: 100%;
+    height: auto;
+  }
+
+  .surface {
+    fill: var(--svg-surface);
+    stroke: var(--svg-border);
+    stroke-width: 2;
+  }
+
+  .desk-grid {
+    fill: none;
+    stroke: var(--svg-border);
+    stroke-width: 1;
+    opacity: 0.35;
+  }
+
+  .notebook > path:first-child,
+  .notebook > path:nth-child(2) {
+    fill: var(--svg-surface-soft);
+    stroke: var(--svg-border);
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+
+  .spine,
+  .notes {
+    fill: none;
+    stroke: var(--svg-secondary);
+    stroke-linecap: round;
+    stroke-width: 3;
+  }
+
+  .notes {
+    stroke-width: 4;
+  }
+
+  .experiment-graph > path:first-child {
+    fill: none;
+    stroke: var(--svg-secondary);
+    stroke-linecap: round;
+    stroke-width: 3;
+  }
+
+  .accent-line {
+    fill: none;
+    stroke: var(--svg-accent);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 5;
+  }
+
+  .experiment-graph circle,
+  .research-nodes circle {
+    fill: var(--svg-accent);
+  }
+
+  .research-nodes path {
+    fill: none;
+    stroke: var(--svg-border);
+    stroke-linecap: round;
+    stroke-width: 2;
+  }
+
+  @media (forced-colors: active) {
+    .technical-illustration {
+      --svg-primary: CanvasText;
+      --svg-secondary: CanvasText;
+      --svg-surface: Canvas;
+      --svg-surface-soft: Canvas;
+      --svg-border: CanvasText;
+      --svg-accent: Highlight;
+    }
+  }
+</style>

@@ -1,0 +1,170 @@
+---
+import type { BlogCategory } from '@/types/blog';
+
+interface Props {
+  category: BlogCategory;
+  decorative?: boolean;
+  label?: string;
+  class?: string;
+}
+
+const categoryLabels: Record<BlogCategory, string> = {
+  work: 'Work article artwork',
+  personal: 'Personal article artwork',
+  passion: 'HPC and systems article artwork'
+};
+const {
+  category,
+  decorative = true,
+  label = categoryLabels[category],
+  class: className = ''
+} = Astro.props;
+const description = `Abstract editorial artwork for the ${category} blog category.`;
+---
+
+<svg
+  class:list={['blog-default-artwork technical-illustration', className]}
+  viewBox="0 0 800 360"
+  role={decorative ? undefined : 'img'}
+  aria-label={decorative ? undefined : label}
+  aria-hidden={decorative ? 'true' : undefined}
+  focusable="false"
+  preserveAspectRatio="xMidYMid slice"
+  data-blog-artwork={category}
+>
+  {
+    !decorative && (
+      <>
+        <title>{label}</title>
+        <desc>{description}</desc>
+      </>
+    )
+  }
+  <rect class="surface" x="1" y="1" width="798" height="358" rx="26"></rect>
+  <path
+    class="grid-line"
+    d="M60 20v320M100 20v320M140 20v320M180 20v320M220 20v320M260 20v320M300 20v320M340 20v320M380 20v320M420 20v320M460 20v320M500 20v320M540 20v320M580 20v320M620 20v320M660 20v320M700 20v320M740 20v320M20 60h760M20 100h760M20 140h760M20 180h760M20 220h760M20 260h760M20 300h760"
+  ></path>
+
+  {
+    category === 'work' && (
+      <g class="work-art">
+        <rect x="70" y="93" width="177" height="174" rx="18" />
+        <path d="M104 133h95M104 169h114M104 205h77" />
+        <rect x="337" y="56" width="179" height="91" rx="16" />
+        <rect x="337" y="213" width="179" height="91" rx="16" />
+        <path d="M247 180h42c27 0 21-79 48-79M247 180h42c27 0 21 79 48 79M516 101h67c33 0 25 79 58 79M516 259h67c33 0 25-79 58-79" />
+        <path class="accent-surface" d="m681 132 48 48-48 48-48-48z" />
+        <circle class="accent-fill" cx="247" cy="180" r="8" />
+      </g>
+    )
+  }
+
+  {
+    category === 'personal' && (
+      <g class="personal-art">
+        <path d="M137 70h230c31 0 56 25 56 56v176H193c-31 0-56-25-56-56zM423 126c0-31 25-56 56-56h184v176c0 31-25 56-56 56H423z" />
+        <path d="M423 123v179M193 124h135M193 160h91M193 230h153M193 266h112" />
+        <path class="accent-line" d="M483 253c26-82 56-111 86-88 27 21 45 10 66-47" />
+        <>
+          <circle class="accent-fill" cx="483" cy="253" r="7" />
+          <circle class="accent-fill" cx="635" cy="118" r="7" />
+        </>
+      </g>
+    )
+  }
+
+  {
+    category === 'passion' && (
+      <g class="passion-art">
+        <g class="memory-stack">
+          <rect x="82" y="96" width="140" height="168" rx="17" />
+          <rect x="98" y="80" width="140" height="168" rx="17" />
+          <rect x="578" y="96" width="140" height="168" rx="17" />
+          <rect x="562" y="80" width="140" height="168" rx="17" />
+        </g>
+        <rect class="accent-surface" x="304" y="54" width="192" height="252" rx="22" />
+        <rect x="337" y="89" width="52" height="52" rx="9" />
+        <rect x="411" y="89" width="52" height="52" rx="9" />
+        <rect x="337" y="163" width="52" height="52" rx="9" />
+        <rect x="411" y="163" width="52" height="52" rx="9" />
+        <path d="M238 122h66M238 180h66M238 238h66M496 122h66M496 180h66M496 238h66M337 265h126" />
+        <rect class="accent-fill" x="265" y="170" width="16" height="20" rx="4" />
+        <rect class="accent-fill" x="519" y="228" width="16" height="20" rx="4" />
+      </g>
+    )
+  }
+</svg>
+
+<style>
+  .technical-illustration {
+    --svg-primary: var(--text, currentColor);
+    --svg-secondary: var(--text-soft, currentColor);
+    --svg-surface: var(--surface, transparent);
+    --svg-surface-soft: var(--page-soft, transparent);
+    --svg-border: var(--border, currentColor);
+    --svg-accent: var(--accent, currentColor);
+    --svg-accent-soft: var(--accent-soft, transparent);
+
+    width: 100%;
+    height: auto;
+  }
+
+  .surface {
+    fill: var(--svg-surface);
+    stroke: var(--svg-border);
+    stroke-width: 2;
+  }
+
+  .grid-line {
+    fill: none;
+    stroke: var(--svg-border);
+    stroke-width: 1;
+    opacity: 0.32;
+  }
+
+  .work-art,
+  .personal-art,
+  .passion-art {
+    fill: none;
+    stroke: var(--svg-secondary);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 3;
+  }
+
+  .work-art rect,
+  .personal-art > path:first-child,
+  .passion-art rect {
+    fill: var(--svg-surface-soft);
+    stroke: var(--svg-border);
+  }
+
+  .accent-surface {
+    fill: var(--svg-accent-soft) !important;
+    stroke: var(--svg-accent) !important;
+  }
+
+  .accent-line {
+    fill: none;
+    stroke: var(--svg-accent);
+    stroke-width: 5;
+  }
+
+  .accent-fill {
+    fill: var(--svg-accent);
+    stroke: var(--svg-accent);
+  }
+
+  @media (forced-colors: active) {
+    .technical-illustration {
+      --svg-primary: CanvasText;
+      --svg-secondary: CanvasText;
+      --svg-surface: Canvas;
+      --svg-surface-soft: Canvas;
+      --svg-border: CanvasText;
+      --svg-accent: Highlight;
+      --svg-accent-soft: Canvas;
+    }
+  }
+</style>

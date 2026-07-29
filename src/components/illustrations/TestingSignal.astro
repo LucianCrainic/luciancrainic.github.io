@@ -1,0 +1,151 @@
+---
+interface Props {
+  decorative?: boolean;
+  label?: string;
+  description?: string;
+  class?: string;
+}
+
+const {
+  decorative = true,
+  label = 'Requirements traceability and software verification',
+  description = 'A requirement flows through test cases, state transitions, and a verification checkpoint.',
+  class: className = ''
+} = Astro.props;
+---
+
+<svg
+  class:list={['testing-signal technical-illustration', className]}
+  viewBox="0 0 720 420"
+  role={decorative ? undefined : 'img'}
+  aria-label={decorative ? undefined : label}
+  aria-hidden={decorative ? 'true' : undefined}
+  focusable="false"
+  preserveAspectRatio="xMidYMid meet"
+>
+  {
+    !decorative && (
+      <>
+        <title>{label}</title>
+        <desc>{description}</desc>
+      </>
+    )
+  }
+  <rect class="surface" x="1" y="1" width="718" height="418" rx="28"></rect>
+  <path
+    class="grid-line"
+    d="M46 18v384M74 18v384M102 18v384M130 18v384M158 18v384M186 18v384M214 18v384M242 18v384M270 18v384M298 18v384M326 18v384M354 18v384M382 18v384M410 18v384M438 18v384M466 18v384M494 18v384M522 18v384M550 18v384M578 18v384M606 18v384M634 18v384M662 18v384M18 46h684M18 74h684M18 102h684M18 130h684M18 158h684M18 186h684M18 214h684M18 242h684M18 270h684M18 298h684M18 326h684M18 354h684M18 382h684"
+  ></path>
+
+  <g class="requirement">
+    <rect x="56" y="88" width="168" height="98" rx="15"></rect>
+    <path d="M82 117h83M82 140h112M82 163h65"></path>
+    <circle cx="197" cy="117" r="5"></circle>
+  </g>
+
+  <g class="test-cases">
+    <rect x="300" y="57" width="166" height="74" rx="14"></rect>
+    <rect x="300" y="173" width="166" height="74" rx="14"></rect>
+    <rect x="300" y="289" width="166" height="74" rx="14"></rect>
+    <path d="M327 83h81M327 105h105M327 199h99M327 221h62M327 315h74M327 337h110"></path>
+  </g>
+
+  <g class="trace-lines">
+    <path d="M224 137h36c22 0 18-43 40-43"></path>
+    <path d="M224 137h36c22 0 18 73 40 73"></path>
+    <path d="M224 137h22c34 0 20 189 54 189"></path>
+    <path d="M466 94h42c19 0 16 116 35 116h24"></path>
+    <path d="M466 210h101"></path>
+    <path d="M466 326h42c19 0 16-116 35-116h24"></path>
+  </g>
+
+  <g class="checkpoint">
+    <path d="m615 151 59 59-59 59-59-59z"></path>
+    <path d="m589 210 18 18 36-42" class="accent-line"></path>
+  </g>
+
+  <g class="signal-nodes">
+    <circle cx="224" cy="137" r="6"></circle>
+    <circle cx="300" cy="94" r="6"></circle>
+    <circle cx="300" cy="210" r="6"></circle>
+    <circle cx="300" cy="326" r="6"></circle>
+    <circle cx="567" cy="210" r="6"></circle>
+  </g>
+</svg>
+
+<style>
+  .technical-illustration {
+    --svg-primary: var(--text, currentColor);
+    --svg-secondary: var(--text-soft, currentColor);
+    --svg-surface: var(--surface, transparent);
+    --svg-surface-soft: var(--page-soft, transparent);
+    --svg-border: var(--border, currentColor);
+    --svg-accent: var(--accent, currentColor);
+    --svg-success: var(--success, var(--svg-accent));
+
+    width: 100%;
+    height: auto;
+    color: var(--svg-primary);
+  }
+
+  .surface {
+    fill: var(--svg-surface);
+    stroke: var(--svg-border);
+    stroke-width: 2;
+  }
+
+  .grid-line {
+    fill: none;
+    stroke: var(--svg-border);
+    stroke-width: 1;
+    opacity: 0.35;
+  }
+
+  .requirement rect,
+  .test-cases rect,
+  .checkpoint > path:first-child {
+    fill: var(--svg-surface-soft);
+    stroke: var(--svg-border);
+    stroke-width: 2;
+  }
+
+  .requirement path,
+  .test-cases path {
+    fill: none;
+    stroke: var(--svg-secondary);
+    stroke-linecap: round;
+    stroke-width: 4;
+  }
+
+  .requirement circle,
+  .signal-nodes {
+    fill: var(--svg-accent);
+  }
+
+  .trace-lines {
+    fill: none;
+    stroke: var(--svg-border);
+    stroke-linecap: round;
+    stroke-width: 3;
+  }
+
+  .checkpoint .accent-line {
+    fill: none;
+    stroke: var(--svg-success);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 7;
+  }
+
+  @media (forced-colors: active) {
+    .technical-illustration {
+      --svg-primary: CanvasText;
+      --svg-secondary: CanvasText;
+      --svg-surface: Canvas;
+      --svg-surface-soft: Canvas;
+      --svg-border: CanvasText;
+      --svg-accent: Highlight;
+      --svg-success: Highlight;
+    }
+  }
+</style>

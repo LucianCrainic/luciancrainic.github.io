@@ -1,0 +1,152 @@
+---
+interface Props {
+  decorative?: boolean;
+  label?: string;
+  description?: string;
+  class?: string;
+}
+
+const {
+  decorative = true,
+  label = 'CPU and High-Bandwidth Memory topology',
+  description = 'Compute tiles exchange model data with adjacent memory stacks through controlled channels.',
+  class: className = ''
+} = Astro.props;
+---
+
+<svg
+  class:list={['compute-topology technical-illustration', className]}
+  viewBox="0 0 720 420"
+  role={decorative ? undefined : 'img'}
+  aria-label={decorative ? undefined : label}
+  aria-hidden={decorative ? 'true' : undefined}
+  focusable="false"
+  preserveAspectRatio="xMidYMid meet"
+>
+  {
+    !decorative && (
+      <>
+        <title>{label}</title>
+        <desc>{description}</desc>
+      </>
+    )
+  }
+  <rect class="surface" x="1" y="1" width="718" height="418" rx="28"></rect>
+
+  <g class="memory-stack memory-stack--left">
+    {
+      Array.from({ length: 5 }, (_, index) => (
+        <rect x={52 + index * 8} y={104 + index * 8} width="126" height="172" rx="13" />
+      ))
+    }
+  </g>
+  <g class="memory-stack memory-stack--right">
+    {
+      Array.from({ length: 5 }, (_, index) => (
+        <rect x={510 + index * 8} y={104 + index * 8} width="126" height="172" rx="13" />
+      ))
+    }
+  </g>
+
+  <g class="channels">
+    <path d="M210 128h48M210 172h48M210 216h48M210 260h48"></path>
+    <path d="M462 128h48M462 172h48M462 216h48M462 260h48"></path>
+    <path d="M360 80V50M360 338v32"></path>
+  </g>
+
+  <g class="processor">
+    <rect x="258" y="80" width="204" height="258" rx="24"></rect>
+    <g class="tiles">
+      <rect x="290" y="112" width="58" height="58" rx="10"></rect>
+      <rect x="372" y="112" width="58" height="58" rx="10"></rect>
+      <rect x="290" y="194" width="58" height="58" rx="10"></rect>
+      <rect x="372" y="194" width="58" height="58" rx="10"></rect>
+    </g>
+    <path d="M290 292h140" class="metric-line"></path>
+    <path d="M290 310h94" class="metric-line metric-line--secondary"></path>
+  </g>
+
+  <g class="packets">
+    <rect x="226" y="119" width="14" height="18" rx="4"></rect>
+    <rect x="480" y="207" width="14" height="18" rx="4"></rect>
+    <circle cx="360" cy="50" r="7"></circle>
+    <circle cx="360" cy="370" r="7"></circle>
+  </g>
+</svg>
+
+<style>
+  .technical-illustration {
+    --svg-primary: var(--text, currentColor);
+    --svg-secondary: var(--text-soft, currentColor);
+    --svg-surface: var(--surface, transparent);
+    --svg-surface-soft: var(--page-soft, transparent);
+    --svg-border: var(--border, currentColor);
+    --svg-accent: var(--accent, currentColor);
+
+    width: 100%;
+    height: auto;
+  }
+
+  .surface {
+    fill: var(--svg-surface);
+    stroke: var(--svg-border);
+    stroke-width: 2;
+  }
+
+  .memory-stack rect {
+    fill: var(--svg-surface);
+    stroke: var(--svg-border);
+    stroke-width: 2;
+  }
+
+  .memory-stack rect:last-child {
+    fill: var(--svg-surface-soft);
+    stroke: var(--svg-secondary);
+  }
+
+  .channels {
+    fill: none;
+    stroke: var(--svg-border);
+    stroke-linecap: round;
+    stroke-width: 4;
+  }
+
+  .processor > rect {
+    fill: var(--svg-surface-soft);
+    stroke: var(--svg-accent);
+    stroke-width: 3;
+  }
+
+  .tiles rect {
+    fill: var(--svg-surface);
+    stroke: var(--svg-accent);
+    stroke-width: 2;
+  }
+
+  .metric-line {
+    fill: none;
+    stroke: var(--svg-primary);
+    stroke-linecap: round;
+    stroke-width: 5;
+  }
+
+  .metric-line--secondary {
+    stroke: var(--svg-secondary);
+    stroke-width: 3;
+  }
+
+  .packets {
+    fill: var(--svg-accent);
+  }
+
+  @media (forced-colors: active) {
+    .technical-illustration {
+      --svg-primary: CanvasText;
+      --svg-secondary: CanvasText;
+      --svg-surface: Canvas;
+      --svg-surface-soft: Canvas;
+      --svg-border: CanvasText;
+      --svg-accent: Highlight;
+    }
+  }
+</style>

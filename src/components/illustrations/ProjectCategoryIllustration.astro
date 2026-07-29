@@ -1,0 +1,278 @@
+---
+import type { RepositoryCategoryId } from '@/types/repository';
+
+interface Props {
+  category: RepositoryCategoryId;
+  decorative?: boolean;
+  label?: string;
+  class?: string;
+}
+
+const categoryDetails: Record<
+  RepositoryCategoryId,
+  {
+    label: string;
+    motif:
+      | 'testing'
+      | 'compute'
+      | 'ai'
+      | 'network'
+      | 'lab'
+      | 'research'
+      | 'tools'
+      | 'personal'
+      | 'archive';
+  }
+> = {
+  'testing-automation': { label: 'Software testing trace', motif: 'testing' },
+  'high-performance-computing': { label: 'High-performance compute topology', motif: 'compute' },
+  'artificial-intelligence': { label: 'Artificial intelligence model graph', motif: 'ai' },
+  'systems-networking': { label: 'Systems and networking topology', motif: 'network' },
+  'embedded-laboratory-systems': { label: 'Embedded laboratory signal', motif: 'lab' },
+  'academic-work': { label: 'Academic research notes', motif: 'research' },
+  'developer-tools': { label: 'Developer tooling flow', motif: 'tools' },
+  'personal-projects': { label: 'Personal project exploration', motif: 'personal' },
+  'archived-coursework': { label: 'Archived coursework record', motif: 'archive' }
+};
+
+const {
+  category,
+  decorative = true,
+  label = categoryDetails[category].label,
+  class: className = ''
+} = Astro.props;
+const motif = categoryDetails[category].motif;
+const description = `Abstract category artwork for ${label.toLocaleLowerCase()}; it is not a project screenshot.`;
+---
+
+<svg
+  class:list={['project-category-artwork technical-illustration', className]}
+  viewBox="0 0 520 190"
+  role={decorative ? undefined : 'img'}
+  aria-label={decorative ? undefined : label}
+  aria-hidden={decorative ? 'true' : undefined}
+  focusable="false"
+  preserveAspectRatio="xMidYMid meet"
+  data-category-artwork={category}
+>
+  {
+    !decorative && (
+      <>
+        <title>{label}</title>
+        <desc>{description}</desc>
+      </>
+    )
+  }
+  <rect class="surface" x="1" y="1" width="518" height="188" rx="18"></rect>
+  <path
+    class="grid-line"
+    d="M36 12v166M60 12v166M84 12v166M108 12v166M132 12v166M156 12v166M180 12v166M204 12v166M228 12v166M252 12v166M276 12v166M300 12v166M324 12v166M348 12v166M372 12v166M396 12v166M420 12v166M444 12v166M468 12v166M492 12v166M12 36h496M12 60h496M12 84h496M12 108h496M12 132h496M12 156h496"
+  ></path>
+
+  {
+    motif === 'testing' && (
+      <g class="motif motif--testing">
+        <rect x="48" y="57" width="112" height="76" rx="12" />
+        <rect x="218" y="37" width="106" height="48" rx="10" />
+        <rect x="218" y="105" width="106" height="48" rx="10" />
+        <path d="M160 95h30c17 0 11-34 28-34M160 95h30c17 0 11 34 28 34M324 61h37c18 0 15 34 33 34h28M324 129h37c18 0 15-34 33-34" />
+        <path class="accent" d="m451 70 25 25-25 25-25-25z" />
+      </g>
+    )
+  }
+  {
+    motif === 'compute' && (
+      <g class="motif motif--compute">
+        <g class="stacks">
+          <rect x="46" y="50" width="82" height="90" rx="10" />
+          <rect x="58" y="42" width="82" height="90" rx="10" />
+          <rect x="392" y="50" width="82" height="90" rx="10" />
+          <rect x="380" y="42" width="82" height="90" rx="10" />
+        </g>
+        <rect class="accent-surface" x="187" y="27" width="146" height="136" rx="16" />
+        <rect x="211" y="51" width="38" height="38" rx="7" />
+        <rect x="271" y="51" width="38" height="38" rx="7" />
+        <rect x="211" y="111" width="38" height="28" rx="7" />
+        <rect x="271" y="111" width="38" height="28" rx="7" />
+        <path d="M140 72h47M140 118h47M333 72h47M333 118h47" />
+      </g>
+    )
+  }
+  {
+    motif === 'ai' && (
+      <g class="motif motif--ai">
+        <path d="M76 52 195 76m-119 19 119-19m-119 61 119-61m0 0 126-25m-126 25 126 33m-126-33 126 69m0-94 112 44m-112 14 112-14m-112 50 112-50" />
+        <g class="nodes">
+          <>
+            <circle cx="76" cy="52" r="10" />
+            <circle cx="76" cy="95" r="10" />
+            <circle cx="76" cy="137" r="10" />
+          </>
+          <>
+            <circle cx="195" cy="76" r="13" />
+            <circle cx="321" cy="51" r="10" />
+            <circle cx="321" cy="109" r="10" />
+            <circle cx="321" cy="145" r="10" />
+          </>
+          <circle cx="433" cy="95" r="15" />
+        </g>
+      </g>
+    )
+  }
+  {
+    motif === 'network' && (
+      <g class="motif motif--network">
+        <rect x="202" y="58" width="116" height="74" rx="14" />
+        <rect x="41" y="32" width="96" height="52" rx="10" />
+        <rect x="41" y="106" width="96" height="52" rx="10" />
+        <rect x="383" y="32" width="96" height="52" rx="10" />
+        <rect x="383" y="106" width="96" height="52" rx="10" />
+        <path d="M137 58h32c19 0 14 37 33 37M137 132h32c19 0 14-37 33-37M318 95h33c18 0 14-37 32-37M318 95h33c18 0 14 37 32 37" />
+        <circle class="accent-fill" cx="260" cy="95" r="8" />
+      </g>
+    )
+  }
+  {
+    motif === 'lab' && (
+      <g class="motif motif--lab">
+        <rect x="42" y="35" width="176" height="120" rx="14" />
+        <path class="accent-line" d="M63 106h21l15-45 23 76 18-51 18 20h37" />
+        <rect x="300" y="52" width="164" height="86" rx="14" />
+        <circle cx="335" cy="95" r="19" />
+        <path d="M354 95h48M402 76v38M423 76v38M444 76v38M218 95h82" />
+      </g>
+    )
+  }
+  {
+    motif === 'research' && (
+      <g class="motif motif--research">
+        <path d="M82 35h143c20 0 35 16 35 35v89H117c-20 0-35-16-35-35zM260 70c0-19 16-35 35-35h143v89c0 20-15 35-35 35H260z" />
+        <path d="M260 70v89M112 70h93M112 94h66M112 118h105" />
+        <path class="accent-line" d="m308 126 27-35 25 13 34-47" />
+        <>
+          <circle class="accent-fill" cx="308" cy="126" r="5" />
+          <circle class="accent-fill" cx="335" cy="91" r="5" />
+          <circle class="accent-fill" cx="360" cy="104" r="5" />
+          <circle class="accent-fill" cx="394" cy="57" r="5" />
+        </>
+      </g>
+    )
+  }
+  {
+    motif === 'tools' && (
+      <g class="motif motif--tools">
+        <rect x="46" y="37" width="428" height="116" rx="14" />
+        <path d="M46 70h428M75 104l19 15-19 15M118 134h62M254 95h145M254 119h103" />
+        <>
+          <circle class="accent-fill" cx="70" cy="54" r="5" />
+          <circle cx="88" cy="54" r="5" />
+          <circle cx="106" cy="54" r="5" />
+        </>
+      </g>
+    )
+  }
+  {
+    motif === 'personal' && (
+      <g class="motif motif--personal">
+        <path d="M66 95h95c21 0 14-50 35-50h88c21 0 14 50 35 50h135M161 95h44c24 0 16 50 40 50h89c24 0 16-50 40-50" />
+        <g class="nodes">
+          <>
+            <circle cx="66" cy="95" r="10" />
+            <circle cx="196" cy="45" r="10" />
+            <circle cx="245" cy="145" r="10" />
+            <circle cx="319" cy="95" r="10" />
+            <circle cx="454" cy="95" r="10" />
+          </>
+        </g>
+      </g>
+    )
+  }
+  {
+    motif === 'archive' && (
+      <g class="motif motif--archive">
+        <rect x="106" y="42" width="308" height="108" rx="14" />
+        <rect x="128" y="29" width="264" height="34" rx="10" />
+        <path d="M147 89h226M147 114h166" />
+        <rect class="accent-surface" x="229" y="76" width="62" height="25" rx="7" />
+      </g>
+    )
+  }
+</svg>
+
+<style>
+  .technical-illustration {
+    --svg-primary: var(--text, currentColor);
+    --svg-secondary: var(--text-soft, currentColor);
+    --svg-surface: var(--surface, transparent);
+    --svg-surface-soft: var(--page-soft, transparent);
+    --svg-border: var(--border, currentColor);
+    --svg-accent: var(--accent, currentColor);
+    --svg-accent-soft: var(--accent-soft, transparent);
+
+    width: 100%;
+    height: auto;
+  }
+
+  .surface {
+    fill: var(--svg-surface);
+    stroke: var(--svg-border);
+    stroke-width: 2;
+  }
+
+  .grid-line {
+    fill: none;
+    stroke: var(--svg-border);
+    stroke-width: 1;
+    opacity: 0.3;
+  }
+
+  .motif {
+    fill: none;
+    stroke: var(--svg-secondary);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2.5;
+  }
+
+  .motif rect,
+  .motif > path:first-child {
+    fill: var(--svg-surface-soft);
+    stroke: var(--svg-border);
+  }
+
+  .motif .accent,
+  .motif .accent-surface {
+    fill: var(--svg-accent-soft);
+    stroke: var(--svg-accent);
+  }
+
+  .motif .accent-line {
+    fill: none;
+    stroke: var(--svg-accent);
+    stroke-width: 4;
+  }
+
+  .motif .accent-fill,
+  .motif .nodes {
+    fill: var(--svg-accent);
+    stroke: var(--svg-accent);
+  }
+
+  .motif--ai > path,
+  .motif--personal > path {
+    fill: none !important;
+    stroke: var(--svg-border) !important;
+  }
+
+  @media (forced-colors: active) {
+    .technical-illustration {
+      --svg-primary: CanvasText;
+      --svg-secondary: CanvasText;
+      --svg-surface: Canvas;
+      --svg-surface-soft: Canvas;
+      --svg-border: CanvasText;
+      --svg-accent: Highlight;
+      --svg-accent-soft: Canvas;
+    }
+  }
+</style>
