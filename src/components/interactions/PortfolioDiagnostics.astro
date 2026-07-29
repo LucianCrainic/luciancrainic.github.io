@@ -1,0 +1,188 @@
+---
+import { X } from '@lucide/astro';
+
+const diagnosticSteps = [
+  ['Discovering requirements…', 'Traceability matrix: ready'],
+  ['Loading test architecture…', 'Robot Framework libraries: ready'],
+  ['Submitting compute workload…', 'Scheduler: accepted'],
+  ['Mapping model data…', 'CPU ↔ HBM path: ready'],
+  ['Collecting results…', 'Portfolio verification: passed']
+] as const;
+---
+
+<dialog
+  class="diagnostics"
+  id="portfolio-diagnostics"
+  aria-labelledby="diagnostics-title"
+  aria-describedby="diagnostics-description"
+  data-diagnostics
+>
+  <div class="diagnostics__panel">
+    <header>
+      <div>
+        <p class="mono">Simulated portfolio diagnostic</p>
+        <h2 id="diagnostics-title">Portfolio Diagnostics</h2>
+      </div>
+      <button
+        class="button button--ghost"
+        type="button"
+        aria-label="Close Portfolio Diagnostics"
+        data-diagnostics-close
+      >
+        <X aria-hidden="true" size={19} />
+      </button>
+    </header>
+
+    <p id="diagnostics-description">
+      A fictional, decorative sequence connecting software testing, HPC scheduling, LLM inference,
+      and university research.
+    </p>
+
+    <ol aria-label="Diagnostic sequence">
+      {
+        diagnosticSteps.map(([operation, result], index) => (
+          <li data-diagnostic-step data-state="pending">
+            <span class="diagnostics__rail" aria-hidden="true">
+              <span>{String(index + 1).padStart(2, '0')}</span>
+            </span>
+            <span>
+              <strong>{operation}</strong>
+              <small>{result}</small>
+            </span>
+          </li>
+        ))
+      }
+    </ol>
+
+    <footer>
+      <span class="mono" data-diagnostic-summary aria-live="polite">
+        Diagnostic ready to run.
+      </span>
+      <button class="button button--secondary" type="button" data-diagnostics-close> Close </button>
+    </footer>
+  </div>
+</dialog>
+
+<style>
+  .diagnostics {
+    width: min(39rem, calc(100% - 1.25rem));
+    max-width: none;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xl);
+    background: var(--surface-raised);
+    box-shadow: 0 24px 80px rgb(0 0 0 / 0.24);
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  .diagnostics::backdrop {
+    background: color-mix(in srgb, var(--text) 36%, transparent);
+  }
+
+  .diagnostics__panel {
+    max-height: calc(100dvh - 2rem);
+    padding: 1rem;
+    overflow-y: auto;
+  }
+
+  header,
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  header p {
+    margin: 0 0 0.2rem;
+    color: var(--accent-text);
+    font-size: 0.62rem;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  #diagnostics-description {
+    margin-block: 0.8rem 1rem;
+    color: var(--text-soft);
+  }
+
+  ol {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    min-height: 4rem;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.7rem;
+    border-top: 1px solid var(--border);
+  }
+
+  li:last-child {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .diagnostics__rail {
+    position: relative;
+    display: grid;
+    width: 1.7rem;
+    height: 1.7rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.52rem;
+    place-items: center;
+  }
+
+  li strong,
+  li small {
+    display: block;
+  }
+
+  li strong {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  li small {
+    margin-top: 0.12rem;
+    color: var(--text-faint);
+    font-size: 0.68rem;
+    opacity: 0.48;
+  }
+
+  li[data-state='running'] .diagnostics__rail {
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  li[data-state='running'] small {
+    opacity: 0.72;
+  }
+
+  li[data-state='ready'] .diagnostics__rail {
+    border-color: var(--success);
+    background: var(--success-soft);
+    color: var(--success);
+  }
+
+  li[data-state='ready'] small {
+    color: var(--success);
+    opacity: 1;
+  }
+
+  footer {
+    padding-top: 0.9rem;
+    color: var(--text-soft);
+    font-size: 0.65rem;
+  }
+</style>
