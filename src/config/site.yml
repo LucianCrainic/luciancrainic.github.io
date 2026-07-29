@@ -1,0 +1,396 @@
+site:
+  title: Software Development Engineer in Test and Computer Science MSc Student
+  description: >
+    A Software Development Engineer in Test and Computer Science MSc student
+    working across embedded software testing, high-performance computing, and
+    large language model inference.
+  language: en
+  site_url: https://luciancrainic.github.io
+
+identity:
+  full_name: Lucian Dorin Crainic
+  display_name: Lucian D. Crainic
+  initials: LDC
+  primary_role: Software Development Engineer in Test
+  secondary_role: Computer Science MSc Student
+  location: Rome, Italy
+
+profile:
+  academic_focus: High Performance Computing
+  thesis_focus: LLM Inference on CPUs with High-Bandwidth Memory
+  homepage_headline: Engineering confidence. Measuring performance.
+  homepage_intro: >
+    I build automated verification systems for embedded radar software in the
+    Electronic Warfare domain using Robot Framework, Python, and C++
+    simulators, while researching LLM inference on CPU architectures with
+    High-Bandwidth Memory.
+  identity_line: Testing systems. Measuring performance. Learning at scale.
+  short_bio: >
+    Software Development Engineer in Test specializing in embedded systems
+    testing, with a Computer Science background and a strong interest in
+    reliability, performance, engineering efficiency, continuous learning, and
+    emerging technologies.
+  long_bio:
+    - >
+      I specialize in embedded software testing and test automation, with an
+      emphasis on reliability, traceability, performance, and maintainable
+      engineering systems.
+    - >
+      Alongside my professional work, I am completing an MSc in Computer
+      Science at Sapienza University of Rome, focusing on High Performance
+      Computing and LLM inference on CPUs with High-Bandwidth Memory.
+  professional_summary: >
+    I design and maintain automated test systems for embedded software, turn
+    requirements into traceable verification work, and collaborate across
+    software, firmware, quality, and system engineering.
+  research_summary: >
+    My current academic work investigates how CPU architecture and memory
+    bandwidth shape LLM inference performance, with a focus on CPUs equipped
+    with High-Bandwidth Memory.
+
+experience:
+  - id: elt-group-sdet
+    company: ELT Group
+    role: Software Development Engineer in Test
+    location: Rome, Italy
+    start_date:
+      year: 2024
+      month: 1
+    end_date: null
+    current: true
+    summary: >
+      As a Software Development Engineer in Test at ELT Group, a leader in
+      advanced Electronic Warfare systems, I help ensure the reliability,
+      performance, and compliance of mission-critical embedded software
+      powering next-generation RESM sensor products.
+    responsibilities:
+      - >
+        Define, document, and implement Test Plans and Test Cases in compliance
+        with MIL-STD-498 and DO-178C standards, ensuring traceability and
+        verification coverage for safety-critical systems.
+      - >
+        Design, develop, and maintain automated test frameworks for embedded
+        software in Electronic Warfare sensor systems using Python, C++, and
+        Robot Framework.
+      - >
+        Validate RESM system functionality, including ESM and ELINT capabilities,
+        through scenario-based and requirement-driven testing.
+      - >
+        Verify and assess Built-In Test functionality, including CBIT, IBIT, and
+        PBIT, across operational states and diagnostic conditions.
+      - >
+        Develop and manage CI/CD pipelines using GitLab, Docker, and Kubernetes
+        to streamline test execution, enable parallel validation, and improve
+        software delivery efficiency.
+      - >
+        Collaborate with Software, Firmware, QA, and System Engineering teams to
+        validate software-hardware integration and compliance with system-level
+        requirements.
+      - >
+        Design and maintain reusable and scalable test suites for RESM products,
+        supporting standardized testing approaches across multiple programs and
+        configurations.
+    technologies:
+      - Python
+      - C++
+      - Robot Framework
+      - GitLab
+      - Docker
+      - Kubernetes
+    standards:
+      - MIL-STD-498
+      - DO-178C
+    abbreviations:
+      - term: RESM
+        expansion: Radar Electronic Support Measures
+      - term: ESM
+        expansion: Electronic Support Measures
+      - term: ELINT
+        expansion: Electronic Intelligence
+      - term: BIT
+        expansion: Built-In Test
+      - term: CBIT
+        expansion: Continuous Built-In Test
+      - term: IBIT
+        expansion: Initiated Built-In Test
+      - term: PBIT
+        expansion: Power-On Built-In Test
+    featured: true
+
+education:
+  - id: computer-science-msc
+    level: master
+    degree: M.Sc. in Computer Science
+    institution: Sapienza University of Rome
+    curriculum: Systems and Networking
+    start_date:
+      year: 2024
+      month: 10
+    end_date: null
+    current: true
+    focus_topics:
+      - High Performance Computing
+    thesis:
+      title: LLM Inference on CPUs with High-Bandwidth Memory
+      area: ''
+      repository: ''
+  - id: computer-science-bsc
+    level: bachelor
+    degree: B.Sc. in Computer Science
+    institution: Sapienza University of Rome
+    curriculum: ''
+    start_date:
+      year: 2020
+      month: 10
+    end_date:
+      year: 2024
+      month: 3
+    current: false
+    focus_topics:
+      - Machine Learning
+    thesis:
+      title: ''
+      area: Machine Learning
+      repository: https://github.com/LucianCrainic/BSc-Thesis
+
+skills:
+  - id: programming-languages
+    label: Programming languages
+    context: cv
+    items:
+      - Python
+      - C++
+      - Bash
+  - id: frameworks-libraries
+    label: Frameworks and libraries
+    context: cv
+    items:
+      - Robot Framework
+      - NumPy
+      - Pandas
+      - OpenCV
+      - Scikit-learn
+      - PyTorch
+      - Boost
+  - id: devops-automation
+    label: DevOps and automation
+    context: cv
+    items:
+      - Git
+      - GitLab CI/CD
+      - Docker
+      - Kubernetes
+      - YAML
+  - id: requirements-project-tools
+    label: Requirements and project tools
+    context: cv
+    items:
+      - Jira
+      - IBM DOORS
+      - PTC Windchill
+  - id: testing
+    label: Testing
+    context: cv
+    items:
+      - Test automation
+      - Unit testing
+      - Integration testing
+      - Model-based testing
+      - Self-healing tests
+      - Coverage analysis
+      - Test plans
+      - Test cases
+      - Requirements traceability
+  - id: hpc-thesis
+    label: Current HPC and thesis tools
+    context: academic
+    items:
+      - Linux
+      - Slurm
+      - vLLM
+      - llama.cpp
+      - LLM benchmarking
+      - CPU performance analysis
+      - Memory-bandwidth analysis
+      - High-Bandwidth Memory
+
+highlights:
+  - id: robot-framework
+    kind: open-source
+    title: Robot Framework
+    summary: >
+      Active contributor to the Robot Framework open-source project, an
+      automation framework for acceptance testing and robotic process
+      automation.
+    details:
+      - >
+        Participated in Robot Framework RoboCon 2025 in Helsinki and represented
+        ELT Group.
+    technologies:
+      - Robot Framework
+      - Python
+    repository: LucianCrainic/robotframework
+    featured: true
+  - id: jarvis
+    kind: project
+    title: 'Jarvis: Personal Moodle Exam Assistant'
+    summary: >
+      A personal Moodle exam assistant built with browser automation and
+      computer-vision tooling.
+    details: []
+    technologies:
+      - Python
+      - Selenium
+      - OpenCV
+      - Scikit-learn
+      - Pillow
+    repository: struggling-student/Jarvis
+    featured: true
+  - id: tiny-vit
+    kind: project
+    title: Tiny-ViT
+    summary: >
+      A computer-vision project exploring efficient Vision Transformers,
+      including model pruning and quantization.
+    details: []
+    technologies:
+      - PyTorch
+      - TensorFlow
+      - Scikit-learn
+    repository: struggling-student/Tiny-ViT
+    featured: true
+
+languages:
+  - name: Italian
+    proficiency: Native
+  - name: Romanian
+    proficiency: Native
+  - name: English
+    proficiency: C1
+
+interests:
+  - Running
+  - Cycling
+  - Trekking
+  - Nature photography
+  - Urban photography
+
+navigation:
+  - label: Home
+    href: /
+  - label: Projects
+    href: /projects
+  - label: Blog
+    href: /blog
+  - label: About
+    href: /about
+  - label: CV
+    href: /cv
+
+github:
+  accounts:
+    - login: LucianCrainic
+      type: user
+      label: Personal
+      enabled: true
+    - login: struggling-student
+      type: organization
+      label: Academic
+      enabled: true
+  repositories:
+    visibility: public
+    include_forks: false
+    include_archived: true
+    archived_default_visible: false
+    exclude:
+      - LucianCrainic/LucianCrainic
+      - struggling-student/.github
+    featured:
+      - LucianCrainic/MSc-Thesis
+      - LucianCrainic/robotframework
+      - LucianCrainic/robot-visual
+      - LucianCrainic/BSc-Thesis
+      - struggling-student/FSM2Suites
+    overrides:
+      LucianCrainic/MSc-Thesis:
+        title: MSc Thesis
+        description: >
+          Benchmarking LLM inference workloads across GPU systems and CPUs with
+          High-Bandwidth Memory.
+        category: high-performance-computing
+        featured_order: 1
+        tags:
+          - HPC
+          - LLM
+          - Benchmarking
+        icon: cpu
+        accent: violet
+        image: /images/artwork/project-category.svg
+        image_alt: Abstract category artwork for the MSc thesis project
+        demo_url: ''
+        hidden: false
+
+blog:
+  categories:
+    - id: work
+      label: Work
+      description: Software testing, automation, and engineering
+    - id: personal
+      label: Personal
+      description: Personal experiences, learning, and reflections
+    - id: passion
+      label: Passion
+      description: HPC, LLMs, systems, technology, and experimentation
+
+cv:
+  repository: LucianCrainic/curriculumvitae
+  branch: main
+  source_path: src/main.pdf
+  output_filename: Lucian-Crainic-CV.pdf
+
+social:
+  github: https://github.com/LucianCrainic
+  linkedin: https://www.linkedin.com/in/lucian-dorin-crainic
+  email: crainic.lucian@gmail.com
+
+media:
+  profile:
+    src: /images/placeholders/profile.svg
+    alt: Placeholder for Lucian Dorin Crainic's profile photograph
+  hero:
+    src: /images/artwork/from-signal-to-insight.svg
+    alt: Abstract connection between professional verification evidence and academic CPU and High-Bandwidth Memory research
+    enabled: true
+  default_project:
+    src: /images/artwork/project-category.svg
+    alt: Abstract technical category artwork for a project
+  default_blog_cover:
+    src: /images/artwork/blog-default.svg
+    alt: Abstract editorial artwork for a technical article
+  social_preview:
+    src: /images/artwork/social-preview.png
+    alt: Lucian D. Crainic portfolio preview with a testing, compute, memory, and research pipeline
+
+theme:
+  default_scheme: system
+  allow_user_preference: true
+  density: comfortable
+  radius: moderate
+  motion: subtle
+
+contact:
+  availability: ''
+  public_email: ''
+  show_location: true
+
+current_interests:
+  - Software test architecture
+  - Test automation
+  - Embedded systems
+  - Laboratory automation
+  - High Performance Computing
+  - LLM inference
+  - CPU performance
+  - Memory bandwidth
+  - Benchmarking
+  - Linux systems

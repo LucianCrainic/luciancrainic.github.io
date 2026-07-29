@@ -1,0 +1,465 @@
+import { z } from 'zod';
+
+import { REPOSITORY_CATEGORY_IDS } from '../types/repository';
+
+const repositoryFullNamePattern = /^[^/\s]+\/[^/\s]+$/;
+const contentIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const localPathPattern = /^\//;
+const nonEmptyString = z.string().trim().min(1);
+const optionalPublicValue = z.string().trim();
+const emptyOrUrl = z.union([z.literal(''), z.url()]);
+const emptyOrEmail = z.union([z.literal(''), z.email()]);
+const repositoryFullName = z
+  .string()
+  .trim()
+  .regex(repositoryFullNamePattern, 'Expected an owner/repository value');
+const localAssetPath = z
+  .string()
+  .trim()
+  .regex(localPathPattern, 'Expected a public asset path beginning with "/"');
+
+const configuredImageSchema = z
+  .object({
+    src: localAssetPath,
+    alt: z.string().trim()
+  })
+  .strict()
+  .superRefine((image, context) => {
+    if (image.src.length > 0 && image.alt.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['alt'],
+        message: 'A meaningful configured image requires descriptive alternative text'
+      });
+    }
+  });
+
+const repositoryOverrideSchema = z
+  .object({
+    title: nonEmptyString.optional(),
+    description: z.string().trim().optional(),
+    category: z.enum(REPOSITORY_CATEGORY_IDS).optional(),
+    featured_order: z.number().int().positive().optional(),
+    tags: z.array(nonEmptyString).optional(),
+    icon: nonEmptyString.optional(),
+    accent: nonEmptyString.optional(),
+    image: localAssetPath.optional(),
+    image_alt: z.string().trim().optional(),
+    demo_url: emptyOrUrl.optional(),
+    hidden: z.boolean().optional()
+  })
+  .strict()
+  .superRefine((override, context) => {
+    if (override.image && !override.image_alt) {
+      context.addIssue({
+        code: 'custom',
+        path: ['image_alt'],
+        message: 'A repository image requires descriptive image_alt text'
+      });
+    }
+
+    if (override.image_alt && !override.image) {
+      context.addIssue({
+        code: 'custom',
+        path: ['image_alt'],
+        message: 'image_alt can only be set when image is configured'
+      });
+    }
+  });
+
+const githubAccountSchema = z
+  .object({
+    login: nonEmptyString,
+    type: z.enum(['user', 'organization']),
+    label: nonEmptyString,
+    enabled: z.boolean()
+  })
+  .strict();
+
+const blogCategorySchema = z
+  .object({
+    id: z.enum(['work', 'personal', 'passion']),
+    label: nonEmptyString,
+    description: nonEmptyString
+  })
+  .strict();
+
+const identitySchema = z
+  .object({
+    full_name: nonEmptyString,
+    display_name: nonEmptyString,
+    initials: z
+      .string()
+      .trim()
+      .regex(/^[A-Z]{2,5}$/, 'Expected two to five uppercase initials'),
+    primary_role: nonEmptyString,
+    secondary_role: nonEmptyString,
+    location: nonEmptyString
+  })
+  .strict();
+
+const contentId = z
+  .string()
+  .trim()
+  .regex(contentIdPattern, 'Expected a lowercase kebab-case identifier');
+
+const monthDateSchema = z
+  .object({
+    year: z.number().int().min(1900).max(2200),
+    month: z.number().int().min(1).max(12)
+  })
+  .strict();
+
+const monthDateValue = (date: z.infer<typeof monthDateSchema>): number =>
+  date.year * 12 + date.month;
+
+const abbreviationSchema = z
+  .object({
+    term: z
+      .string()
+      .trim()
+      .regex(/^[A-Z][A-Z0-9-]*$/, 'Expected an uppercase technical abbreviation'),
+    expansion: nonEmptyString
+  })
+  .strict();
+
+const experienceItemSchema = z
+  .object({
+    id: contentId,
+    company: nonEmptyString,
+    role: nonEmptyString,
+    location: nonEmptyString,
+    start_date: monthDateSchema,
+    end_date: monthDateSchema.nullable(),
+    current: z.boolean(),
+    summary: nonEmptyString,
+    responsibilities: z.array(nonEmptyString).min(1),
+    technologies: z.array(nonEmptyString).min(1),
+    standards: z.array(nonEmptyString),
+    abbreviations: z.array(abbreviationSchema),
+    featured: z.boolean()
+  })
+  .strict()
+  .superRefine((experience, context) => {
+    if (experience.current && experience.end_date !== null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['end_date'],
+        message: 'Current experience must not define an end date'
+      });
+    }
+    if (!experience.current && experience.end_date === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['end_date'],
+        message: 'Past experience requires an end date'
+      });
+    }
+    if (
+      experience.end_date &&
+      monthDateValue(experience.end_date) < monthDateValue(experience.start_date)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['end_date'],
+        message: 'Experience end date must not precede its start date'
+      });
+    }
+  });
+
+const thesisSchema = z
+  .object({
+    title: optionalPublicValue.default(''),
+    area: optionalPublicValue.default(''),
+    repository: emptyOrUrl
+  })
+  .strict()
+  .superRefine((thesis, context) => {
+    if (!thesis.title && !thesis.area) {
+      context.addIssue({
+        code: 'custom',
+        path: ['title'],
+        message: 'Education thesis data requires a title or area'
+      });
+    }
+  });
+
+const educationItemSchema = z
+  .object({
+    id: contentId,
+    level: z.enum(['master', 'bachelor']),
+    degree: nonEmptyString,
+    institution: nonEmptyString,
+    curriculum: optionalPublicValue.default(''),
+    start_date: monthDateSchema,
+    end_date: monthDateSchema.nullable(),
+    current: z.boolean(),
+    focus_topics: z.array(nonEmptyString).min(1),
+    thesis: thesisSchema
+  })
+  .strict()
+  .superRefine((education, context) => {
+    if (education.current && education.end_date !== null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['end_date'],
+        message: 'Current education must not define an end date'
+      });
+    }
+    if (!education.current && education.end_date === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['end_date'],
+        message: 'Completed education requires an end date'
+      });
+    }
+    if (
+      education.end_date &&
+      monthDateValue(education.end_date) < monthDateValue(education.start_date)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['end_date'],
+        message: 'Education end date must not precede its start date'
+      });
+    }
+  });
+
+const skillGroupSchema = z
+  .object({
+    id: contentId,
+    label: nonEmptyString,
+    context: z.enum(['cv', 'academic']),
+    items: z.array(nonEmptyString).min(1)
+  })
+  .strict();
+
+const languageSchema = z
+  .object({
+    name: nonEmptyString,
+    proficiency: nonEmptyString
+  })
+  .strict();
+
+const highlightSchema = z
+  .object({
+    id: contentId,
+    kind: z.enum(['open-source', 'project']),
+    title: nonEmptyString,
+    summary: nonEmptyString,
+    details: z.array(nonEmptyString),
+    technologies: z.array(nonEmptyString).min(1),
+    repository: repositoryFullName,
+    featured: z.boolean()
+  })
+  .strict();
+
+export const siteConfigSchema = z
+  .object({
+    site: z
+      .object({
+        title: nonEmptyString,
+        description: nonEmptyString,
+        language: nonEmptyString,
+        site_url: z.url()
+      })
+      .strict(),
+    identity: identitySchema,
+    profile: z
+      .object({
+        academic_focus: nonEmptyString,
+        thesis_focus: nonEmptyString,
+        homepage_headline: nonEmptyString,
+        homepage_intro: nonEmptyString,
+        identity_line: nonEmptyString,
+        short_bio: nonEmptyString,
+        long_bio: z.array(nonEmptyString).min(1),
+        professional_summary: nonEmptyString,
+        research_summary: nonEmptyString
+      })
+      .strict(),
+    experience: z.array(experienceItemSchema).min(1),
+    education: z.array(educationItemSchema).min(1),
+    skills: z.array(skillGroupSchema).min(1),
+    highlights: z.array(highlightSchema).min(1),
+    languages: z.array(languageSchema).min(1),
+    interests: z.array(nonEmptyString).min(1),
+    navigation: z
+      .array(
+        z
+          .object({
+            label: nonEmptyString,
+            href: z
+              .string()
+              .trim()
+              .refine(
+                (value) => value.startsWith('/') || URL.canParse(value),
+                'Expected a root-relative path or absolute URL'
+              )
+          })
+          .strict()
+      )
+      .min(1),
+    github: z
+      .object({
+        accounts: z.array(githubAccountSchema).min(1),
+        repositories: z
+          .object({
+            visibility: z.enum(['public', 'all']),
+            include_forks: z.boolean(),
+            include_archived: z.boolean(),
+            archived_default_visible: z.boolean(),
+            exclude: z.array(repositoryFullName),
+            featured: z.array(repositoryFullName),
+            overrides: z.record(repositoryFullName, repositoryOverrideSchema)
+          })
+          .strict()
+      })
+      .strict(),
+    blog: z
+      .object({
+        categories: z.array(blogCategorySchema).min(1)
+      })
+      .strict(),
+    cv: z
+      .object({
+        repository: repositoryFullName,
+        branch: nonEmptyString,
+        source_path: nonEmptyString,
+        output_filename: z
+          .string()
+          .trim()
+          .regex(/^[^/\\]+\.pdf$/i, 'Expected a PDF filename')
+      })
+      .strict(),
+    social: z
+      .object({
+        github: emptyOrUrl,
+        linkedin: emptyOrUrl,
+        email: emptyOrEmail
+      })
+      .strict(),
+    media: z
+      .object({
+        profile: configuredImageSchema,
+        hero: configuredImageSchema.extend({
+          enabled: z.boolean()
+        }),
+        default_project: configuredImageSchema,
+        default_blog_cover: configuredImageSchema,
+        social_preview: configuredImageSchema
+      })
+      .strict(),
+    theme: z
+      .object({
+        default_scheme: z.enum(['light', 'dark', 'system']),
+        allow_user_preference: z.boolean(),
+        density: z.enum(['compact', 'comfortable']),
+        radius: z.enum(['subtle', 'moderate']),
+        motion: z.enum(['none', 'subtle'])
+      })
+      .strict(),
+    contact: z
+      .object({
+        availability: optionalPublicValue,
+        public_email: emptyOrEmail,
+        show_location: z.boolean()
+      })
+      .strict(),
+    current_interests: z.array(nonEmptyString).min(1)
+  })
+  .strict()
+  .superRefine((config, context) => {
+    const assertUnique = (values: string[], path: (string | number)[], label: string): void => {
+      const seen = new Set<string>();
+      values.forEach((value, index) => {
+        const normalized = value.toLocaleLowerCase();
+        if (seen.has(normalized)) {
+          context.addIssue({
+            code: 'custom',
+            path: [...path, index],
+            message: `${label} must be unique`
+          });
+        }
+        seen.add(normalized);
+      });
+    };
+
+    assertUnique(
+      config.github.accounts.map((account) => account.login),
+      ['github', 'accounts'],
+      'GitHub account logins'
+    );
+    if (!config.github.accounts.some((account) => account.enabled)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['github', 'accounts'],
+        message: 'At least one GitHub account must be enabled'
+      });
+    }
+    assertUnique(
+      config.github.repositories.featured,
+      ['github', 'repositories', 'featured'],
+      'Featured repositories'
+    );
+    assertUnique(
+      config.github.repositories.exclude,
+      ['github', 'repositories', 'exclude'],
+      'Excluded repositories'
+    );
+    assertUnique(
+      config.blog.categories.map((category) => category.id),
+      ['blog', 'categories'],
+      'Blog category ids'
+    );
+    assertUnique(
+      config.navigation.map((item) => item.href),
+      ['navigation'],
+      'Navigation destinations'
+    );
+    assertUnique(
+      config.experience.map((item) => item.id),
+      ['experience'],
+      'Experience ids'
+    );
+    assertUnique(
+      config.education.map((item) => item.id),
+      ['education'],
+      'Education ids'
+    );
+    assertUnique(
+      config.skills.map((group) => group.id),
+      ['skills'],
+      'Skill group ids'
+    );
+    assertUnique(
+      config.highlights.map((highlight) => highlight.id),
+      ['highlights'],
+      'Highlight ids'
+    );
+    assertUnique(
+      config.languages.map((language) => language.name),
+      ['languages'],
+      'Language names'
+    );
+    assertUnique(config.interests, ['interests'], 'Interests');
+
+    const configuredAccounts = new Set(
+      config.github.accounts.map((account) => account.login.toLocaleLowerCase())
+    );
+    for (const fullName of Object.keys(config.github.repositories.overrides)) {
+      const owner = fullName.split('/', 1)[0]?.toLocaleLowerCase();
+      if (!owner || !configuredAccounts.has(owner)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['github', 'repositories', 'overrides', fullName],
+          message: `Repository override owner "${owner ?? ''}" is not a configured GitHub account`
+        });
+      }
+    }
+  });
+
+export type SiteConfig = z.infer<typeof siteConfigSchema>;
+export type GitHubAccountConfig = SiteConfig['github']['accounts'][number];
+export type RepositoryConfig = SiteConfig['github']['repositories'];
+export type RepositoryOverride = RepositoryConfig['overrides'][string];
