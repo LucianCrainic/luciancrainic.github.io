@@ -1,0 +1,557 @@
+---
+import {
+  ArrowUpRight,
+  Archive,
+  Beaker,
+  Box,
+  BrainCircuit,
+  CircleDot,
+  CodeXml,
+  Cpu,
+  ExternalLink,
+  FlaskConical,
+  GitFork,
+  GitBranch,
+  Network,
+  Star,
+  Wrench
+} from '@lucide/astro';
+import ProjectCategoryIllustration from '@/components/illustrations/ProjectCategoryIllustration.astro';
+import Media from '@/components/media/Media.astro';
+import { getRepositoryCategoryLabel } from '@/lib/github/labels';
+import { formatDate } from '@/lib/utils/date';
+import type { Repository } from '@/types/repository';
+
+interface Props {
+  repository: Repository;
+  featuredLayout?: boolean;
+  headingLevel?: 2 | 3;
+}
+
+const { repository, featuredLayout = false, headingLevel = 3 } = Astro.props;
+const Heading = headingLevel === 2 ? 'h2' : 'h3';
+const categoryLabel = getRepositoryCategoryLabel(repository.category);
+const iconByCategory = {
+  'testing-automation': FlaskConical,
+  'high-performance-computing': Cpu,
+  'artificial-intelligence': BrainCircuit,
+  'systems-networking': Network,
+  'embedded-laboratory-systems': Beaker,
+  'academic-work': Box,
+  'developer-tools': Wrench,
+  'personal-projects': CodeXml,
+  'archived-coursework': Archive
+};
+const CategoryIcon =
+  iconByCategory[repository.category as keyof typeof iconByCategory] ?? CircleDot;
+const allTopics = [...new Set([...repository.tags, ...repository.topics])];
+const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
+---
+
+<article
+  class:list={['project-card', { 'project-card--featured': featuredLayout }]}
+  data-project-card
+  data-id={repository.fullName}
+  data-search={[
+    repository.title,
+    repository.fullName,
+    repository.description,
+    repository.language,
+    categoryLabel,
+    ...topics
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLocaleLowerCase()}
+  data-account={repository.accountLogin.toLocaleLowerCase()}
+  data-language={repository.language?.toLocaleLowerCase() ?? ''}
+  data-topics={allTopics.map((topic) => topic.toLocaleLowerCase()).join('|')}
+  data-category={repository.category}
+  data-archived={String(repository.archived)}
+  data-featured={String(repository.featured)}
+  data-featured-order={repository.featuredOrder ?? 9999}
+  data-updated={new Date(repository.updatedAt).getTime()}
+  data-title={repository.title.toLocaleLowerCase()}
+  data-component-id={`repo:${repository.fullName}`}
+>
+  <span class="project-card__inspection mono" aria-hidden="true">
+    Inspect repository
+    <ArrowUpRight size={12} stroke-width={1.8} />
+  </span>
+
+  <div class="project-card__top">
+    <div class="project-card__icon" aria-hidden="true">
+      <CategoryIcon size={21} stroke-width={1.6} />
+    </div>
+    <div class="project-card__badges">
+      {repository.featured && <span class="badge badge--accent">Featured</span>}
+      {
+        repository.archived && (
+          <span class="badge badge--warning">
+            <Archive aria-hidden="true" size={12} />
+            Archived
+          </span>
+        )
+      }
+      {
+        repository.fork && (
+          <span class="badge">
+            <GitFork aria-hidden="true" size={12} />
+            Fork
+          </span>
+        )
+      }
+    </div>
+  </div>
+
+  {
+    featuredLayout && (
+      <div class="project-card__art" aria-hidden={repository.image ? undefined : 'true'}>
+        {repository.image ? (
+          <Media
+            src={repository.image}
+            alt={repository.imageAlt ?? ''}
+            width={1200}
+            height={750}
+            aspectRatio="16 / 10"
+            fallbackSrc="/images/artwork/project-category.svg"
+            objectFit="cover"
+            maxHeight="9rem"
+          />
+        ) : (
+          <ProjectCategoryIllustration category={repository.category} />
+        )}
+      </div>
+    )
+  }
+
+  <div class="project-card__identity">
+    <p class="project-card__owner mono">
+      <GitBranch aria-hidden="true" size={13} stroke-width={1.8} />
+      {repository.accountLabel} / {repository.owner}
+    </p>
+    <Heading class="project-card__title">
+      <a href={repository.githubUrl} target="_blank" rel="noreferrer">
+        <span>{repository.title}</span>
+        <ArrowUpRight aria-hidden="true" size={17} stroke-width={1.8} />
+      </a>
+    </Heading>
+  </div>
+
+  <p class="project-card__description">
+    {repository.description || 'Repository description is not available yet.'}
+  </p>
+
+  {
+    topics.length > 0 && (
+      <div class="project-card__topics" aria-label="Repository topics">
+        {topics.map((topic) => (
+          <span class="tag">{topic}</span>
+        ))}
+      </div>
+    )
+  }
+
+  <div class="project-card__rule" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <dl class="project-card__meta">
+    <div>
+      <dt>Category</dt>
+      <dd>{categoryLabel}</dd>
+    </div>
+    {
+      repository.language && (
+        <div>
+          <dt>Language</dt>
+          <dd>
+            <span class="language-dot" aria-hidden="true" />
+            {repository.language}
+          </dd>
+        </div>
+      )
+    }
+    <div>
+      <dt>Updated</dt>
+      <dd>
+        <time datetime={repository.updatedAt}>{formatDate(repository.updatedAt)}</time>
+      </dd>
+    </div>
+  </dl>
+
+  <div class="project-card__footer">
+    <div class="repository-stats" role="group" aria-label="Repository statistics">
+      {
+        repository.stars > 0 && (
+          <span title={`${repository.stars} stars`}>
+            <Star aria-hidden="true" size={14} />
+            {repository.stars}
+          </span>
+        )
+      }
+      {
+        repository.forks > 0 && (
+          <span title={`${repository.forks} forks`}>
+            <GitFork aria-hidden="true" size={14} />
+            {repository.forks}
+          </span>
+        )
+      }
+    </div>
+    <div class="project-card__actions">
+      {
+        repository.demoUrl && (
+          <a href={repository.demoUrl} target="_blank" rel="noreferrer">
+            Demo <ExternalLink aria-hidden="true" size={13} />
+          </a>
+        )
+      }
+      <a href={repository.githubUrl} target="_blank" rel="noreferrer">
+        View repository <ArrowUpRight aria-hidden="true" size={14} />
+      </a>
+    </div>
+  </div>
+
+  <span class="project-card__coordinate mono" aria-hidden="true">
+    repo://{repository.fullName}
+  </span>
+</article>
+
+<style>
+  .project-card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 25rem;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background:
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      var(--surface);
+    box-shadow: var(--shadow-sm);
+    flex-direction: column;
+    transition:
+      transform var(--duration),
+      border-color var(--duration),
+      box-shadow var(--duration);
+  }
+
+  .project-card::after {
+    position: absolute;
+    top: -1px;
+    left: 1.25rem;
+    width: 2.5rem;
+    height: 2px;
+    background: var(--accent);
+    content: '';
+  }
+
+  .project-card::before {
+    position: absolute;
+    z-index: 0;
+    top: 0;
+    left: 0;
+    width: 0.42rem;
+    height: 0.42rem;
+    transform: translate(1.15rem, -0.24rem) scale(0.6);
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    background: var(--surface);
+    content: '';
+    opacity: 0;
+    transition:
+      opacity var(--duration-fast),
+      transform var(--duration);
+  }
+
+  .project-card:hover,
+  .project-card:focus-within {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-3px);
+  }
+
+  .project-card:hover::before,
+  .project-card:focus-within::before {
+    transform: translate(3.35rem, -0.24rem) scale(1);
+    opacity: 1;
+  }
+
+  .project-card__inspection {
+    position: absolute;
+    top: 4.2rem;
+    right: 1rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    transform: translateY(-0.2rem);
+    color: var(--accent-text);
+    font-size: 0.58rem;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity var(--duration-fast),
+      transform var(--duration-fast);
+  }
+
+  .project-card:hover .project-card__inspection,
+  .project-card:focus-within .project-card__inspection {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  .project-card__top,
+  .project-card__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .project-card__icon {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--page-soft);
+    color: var(--accent-text);
+  }
+
+  .project-card__badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 0.35rem;
+  }
+
+  .project-card__identity {
+    margin-top: 1.45rem;
+  }
+
+  .project-card__art {
+    margin: 1rem -0.25rem 0;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+  }
+
+  .project-card__art :global(svg) {
+    max-height: 9rem;
+  }
+
+  .project-card--featured .project-card__identity {
+    margin-top: 1rem;
+  }
+
+  .project-card__owner {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 0.45rem;
+    color: var(--text-faint);
+    font-size: 0.66rem;
+  }
+
+  .project-card__title {
+    margin: 0;
+    font-size: clamp(1.16rem, 3vw, 1.45rem);
+    letter-spacing: -0.035em;
+    line-height: 1.25;
+  }
+
+  .project-card__title a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    text-decoration: none;
+  }
+
+  .project-card__title a svg {
+    flex: none;
+    color: var(--text-faint);
+    transition:
+      color var(--duration-fast),
+      transform var(--duration-fast);
+  }
+
+  .project-card__title a:hover svg {
+    color: var(--accent-text);
+    transform: translate(2px, -2px);
+  }
+
+  .project-card__description {
+    display: -webkit-box;
+    margin: 0.75rem 0 1rem;
+    overflow: hidden;
+    color: var(--text-soft);
+    font-size: 0.88rem;
+    line-height: 1.65;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .project-card__topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .project-card__rule {
+    display: grid;
+    height: 0.3rem;
+    grid-template-columns: 3fr 1fr 1fr 1fr 1fr;
+    gap: 3px;
+    margin: auto 0 1.1rem;
+    padding-top: 1.5rem;
+  }
+
+  .project-card__rule span {
+    height: 1px;
+    background: var(--border);
+  }
+
+  .project-card__rule span:first-child {
+    background: var(--border-strong);
+    transform: scaleX(0.35);
+    transform-origin: left;
+    transition:
+      background var(--duration),
+      transform var(--duration);
+  }
+
+  .project-card:hover .project-card__rule span:first-child,
+  .project-card:focus-within .project-card__rule span:first-child {
+    background: var(--accent);
+    transform: scaleX(1);
+  }
+
+  .project-card__meta {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 0.75rem;
+    padding: 0;
+    margin: 0 0 1.1rem;
+  }
+
+  .project-card__meta div {
+    min-width: 0;
+  }
+
+  dt {
+    margin-bottom: 0.18rem;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.57rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-soft);
+    font-size: 0.7rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .language-dot {
+    width: 0.48rem;
+    height: 0.48rem;
+    flex: none;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+
+  .project-card__footer {
+    min-height: 1.7rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .repository-stats,
+  .project-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  .repository-stats span,
+  .project-card__actions a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.27rem;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+  }
+
+  .project-card__actions {
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+
+  .project-card__actions a {
+    color: var(--accent-text);
+    font-family: var(--font-sans);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .project-card__actions a:hover {
+    text-decoration: underline;
+  }
+
+  .project-card[hidden] {
+    display: none;
+  }
+
+  .project-card__coordinate {
+    display: none;
+    margin-top: 0.65rem;
+    overflow: hidden;
+    color: var(--text-faint);
+    font-size: 0.54rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(html[data-lab-mode='true']) .project-card__coordinate {
+    display: block;
+  }
+
+  @media (max-width: 25rem) {
+    .project-card {
+      padding: 1rem;
+    }
+
+    .project-card__meta {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .project-card__meta div:last-child {
+      display: none;
+    }
+
+    .project-card__footer {
+      align-items: start;
+      flex-direction: column;
+    }
+
+    .project-card__actions {
+      justify-content: start;
+    }
+
+    .project-card__inspection {
+      display: none;
+    }
+  }
+</style>
