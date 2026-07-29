@@ -1,0 +1,257 @@
+---
+import { FolderSearch, House, RefreshCw, Search } from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Page not found" description="The requested page could not be found." noindex>
+  <section class="not-found section" data-route-check>
+    <div class="shell not-found__grid">
+      <div class="error-code" aria-hidden="true">
+        <span class="mono">ASSERT / HTTP</span>
+        <strong>404</strong>
+        <div class="error-trace" data-navigation-trace>
+          {Array.from({ length: 21 }, (_, index) => <span style={`--x:${index}`} />)}
+        </div>
+      </div>
+      <div class="not-found__copy">
+        <p class="eyebrow">Navigation assertion</p>
+        <h1 class="page-title">Test failed: route not found</h1>
+        <dl class="assertion surface" aria-label="Route assertion">
+          <div>
+            <dt>Expected</dt>
+            <dd>a valid portfolio route</dd>
+          </div>
+          <div>
+            <dt>Received</dt>
+            <dd><code data-missing-path>this path</code></dd>
+          </div>
+        </dl>
+        <p class="lede">Nothing serious broke. Choose a known route or search the site.</p>
+        <div class="cluster not-found__actions">
+          <a class="button" href="/">
+            <House aria-hidden="true" size={16} />
+            Return home
+          </a>
+          <a class="button button--secondary" href="/projects">
+            <FolderSearch aria-hidden="true" size={16} />
+            Browse projects
+          </a>
+          <button class="button button--secondary" type="button" data-command-palette-open>
+            <Search aria-hidden="true" size={16} />
+            Search the site
+          </button>
+          <button class="button button--ghost" type="button" data-rerun-navigation>
+            <RefreshCw aria-hidden="true" size={15} />
+            Rerun navigation check
+          </button>
+        </div>
+        <p class="check-status mono" role="status" aria-live="polite" data-navigation-status></p>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const routeCheck = document.querySelector<HTMLElement>('[data-route-check]');
+
+    if (routeCheck && routeCheck.dataset.initialized !== 'true') {
+      routeCheck.dataset.initialized = 'true';
+      const path = routeCheck.querySelector<HTMLElement>('[data-missing-path]');
+      const rerun = routeCheck.querySelector<HTMLButtonElement>('[data-rerun-navigation]');
+      const status = routeCheck.querySelector<HTMLElement>('[data-navigation-status]');
+      let completionTimer: number | undefined;
+
+      if (path) path.textContent = window.location.pathname;
+
+      const finishCheck = () => {
+        window.clearTimeout(completionTimer);
+        routeCheck.dataset.checkState = 'failed';
+        rerun?.removeAttribute('disabled');
+        if (status) {
+          status.textContent = `Navigation check complete: ${window.location.pathname} is not a published route.`;
+        }
+      };
+
+      rerun?.addEventListener('click', () => {
+        if (routeCheck.dataset.checkState === 'running') return;
+        routeCheck.dataset.checkState = 'running';
+        rerun.setAttribute('disabled', '');
+        if (status) status.textContent = 'Rerunning navigation check…';
+
+        if (
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          document.documentElement.dataset.motion === 'none'
+        ) {
+          finishCheck();
+        } else {
+          completionTimer = window.setTimeout(finishCheck, 650);
+        }
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && routeCheck.dataset.checkState === 'running') finishCheck();
+      });
+    }
+  </script>
+</BaseLayout>
+
+<style>
+  .not-found {
+    display: grid;
+    min-height: calc(100vh - var(--nav-height) - 18rem);
+    place-items: center;
+  }
+
+  .not-found__grid {
+    display: grid;
+    grid-template-columns: minmax(16rem, 0.8fr) minmax(0, 1.2fr);
+    align-items: center;
+    gap: clamp(2.5rem, 8vw, 7rem);
+  }
+
+  .error-code {
+    position: relative;
+    display: flex;
+    min-height: 24rem;
+    padding: 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+
+  .error-code::before {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 2rem 2rem;
+    content: '';
+    opacity: 0.28;
+  }
+
+  .error-code > span,
+  .error-code > strong,
+  .error-trace {
+    position: relative;
+    z-index: 1;
+  }
+
+  .error-code > span {
+    color: var(--accent-text);
+    font-size: 0.65rem;
+  }
+
+  .error-code > strong {
+    font-size: clamp(6rem, 17vw, 10rem);
+    font-weight: 620;
+    letter-spacing: -0.09em;
+    line-height: 0.8;
+  }
+
+  .error-trace {
+    display: flex;
+    height: 3rem;
+    align-items: end;
+    gap: 3px;
+  }
+
+  .error-trace span {
+    width: 100%;
+    height: calc(10% + (var(--x) % 7) * 12%);
+    background: var(--accent);
+  }
+
+  .not-found__copy .cluster {
+    margin-top: 1.7rem;
+  }
+
+  .assertion {
+    display: grid;
+    max-width: 35rem;
+    margin: 1.5rem 0 0;
+    overflow: hidden;
+  }
+
+  .assertion > div {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: 0.8rem;
+    padding: 0.7rem 0.85rem;
+  }
+
+  .assertion > div + div {
+    border-top: 1px solid var(--border);
+  }
+
+  .assertion dt {
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+  }
+
+  .assertion dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+
+  .assertion code {
+    color: var(--danger);
+    font-family: var(--font-mono);
+  }
+
+  .not-found__actions {
+    align-items: stretch;
+  }
+
+  .check-status {
+    min-height: 1.3rem;
+    margin: 1rem 0 0;
+    color: var(--text-faint);
+    font-size: 0.65rem;
+  }
+
+  [data-route-check][data-check-state='running'] .error-trace span {
+    animation: route-check 650ms ease-out both;
+    animation-delay: calc(var(--x) * 12ms);
+  }
+
+  [data-route-check][data-check-state='failed'] .error-trace span {
+    background: var(--danger);
+  }
+
+  @keyframes route-check {
+    50% {
+      opacity: 0.35;
+      transform: scaleY(0.3);
+    }
+  }
+
+  @media (max-width: 44rem) {
+    .not-found__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .error-code {
+      min-height: 16rem;
+    }
+
+    .assertion > div {
+      grid-template-columns: 1fr;
+      gap: 0.15rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-route-check][data-check-state='running'] .error-trace span {
+      animation: none;
+    }
+  }
+</style>

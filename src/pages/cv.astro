@@ -1,0 +1,386 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  CalendarClock,
+  Download,
+  FileText,
+  HardDrive,
+  Info
+} from '@lucide/astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { loadSiteConfig } from '@/lib/config';
+import { formatDate } from '@/lib/utils/date';
+
+const config = loadSiteConfig();
+const cvPath = path.join(process.cwd(), 'public', 'cv', config.cv.output_filename);
+const cvExists = fs.existsSync(cvPath);
+const metadata = cvExists ? fs.statSync(cvPath) : undefined;
+const cvUrl = `/cv/${encodeURIComponent(config.cv.output_filename)}`;
+const sizeLabel = metadata ? `${(metadata.size / 1024).toFixed(1)} KB` : 'Unavailable';
+const cvStructuredData = cvExists
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'DigitalDocument',
+      name: `${config.identity.full_name} — Curriculum Vitae`,
+      encodingFormat: 'application/pdf',
+      url: new URL(cvUrl, config.site.site_url).toString(),
+      author: {
+        '@type': 'Person',
+        name: config.identity.full_name
+      }
+    }
+  : undefined;
+---
+
+<BaseLayout
+  title="CV"
+  description={`View or download ${config.identity.full_name}'s curriculum vitae.`}
+  structuredData={cvStructuredData}
+>
+  <header class="cv-hero section--compact">
+    <div class="shell cv-hero__grid">
+      <div>
+        <a class="back-link" href="/about">
+          <ArrowLeft aria-hidden="true" size={15} />
+          Back to About
+        </a>
+        <p class="eyebrow">{config.identity.full_name} / Curriculum vitae</p>
+        <h1 class="page-title">Experience, education, and technical work.</h1>
+        <p class="lede">
+          The document below is synchronized at build time from the configured CV repository.
+        </p>
+      </div>
+      <div class="cv-actions">
+        {
+          cvExists ? (
+            <>
+              <a class="button button--secondary" href={cvUrl} target="_blank">
+                Open PDF
+                <ArrowUpRight aria-hidden="true" size={16} />
+              </a>
+              <a class="button" href={cvUrl} download={config.cv.output_filename}>
+                Download CV
+                <Download aria-hidden="true" size={16} />
+              </a>
+            </>
+          ) : (
+            <span class="badge badge--warning">PDF currently unavailable</span>
+          )
+        }
+      </div>
+    </div>
+  </header>
+
+  <section class="cv-section section--compact">
+    <div class="shell">
+      <dl class="document-meta surface">
+        <div>
+          <dt><FileText aria-hidden="true" size={15} /> Format</dt>
+          <dd>PDF document</dd>
+        </div>
+        <div>
+          <dt><HardDrive aria-hidden="true" size={15} /> File size</dt>
+          <dd>{sizeLabel}</dd>
+        </div>
+        <div>
+          <dt><CalendarClock aria-hidden="true" size={15} /> Local copy</dt>
+          <dd>{metadata ? formatDate(metadata.mtime) : 'Awaiting synchronization'}</dd>
+        </div>
+        <div>
+          <dt><Info aria-hidden="true" size={15} /> Source</dt>
+          <dd>{config.cv.repository}</dd>
+        </div>
+      </dl>
+
+      {
+        cvExists ? (
+          <>
+            <div class="cv-mobile-notice surface">
+              <FileText aria-hidden="true" size={22} />
+              <div>
+                <h2>Open the full PDF</h2>
+                <p>A dedicated PDF view works better on a small screen.</p>
+              </div>
+              <a class="button" href={cvUrl} target="_blank">
+                Open PDF
+                <ArrowUpRight aria-hidden="true" size={15} />
+              </a>
+            </div>
+
+            <div class="document-frame surface">
+              <div class="document-frame__bar">
+                <div aria-hidden="true">
+                  <>
+                    <span />
+                    <span />
+                    <span />
+                  </>
+                </div>
+                <p class="mono">{config.cv.output_filename}</p>
+                <a href={cvUrl} target="_blank" aria-label="Open CV PDF in a new tab">
+                  <ArrowUpRight aria-hidden="true" size={16} />
+                </a>
+              </div>
+              <object
+                data={`${cvUrl}#view=FitH&toolbar=1`}
+                type="application/pdf"
+                title={`${config.identity.full_name} curriculum vitae`}
+                aria-label={`${config.identity.full_name} curriculum vitae PDF`}
+              >
+                <div class="object-fallback">
+                  <p>Your browser cannot display the embedded PDF.</p>
+                  <a href={cvUrl} target="_blank">
+                    Open the PDF in a new tab
+                  </a>
+                </div>
+              </object>
+            </div>
+          </>
+        ) : (
+          <div class="empty-state cv-unavailable">
+            <h2>The CV is temporarily unavailable.</h2>
+            <p>
+              The build could not retrieve a PDF and no previous local copy was available. Run the
+              CV synchronization command, then rebuild the site.
+            </p>
+            <a class="button button--secondary" href="/about">
+              Return to About
+            </a>
+          </div>
+        )
+      }
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .cv-hero {
+    padding-top: clamp(3rem, 7vw, 6rem);
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 68%, transparent);
+  }
+
+  .cv-hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 2rem;
+  }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 1.5rem;
+    color: var(--text-soft);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .cv-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 0.7rem;
+  }
+
+  .document-meta {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 0;
+    margin: 0 0 1rem;
+    overflow: hidden;
+  }
+
+  .document-meta div {
+    min-height: 5.2rem;
+    padding: 0.9rem;
+    border-right: 1px solid var(--border);
+  }
+
+  .document-meta div:last-child {
+    border-right: 0;
+  }
+
+  .document-meta dt {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    text-transform: uppercase;
+  }
+
+  .document-meta dd {
+    margin: 0.45rem 0 0;
+    overflow: hidden;
+    font-size: 0.73rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .document-frame {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .document-frame__bar {
+    display: grid;
+    min-height: 3.2rem;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 0 0.85rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--page-soft);
+  }
+
+  .document-frame__bar > div {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .document-frame__bar > div span {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--border-strong);
+  }
+
+  .document-frame__bar > div span:first-child {
+    background: var(--accent);
+  }
+
+  .document-frame__bar p {
+    margin: 0;
+    color: var(--text-faint);
+    font-size: 0.64rem;
+  }
+
+  .document-frame__bar a {
+    display: grid;
+    width: 2.2rem;
+    height: 2.2rem;
+    place-items: center;
+    justify-self: end;
+    border-radius: var(--radius-sm);
+    color: var(--text-soft);
+  }
+
+  .document-frame object {
+    display: block;
+    width: 100%;
+    height: min(74rem, calc(100vh - 7rem));
+    min-height: 45rem;
+    border: 0;
+    background: #e6e6e6;
+  }
+
+  .object-fallback {
+    display: grid;
+    min-height: 20rem;
+    place-items: center;
+    padding: 2rem;
+    text-align: center;
+  }
+
+  .cv-mobile-notice {
+    display: none;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1rem;
+  }
+
+  .cv-mobile-notice > svg {
+    flex: none;
+    color: var(--accent-text);
+  }
+
+  .cv-mobile-notice h2,
+  .cv-mobile-notice p {
+    margin: 0;
+  }
+
+  .cv-mobile-notice h2 {
+    font-size: 0.9rem;
+  }
+
+  .cv-mobile-notice p {
+    color: var(--text-soft);
+    font-size: 0.72rem;
+  }
+
+  .cv-mobile-notice .button {
+    margin-left: auto;
+  }
+
+  .cv-unavailable .button {
+    margin-top: 1.3rem;
+  }
+
+  @media (max-width: 52rem) {
+    .document-meta {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .document-meta div {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .document-meta div:nth-child(2) {
+      border-right: 0;
+    }
+
+    .document-meta div:nth-last-child(-n + 2) {
+      border-bottom: 0;
+    }
+  }
+
+  @media (max-width: 42rem) {
+    .cv-hero__grid {
+      grid-template-columns: 1fr;
+    }
+
+    .cv-actions {
+      justify-content: start;
+    }
+
+    .document-frame {
+      display: none;
+    }
+
+    .cv-mobile-notice {
+      display: flex;
+    }
+  }
+
+  @media (max-width: 27rem) {
+    .document-meta {
+      grid-template-columns: 1fr;
+    }
+
+    .document-meta div {
+      border-right: 0;
+      border-bottom: 1px solid var(--border) !important;
+    }
+
+    .document-meta div:last-child {
+      border-bottom: 0 !important;
+    }
+
+    .cv-mobile-notice {
+      align-items: start;
+      flex-direction: column;
+    }
+
+    .cv-mobile-notice .button {
+      width: 100%;
+      margin-left: 0;
+    }
+  }
+</style>

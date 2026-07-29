@@ -1,0 +1,303 @@
+---
+import { ArrowDown, BookOpenText, BriefcaseBusiness, Heart, Sparkles } from '@lucide/astro';
+import BlogCard from '@/components/blog/BlogCard.astro';
+import BlogFilters from '@/components/blog/BlogFilters.astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getBlogPosts, getBlogTaxonomy } from '@/lib/blog';
+import { loadSiteConfig } from '@/lib/config';
+
+const config = loadSiteConfig();
+const posts = await getBlogPosts({ includeDrafts: false });
+const taxonomy = getBlogTaxonomy(posts, config.blog.categories);
+const featuredPost = posts.find((post) => post.featured);
+const remainingPosts = featuredPost
+  ? posts.filter((post) => post.slug !== featuredPost.slug)
+  : posts;
+const categoryIcons = {
+  work: BriefcaseBusiness,
+  personal: Heart,
+  passion: Sparkles
+};
+const blogStructuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'Blog',
+  name: `${config.identity.display_name} — Blog`,
+  description: 'Technical and personal writing on software testing, systems, HPC, and learning.',
+  url: new URL('/blog', config.site.site_url).toString(),
+  author: {
+    '@type': 'Person',
+    name: config.identity.full_name
+  },
+  blogPost: posts.map((post) => ({
+    '@type': 'BlogPosting',
+    headline: post.title,
+    description: post.description,
+    datePublished: post.published.toISOString(),
+    url: new URL(post.url, config.site.site_url).toString()
+  }))
+};
+---
+
+<BaseLayout
+  title="Blog"
+  description="Technical and personal writing on software testing, automation, systems, High Performance Computing, and LLM inference."
+  structuredData={blogStructuredData}
+>
+  <header class="blog-hero section--compact">
+    <div class="shell">
+      <div class="blog-hero__title">
+        <div>
+          <p class="eyebrow">Field notes</p>
+          <h1 class="page-title">Writing from the workbench.</h1>
+          <p class="lede">
+            Technical articles, experiments, and reflections from the boundaries between software
+            quality, systems, and performance.
+          </p>
+        </div>
+        <a class="rss-link" href="/rss.xml">
+          <BookOpenText aria-hidden="true" size={17} />
+          RSS feed
+        </a>
+      </div>
+
+      <div class="category-ledger" aria-label="Blog categories">
+        {
+          config.blog.categories.map((category) => {
+            const Icon = categoryIcons[category.id];
+            const count = taxonomy.categories.find((item) => item.id === category.id)?.count ?? 0;
+            return (
+              <div>
+                <Icon aria-hidden="true" size={18} stroke-width={1.7} />
+                <span>
+                  <strong>{category.label}</strong>
+                  <small>{category.description}</small>
+                </span>
+                <span class="category-ledger__count mono">{count}</span>
+              </div>
+            );
+          })
+        }
+      </div>
+    </div>
+  </header>
+
+  <section class="blog-index section--compact" aria-label="Blog articles">
+    <div class="shell">
+      <BlogFilters posts={posts} taxonomy={taxonomy} categories={config.blog.categories} />
+
+      {
+        featuredPost && (
+          <div class="featured-wrap">
+            <div class="featured-label">
+              <span>Featured article</span>
+              <ArrowDown aria-hidden="true" size={15} />
+            </div>
+            <BlogCard
+              post={featuredPost}
+              featured
+              headingLevel={2}
+              categoryLabel={
+                config.blog.categories.find((category) => category.id === featuredPost.category)
+                  ?.label
+              }
+            />
+          </div>
+        )
+      }
+
+      {
+        remainingPosts.length > 0 && (
+          <div class="article-list">
+            <h2>Recent articles</h2>
+            <div class="blog-grid">
+              {remainingPosts.map((post) => (
+                <BlogCard
+                  post={post}
+                  categoryLabel={
+                    config.blog.categories.find((category) => category.id === post.category)?.label
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        )
+      }
+
+      <div class="empty-state blog-empty" data-blog-empty hidden>
+        <h2>No articles match those filters.</h2>
+        <p>Try another category, tag, or search term.</p>
+      </div>
+
+      {
+        posts.length === 0 && (
+          <div class="empty-state no-posts">
+            <h2>Writing is being prepared.</h2>
+            <p>Published README articles will appear here after the next build.</p>
+          </div>
+        )
+      }
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .blog-hero {
+    padding-top: clamp(3rem, 7vw, 6rem);
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 68%, transparent);
+  }
+
+  .blog-hero__title {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 2rem;
+  }
+
+  .rss-link {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text-soft);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .rss-link:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .category-ledger {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: clamp(2.5rem, 6vw, 4.5rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .category-ledger > div {
+    display: grid;
+    min-height: 6.5rem;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem;
+    border-right: 1px solid var(--border);
+  }
+
+  .category-ledger > div:last-child {
+    border-right: 0;
+  }
+
+  .category-ledger svg {
+    color: var(--accent-text);
+  }
+
+  .category-ledger strong,
+  .category-ledger small {
+    display: block;
+  }
+
+  .category-ledger strong {
+    font-size: 0.82rem;
+  }
+
+  .category-ledger small {
+    margin-top: 0.2rem;
+    color: var(--text-faint);
+    font-size: 0.64rem;
+    line-height: 1.4;
+  }
+
+  .category-ledger__count {
+    color: var(--text-faint);
+    font-size: 0.68rem;
+  }
+
+  .featured-wrap {
+    display: grid;
+    grid-template-columns: minmax(8rem, 0.28fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+
+  .featured-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--border-strong);
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+  }
+
+  .featured-wrap :global(.blog-card) {
+    min-height: 24rem;
+  }
+
+  .article-list {
+    margin-top: 3rem;
+  }
+
+  .article-list > h2 {
+    margin: 0 0 1rem;
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+  }
+
+  .blog-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .blog-empty,
+  .no-posts {
+    margin-top: 1.5rem;
+  }
+
+  @media (max-width: 46rem) {
+    .category-ledger {
+      grid-template-columns: 1fr;
+    }
+
+    .category-ledger > div {
+      min-height: 5rem;
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .category-ledger > div:last-child {
+      border-bottom: 0;
+    }
+
+    .featured-wrap {
+      grid-template-columns: 1fr;
+    }
+
+    .blog-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 34rem) {
+    .blog-hero__title {
+      align-items: start;
+      flex-direction: column;
+    }
+  }
+</style>
