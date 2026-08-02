@@ -5,7 +5,10 @@ import tailwindcss from '@tailwindcss/vite';
 import expressiveCode from 'astro-expressive-code';
 import { defineConfig } from 'astro/config';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
+import rehypeMermaid from 'rehype-mermaid';
 import rehypeSlug from 'rehype-slug';
+
+import rehypeOptimizeMermaid from './src/lib/blog/rehype-optimize-mermaid.mjs';
 
 export default defineConfig({
   site: 'https://luciancrainic.github.io',
@@ -25,6 +28,20 @@ export default defineConfig({
     processor: unified({
       gfm: true,
       rehypePlugins: [
+        [
+          rehypeMermaid,
+          {
+            strategy: 'img-svg',
+            colorScheme: 'light',
+            dark: true,
+            mermaidConfig: {
+              securityLevel: 'strict',
+              theme: 'neutral',
+              fontFamily: 'Manrope, ui-sans-serif, system-ui, sans-serif'
+            }
+          }
+        ],
+        rehypeOptimizeMermaid,
         rehypeSlug,
         [
           rehypeAutolinkHeadings,

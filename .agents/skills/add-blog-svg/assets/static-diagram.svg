@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" role="img" aria-labelledby="title description">
+  <title id="title">Replace with a concise diagram title</title>
+  <desc id="description">Replace with a description of the relationships shown.</desc>
+  <style>
+    :root { color-scheme: light dark; }
+    .background { fill: #f8fafc; }
+    .node { fill: #ffffff; stroke: #334155; stroke-width: 3; }
+    .link { fill: none; stroke: #2563eb; stroke-width: 4; }
+    .label { fill: #0f172a; font: 600 24px ui-sans-serif, system-ui, sans-serif; }
+    @media (prefers-color-scheme: dark) {
+      .background { fill: #111827; }
+      .node { fill: #1f2937; stroke: #94a3b8; }
+      .link { stroke: #60a5fa; }
+      .label { fill: #f8fafc; }
+    }
+    @media (forced-colors: active) {
+      .background, .node { fill: Canvas; }
+      .node, .link { stroke: CanvasText; }
+      .label { fill: CanvasText; }
+    }
+  </style>
+  <rect class="background" width="960" height="420" rx="32"/>
+  <path class="link" d="M300 210H660"/>
+  <rect class="node" x="80" y="130" width="220" height="160" rx="24"/>
+  <rect class="node" x="660" y="130" width="220" height="160" rx="24"/>
+  <text class="label" x="190" y="220" text-anchor="middle">Start</text>
+  <text class="label" x="770" y="220" text-anchor="middle">Result</text>
+</svg>

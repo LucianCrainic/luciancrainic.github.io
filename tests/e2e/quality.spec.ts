@@ -6,6 +6,11 @@ const routes = [
   { name: 'home', path: '/', status: 200 },
   { name: 'projects', path: '/projects', status: 200 },
   { name: 'blog index', path: '/blog', status: 200 },
+  {
+    name: 'published blog article',
+    path: '/blog/understanding-llm-inference-bottlenecks',
+    status: 200
+  },
   { name: 'about', path: '/about', status: 200 },
   { name: 'CV', path: '/cv', status: 200 },
   { name: 'custom 404', path: '/missing-page-for-quality-e2e', status: 404 }

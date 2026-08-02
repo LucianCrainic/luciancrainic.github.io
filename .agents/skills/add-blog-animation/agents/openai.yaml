@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Add Blog Animation'
+  short_description: 'Create reduced-motion-safe blog animations'
+  default_prompt: 'Use $add-blog-animation to add an accessible local animation to this blog article.'

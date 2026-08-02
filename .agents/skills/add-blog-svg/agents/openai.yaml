@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Add Blog SVG'
+  short_description: 'Create accessible responsive blog diagrams'
+  default_prompt: 'Use $add-blog-svg to create and embed a theme-aware SVG diagram in this blog article.'

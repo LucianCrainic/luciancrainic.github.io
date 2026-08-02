@@ -56,14 +56,14 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Install browser test engines
+        run: pnpm exec playwright install --with-deps chromium webkit
+
       - name: Type-check
         run: pnpm typecheck
 
       - name: Run unit tests
         run: pnpm test
-
-      - name: Install browser test engines
-        run: pnpm exec playwright install --with-deps chromium webkit
 
       - name: Run end-to-end and accessibility tests
         run: pnpm test:e2e

@@ -176,4 +176,46 @@ describe('content validator', () => {
       ])
     );
   });
+
+  it('requires accessible titles and descriptions in Mermaid diagrams', async () => {
+    const workspace = await createWorkspace();
+    await writePost(
+      workspace,
+      'diagram',
+      article('', ['```mermaid', 'flowchart LR', '  Draft --> Release', '```'].join('\n'))
+    );
+
+    const result = await validateContent({ cwd: workspace });
+
+    expect(result.valid).toBe(false);
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ message: expect.stringContaining('accTitle') }),
+        expect.objectContaining({ message: expect.stringContaining('accDescr') })
+      ])
+    );
+  });
+
+  it('accepts an accessible Mermaid diagram', async () => {
+    const workspace = await createWorkspace();
+    await writePost(
+      workspace,
+      'diagram',
+      article(
+        '',
+        [
+          '```mermaid',
+          'flowchart LR',
+          '  accTitle: Release flow',
+          '  accDescr: A draft becomes a release.',
+          '  Draft --> Release',
+          '```'
+        ].join('\n')
+      )
+    );
+
+    const result = await validateContent({ cwd: workspace });
+
+    expect(result.valid).toBe(true);
+  });
 });

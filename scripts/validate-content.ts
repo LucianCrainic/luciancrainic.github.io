@@ -52,6 +52,44 @@ interface FrontmatterDocument {
 const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const SUPPORTED_COVER = /\.(?:avif|jpe?g|png|svg|webp)$/i;
 
+function validateMermaidAccessibility(body: string): Array<{ line: number; message: string }> {
+  const lines = body.split(/\r?\n/);
+  const issues: Array<{ line: number; message: string }> = [];
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const opening = lines[index]?.match(/^\s*(`{3,}|~{3,})mermaid\s*$/);
+    if (!opening) continue;
+
+    const marker = opening[1]![0]!;
+    const minimumLength = opening[1]!.length;
+    let closing = index + 1;
+    while (
+      closing < lines.length &&
+      !new RegExp(`^\\s*${marker}{${minimumLength},}\\s*$`).test(lines[closing] ?? '')
+    ) {
+      closing += 1;
+    }
+
+    const diagram = lines.slice(index + 1, closing).join('\n');
+    if (!/^\s*accTitle:\s*\S.+$/m.test(diagram)) {
+      issues.push({
+        line: index + 1,
+        message: 'Mermaid diagrams require a non-empty accTitle for an accessible title.'
+      });
+    }
+    if (!/^\s*accDescr:\s*\S.+$/m.test(diagram)) {
+      issues.push({
+        line: index + 1,
+        message: 'Mermaid diagrams require a non-empty accDescr for an accessible description.'
+      });
+    }
+
+    index = closing;
+  }
+
+  return issues;
+}
+
 export function parseContentValidationArguments(args: string[]): ContentValidationCliOptions {
   let contentDirectory: string | undefined;
 
@@ -323,6 +361,15 @@ export async function validateContent(
           message: `Referenced image "${image.source}" does not exist.`
         });
       }
+    }
+
+    for (const mermaidIssue of validateMermaidAccessibility(document.body)) {
+      issues.push({
+        level: 'error',
+        file: displayFile,
+        line: mermaidIssue.line,
+        message: mermaidIssue.message
+      });
     }
   }
 

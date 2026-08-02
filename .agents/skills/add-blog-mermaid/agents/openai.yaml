@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Add Blog Mermaid Diagram'
+  short_description: 'Add accessible Mermaid diagrams to articles'
+  default_prompt: 'Use $add-blog-mermaid to add a build-rendered Mermaid diagram to this blog article.'

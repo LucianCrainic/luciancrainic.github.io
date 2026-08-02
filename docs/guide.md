@@ -48,6 +48,7 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 - Zod and YAML for configuration and content validation
 - Expressive Code, GitHub-flavored Markdown, and heading anchors
 - Local variable fonts and Lucide Astro icons
+- Build-time Mermaid rendering with optimized light and dark SVG output
 - Vitest for unit tests
 - Playwright and Axe for browser and accessibility tests
 - ESLint and Prettier
@@ -124,8 +125,8 @@ corepack install
 pnpm --version
 ```
 
-Install Playwright's desktop Chromium and mobile WebKit engines before the first
-end-to-end test run:
+Install Playwright's desktop Chromium and mobile WebKit engines before the first type-check, build,
+or end-to-end test run. Chromium renders Mermaid fences during static content builds:
 
 ```bash
 pnpm exec playwright install chromium webkit
@@ -187,12 +188,13 @@ pnpm validate -- --content-dir ../blogs/posts
 For the full local quality gate:
 
 ```bash
+pnpm validate
 pnpm format:check
 pnpm lint
 pnpm typecheck
 pnpm test
 pnpm test:e2e
-pnpm build
+pnpm build:site
 ```
 
 Tests use fixtures and local generated data; they do not depend on the live GitHub API.
@@ -434,7 +436,8 @@ and RSS.
 The blogs repository runs compatibility validation on pull requests and pushes to `main` by
 checking out the portfolio validator and passing its local `posts/` directory through
 `--content-dir`. Duplicate slugs, missing required metadata, unknown categories, invalid dates,
-and invalid image metadata fail with the affected content path.
+invalid image metadata, and Mermaid diagrams without accessible titles or descriptions fail with
+the affected content path.
 
 ### Blog images and covers
 
@@ -459,6 +462,46 @@ cover_alt: 'Benchmark trace comparing memory-bound inference runs'
 posts without a custom cover, image-based layouts may use
 `public/images/artwork/blog-default.svg`; compact article lists may omit media.
 
+### Rich blog content and repository skills
+
+The repository includes focused skills under `.agents/skills/` for repeatable authoring work:
+
+| Skill                  | Purpose                                                      |
+| ---------------------- | ------------------------------------------------------------ |
+| `$init-blog-post`      | Create a valid unpublished article folder and frontmatter    |
+| `$add-blog-code-block` | Add highlighted, responsive technical examples               |
+| `$add-blog-svg`        | Create a local accessible, theme-aware static SVG            |
+| `$add-blog-animation`  | Create a finite SVG animation with a reduced-motion fallback |
+| `$add-blog-mermaid`    | Add an accessible build-rendered Mermaid diagram             |
+| `$release-portfolio`   | Release portfolio software or publish pinned blog content    |
+
+Normal code uses a fenced block with an exact language. Expressive Code owns highlighting, file
+titles, responsive overflow, and copy behavior:
+
+````markdown
+```ts title="src/example.ts"
+export const double = (value: number) => value * 2;
+```
+````
+
+Keep static and animated SVGs beside the article. Provide Markdown alternative text, direct-view
+`<title>` and `<desc>` elements, a `viewBox`, light and dark palettes, and a forced-color fallback.
+Animations must be finite and become complete static illustrations under `prefers-reduced-motion`.
+
+Author Mermaid directly in Markdown. Both accessibility fields are required:
+
+````markdown
+```mermaid
+flowchart LR
+  accTitle: Blog release path
+  accDescr: A draft is validated before the portfolio pins and releases it.
+  Draft --> Validate --> Pin --> Release
+```
+````
+
+`rehype-mermaid` renders responsive light and dark SVG data images during the build, and SVGO
+minifies them before HTML is emitted. No Mermaid runtime or CDN request reaches the browser.
+
 ### Publishing blog changes
 
 Merging a blogs pull request does not deploy the portfolio. After the desired content commit is on
@@ -474,6 +517,7 @@ Commit the pointer update in the portfolio, run the full quality gate, and publi
 normal portfolio release tag. This preserves a reproducible mapping between each portfolio release
 and the exact blog revision it contains. Article Markdown, media, and history remain in the blogs
 repository; generated article HTML and media are still included in the GitHub Pages artifact.
+Use `$release-portfolio` when Codex should execute and monitor this complete sequence.
 
 ## CV workflow
 
@@ -761,8 +805,9 @@ The workflow in `.github/workflows/deploy.yml` runs:
 
 It checks out the pinned public blogs submodule, installs from the frozen lockfile, synchronizes
 GitHub repositories and the CV, validates configuration and content, checks formatting, lints,
-type-checks, runs unit and desktop/mobile browser accessibility tests, builds the static site,
-verifies performance budgets, uploads `dist/`, and deploys through GitHub Pages. Deployment
+installs the browsers needed by Mermaid and the end-to-end suite, type-checks, runs unit and
+desktop/mobile browser accessibility tests, builds the static site, verifies performance budgets,
+uploads `dist/`, and deploys through GitHub Pages. Deployment
 concurrency cancels an older in-progress run when a newer run starts. The workflow passes the
 pushed tag to the static build as `PUBLIC_RELEASE_TAG`, and the footer displays that exact release
 tag.
@@ -805,6 +850,7 @@ pnpm format:check
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm test:e2e
 pnpm build:site
 ```
 
@@ -812,7 +858,7 @@ pnpm build:site
 
 - [x] Add profile photograph
 - [ ] Add screenshots for featured projects
-- [ ] Replace example blog content
+- [x] Publish the living blog-format demonstration
 - [ ] Add article-specific blog covers where useful
 - [ ] Review public professional copy before each deployment
 

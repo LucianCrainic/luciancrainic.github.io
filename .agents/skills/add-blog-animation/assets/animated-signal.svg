@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" role="img" aria-labelledby="title description">
+  <title id="title">Replace with a concise animation title</title>
+  <desc id="description">Replace with a description that remains true without motion.</desc>
+  <style>
+    :root { color-scheme: light dark; }
+    .background { fill: #f8fafc; }
+    .track { fill: none; stroke: #94a3b8; stroke-width: 10; stroke-linecap: round; }
+    .signal { fill: #2563eb; transform-box: fill-box; transform-origin: center; animation: travel 2.8s cubic-bezier(.2,.7,.2,1) 1 both; }
+    .label { fill: #0f172a; font: 600 24px ui-sans-serif, system-ui, sans-serif; }
+    @keyframes travel { from { transform: translateX(0); opacity: .35; } to { transform: translateX(560px); opacity: 1; } }
+    @media (prefers-color-scheme: dark) {
+      .background { fill: #111827; }
+      .track { stroke: #64748b; }
+      .signal { fill: #60a5fa; }
+      .label { fill: #f8fafc; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .signal { animation: none; transform: translateX(560px); }
+    }
+    @media (forced-colors: active) {
+      .background { fill: Canvas; }
+      .track { stroke: CanvasText; }
+      .signal { fill: Highlight; }
+      .label { fill: CanvasText; }
+    }
+  </style>
+  <rect class="background" width="960" height="420" rx="32"/>
+  <path class="track" d="M190 210H750"/>
+  <circle class="signal" cx="190" cy="210" r="24"/>
+  <text class="label" x="190" y="290" text-anchor="middle">Start</text>
+  <text class="label" x="750" y="290" text-anchor="middle">Result</text>
+</svg>
