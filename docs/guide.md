@@ -475,6 +475,14 @@ The repository includes focused skills under `.agents/skills/` for repeatable au
 | `$add-blog-mermaid`    | Add an accessible build-rendered Mermaid diagram             |
 | `$release-portfolio`   | Release portfolio software or publish pinned blog content    |
 
+GitHub-style alerts render as labeled, theme-aware callouts. Supported labels are `NOTE`, `TIP`,
+`IMPORTANT`, `WARNING`, and `CAUTION`:
+
+```markdown
+> [!TIP]
+> Lead with the claim a reader should remember.
+```
+
 Normal code uses a fenced block with an exact language. Expressive Code owns highlighting, file
 titles, responsive overflow, and copy behavior:
 
@@ -487,6 +495,14 @@ export const double = (value: number) => value * 2;
 Keep static and animated SVGs beside the article. Provide Markdown alternative text, direct-view
 `<title>` and `<desc>` elements, a `viewBox`, light and dark palettes, and a forced-color fallback.
 Animations must be finite and become complete static illustrations under `prefers-reduced-motion`.
+Opt into the renderer-owned replay control with the exact image title `"replayable-animation"`:
+
+```markdown
+![A cache signal moves to the decoder](./cache-signal.svg 'replayable-animation')
+```
+
+The host page reloads the isolated SVG when replay is requested. It hides the control when reduced
+motion is preferred; article Markdown and SVG assets do not ship their own interaction scripts.
 
 Author Mermaid directly in Markdown. Both accessibility fields are required:
 
@@ -500,7 +516,11 @@ flowchart LR
 ````
 
 `rehype-mermaid` renders responsive light and dark SVG data images during the build, and SVGO
-minifies them before HTML is emitted. No Mermaid runtime or CDN request reaches the browser.
+minifies them before HTML is emitted. The article renderer follows the site's resolved theme,
+including an explicit theme override, when choosing the static variant. Use concise top-to-bottom
+layouts for long flows. Semantic `classDef` colors are allowed when they include explicit,
+high-contrast fill, stroke, and text colors that work on both surfaces. No Mermaid runtime or CDN
+request reaches the browser.
 
 ### Publishing blog changes
 

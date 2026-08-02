@@ -12,6 +12,18 @@ function optimizeSvgDataUri(value, srcset = false) {
 }
 
 function visit(node) {
+  if (
+    node?.type === 'element' &&
+    node.tagName === 'picture' &&
+    node.children?.some((child) => String(child.properties?.id).startsWith('mermaid'))
+  ) {
+    node.properties = {
+      ...node.properties,
+      className: ['mermaid-diagram'],
+      dataMermaidPicture: ''
+    };
+  }
+
   if (node?.type === 'element' && String(node.properties?.id).startsWith('mermaid')) {
     if (node.tagName === 'img') {
       node.properties.src = optimizeSvgDataUri(node.properties.src);

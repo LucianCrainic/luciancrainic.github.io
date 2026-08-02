@@ -13,6 +13,16 @@ description: Create and embed restrained, accessible SVG animations in Lucian Cr
    Preserve the template's `prefers-reduced-motion: reduce` rule so the first frame remains complete
    and understandable without movement.
 4. Maintain light, dark, and forced-color palettes. Keep `<title>` and `<desc>` accurate and embed
-   the asset with meaningful Markdown alternative text.
-5. Verify the animation at normal motion and with reduced motion enabled. Check mobile containment,
-   then run the external-content validator and `pnpm test:e2e` when behavior or layout changed.
+   the asset with meaningful Markdown alternative text. Add the exact Markdown title
+   `"replayable-animation"` to opt into the portfolio's accessible replay control:
+
+   ```markdown
+   ![A signal moves from cache to decoder](./cache-signal.svg 'replayable-animation')
+   ```
+
+5. Keep replay behavior owned by the portfolio renderer. Do not add buttons, scripts, event
+   handlers, or looping logic inside the article or SVG. The renderer reloads the isolated SVG and
+   hides the replay control when the reader prefers reduced motion.
+6. Verify the initial animation and replay at normal motion, then verify the complete static state
+   with reduced motion enabled. Check mobile containment and keyboard focus, then run the external
+   content validator and `pnpm test:e2e` when behavior or layout changed.

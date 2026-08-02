@@ -35,6 +35,11 @@ test.describe('published blog article', () => {
     await expect(page.locator('.expressive-code')).toHaveCount(3);
     await expect(page.getByText('bandwidth.cpp', { exact: true })).toBeVisible();
     await expect(page.getByRole('table').first()).toBeVisible();
+    await expect(page.locator('.article-alert')).toHaveCount(2);
+    await expect(page.locator('.article-alert--note')).toContainText('Note');
+    await expect(page.locator('.article-alert--tip')).toContainText('Tip');
+    await expect(page.getByText('[!NOTE]', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('[!TIP]', { exact: true })).toHaveCount(0);
 
     await expect(
       page.getByAltText(
@@ -54,8 +59,21 @@ test.describe('published blog article', () => {
       'A prompt enters prefill, writes reusable state to the KV cache, and decode repeatedly reads the cache until the response is complete.'
     );
     await expect(page.locator('picture source[media="(prefers-color-scheme: dark)"]')).toHaveCount(
-      1
+      0
     );
+    const mermaidPicture = page.locator('[data-mermaid-picture]');
+    await expect(mermaidPicture).toHaveAttribute('tabindex', '0');
+    await expect(mermaidPicture).toHaveAttribute('data-mermaid-theme', 'light');
+    await expect(mermaidPicture.locator('source')).toHaveAttribute('media', 'not all');
+    const mermaidBox = await mermaid.boundingBox();
+    expect(mermaidBox?.height).toBeGreaterThan(300);
+    expect(mermaidBox?.height).toBeLessThan(900);
+
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('ldc:theme-toggle')));
+    await expect(mermaidPicture).toHaveAttribute('data-mermaid-theme', 'dark');
+    await expect(mermaidPicture.locator('source')).toHaveAttribute('media', 'all');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('ldc:theme-toggle')));
+    await expect(mermaidPicture).toHaveAttribute('data-mermaid-theme', 'light');
 
     const disclosure = page.getByText('Why the KV cache matters', { exact: true });
     await expect(disclosure).toBeVisible();
@@ -75,5 +93,19 @@ test.describe('published blog article', () => {
     const animatedSvg = await request.get(animatedSvgPath!);
     expect(animatedSvg.ok()).toBe(true);
     expect(await animatedSvg.text()).toMatch(/prefers-reduced-motion:\s*reduce/);
+
+    const replay = page.getByRole('button', {
+      name: 'Replay animation: Three token-state signals move once from the KV cache toward the decode step'
+    });
+    await expect(replay).toBeVisible();
+    await replay.click();
+    await expect(
+      page.getByAltText(
+        'Three token-state signals move once from the KV cache toward the decode step'
+      )
+    ).toHaveAttribute('src', /[?&]replay=1/);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(replay).toBeHidden();
   });
 });

@@ -365,10 +365,61 @@ const articleStructuredData = [
             `${checkbox.checked ? 'Completed' : 'Incomplete'} task: ${taskText}`
           );
         });
+
+      const resolvedTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      document.querySelectorAll<HTMLPictureElement>('[data-mermaid-picture]').forEach((picture) => {
+        const darkSource = picture.querySelector<HTMLSourceElement>('source');
+        if (!darkSource) return;
+        picture.tabIndex = 0;
+        darkSource.media = resolvedTheme === 'dark' ? 'all' : 'not all';
+        picture.dataset.mermaidTheme = resolvedTheme;
+      });
+
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      document.querySelectorAll<HTMLImageElement>('.article-svg-animation').forEach((image) => {
+        if (image.dataset.animationInitialized === 'true') return;
+        image.dataset.animationInitialized = 'true';
+
+        const frame = image.parentElement;
+        const originalSource = image.getAttribute('src');
+        if (!frame || !originalSource) return;
+
+        frame.classList.add('svg-animation-frame');
+        const controls = document.createElement('span');
+        controls.className = 'svg-animation-controls';
+        const button = document.createElement('button');
+        button.className = 'button button--secondary svg-animation-replay';
+        button.type = 'button';
+        button.setAttribute('aria-label', `Replay animation: ${image.alt}`);
+        button.innerHTML = '<span aria-hidden="true">↻</span><span>Replay animation</span>';
+        const status = document.createElement('span');
+        status.className = 'sr-only';
+        status.setAttribute('aria-live', 'polite');
+        controls.append(button, status);
+        frame.append(controls);
+
+        let replay = 0;
+        button.addEventListener('click', () => {
+          if (reducedMotion.matches) return;
+          replay += 1;
+          const source = new URL(originalSource, window.location.href);
+          source.searchParams.set('replay', String(replay));
+          image.src = source.toString();
+          status.textContent = 'Animation replayed';
+        });
+
+        const synchronizeMotionPreference = () => {
+          controls.hidden = reducedMotion.matches;
+          button.disabled = reducedMotion.matches;
+        };
+        synchronizeMotionPreference();
+        reducedMotion.addEventListener('change', synchronizeMotionPreference);
+      });
     }
 
     initializeArticleActions();
     document.addEventListener('astro:page-load', initializeArticleActions);
+    window.addEventListener('themechange', initializeArticleActions);
   </script>
 </BaseLayout>
 
@@ -642,7 +693,8 @@ const articleStructuredData = [
   }
 
   .article-body :global(picture img),
-  .article-body :global(p > img:only-child) {
+  .article-body :global(p > img:only-child),
+  .article-body :global(img.article-svg-animation) {
     display: block;
     width: 100%;
     max-width: 100%;
@@ -652,8 +704,77 @@ const articleStructuredData = [
     background: var(--surface);
   }
 
-  .article-body :global(picture img[id^='mermaid']) {
+  .article-body :global(.mermaid-diagram) {
+    overflow-x: auto;
     padding: clamp(0.75rem, 3vw, 1.5rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+  }
+
+  .article-body :global(.mermaid-diagram img[id^='mermaid']) {
+    width: auto;
+    min-width: 40rem;
+    max-height: 52rem;
+    border: 0;
+    border-radius: 0;
+    margin: auto;
+    background: transparent;
+  }
+
+  .article-body :global(.svg-animation-frame) {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .article-body :global(.svg-animation-controls) {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .article-body :global(.svg-animation-controls[hidden]) {
+    display: none;
+  }
+
+  .article-body :global(.article-alert) {
+    --alert: var(--accent);
+    --alert-bg: var(--accent-soft);
+    padding: 0.9rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--alert) 45%, var(--border));
+    border-left: 4px solid var(--alert);
+    border-radius: var(--radius-md);
+    margin: 1.5rem 0;
+    background: color-mix(in srgb, var(--alert-bg) 74%, var(--surface));
+    color: var(--text);
+  }
+
+  .article-body :global(.article-alert--tip) {
+    --alert: var(--success);
+    --alert-bg: var(--success-soft);
+  }
+
+  .article-body :global(.article-alert--warning) {
+    --alert: var(--warning);
+    --alert-bg: var(--warning-soft);
+  }
+
+  .article-body :global(.article-alert--caution) {
+    --alert: var(--danger);
+    --alert-bg: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  }
+
+  .article-body :global(.article-alert__title) {
+    margin: 0;
+    color: var(--alert);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .article-body :global(.article-alert p:not(.article-alert__title)) {
+    margin: 0.45rem 0 0;
   }
 
   .article-body :global(details) {
