@@ -119,7 +119,7 @@ html {
   background: var(--page);
   font-family: var(--font-sans);
   scroll-behavior: smooth;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
   text-rendering: optimizeLegibility;
 }
 

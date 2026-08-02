@@ -71,12 +71,11 @@ test.describe('command palette', () => {
       .getByRole('dialog', { name: 'Search and run a command' })
       .evaluate((dialog) => {
         const rect = dialog.getBoundingClientRect();
-        const layoutViewport = document.documentElement;
         return {
           dialogCenterX: rect.left + rect.width / 2,
           dialogCenterY: rect.top + rect.height / 2,
-          viewportCenterX: layoutViewport.clientWidth / 2,
-          viewportCenterY: layoutViewport.clientHeight / 2
+          viewportCenterX: window.innerWidth / 2,
+          viewportCenterY: window.innerHeight / 2
         };
       });
 
