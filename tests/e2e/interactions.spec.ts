@@ -63,6 +63,26 @@ test.describe('command palette', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('centers the command palette in the viewport', async ({ page }) => {
+    await page.goto('/');
+    await openPalette(page);
+
+    const geometry = await page
+      .getByRole('dialog', { name: 'Search and run a command' })
+      .evaluate((dialog) => {
+        const rect = dialog.getBoundingClientRect();
+        return {
+          dialogCenterX: rect.left + rect.width / 2,
+          dialogCenterY: rect.top + rect.height / 2,
+          viewportCenterX: window.innerWidth / 2,
+          viewportCenterY: window.innerHeight / 2
+        };
+      });
+
+    expect(Math.abs(geometry.dialogCenterX - geometry.viewportCenterX)).toBeLessThanOrEqual(2);
+    expect(Math.abs(geometry.dialogCenterY - geometry.viewportCenterY)).toBeLessThanOrEqual(2);
+  });
+
   test('hands off cleanly from the mobile navigation dialog', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'The mobile-menu handoff is specific to the mobile project.');
     await page.goto('/');

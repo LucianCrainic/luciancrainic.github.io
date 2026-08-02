@@ -2,6 +2,12 @@
 @import '@fontsource-variable/jetbrains-mono';
 @import 'tailwindcss';
 
+@layer base {
+  dialog {
+    margin: auto;
+  }
+}
+
 :root {
   color-scheme: light;
   --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
