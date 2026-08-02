@@ -72,6 +72,8 @@ test.describe('home page and navigation', () => {
         .evaluateAll((icons) => icons.map((icon) => icon.getAttribute('data-project-icon')))
     ).toEqual(['test-dashboard', 'workflow', 'cpu', 'json', 'machine-learning', 'network']);
     await expect(engineeringWork.locator('.project-card__art')).toHaveCount(0);
+    await expect(projectCards.getByText('Featured', { exact: true })).toHaveCount(0);
+    await expect(projectCards.locator('dt').filter({ hasText: 'Updated' })).toHaveCount(0);
     const gridColumnCount = await engineeringWork
       .locator('.home-project-grid')
       .evaluate(
@@ -160,6 +162,22 @@ test.describe('home page and navigation', () => {
     await openButton.click();
     await expect(dialog).toBeVisible();
     await expect(page.locator('body')).toHaveAttribute('data-menu-open', 'true');
+    const menuSurface = await dialog.locator('.mobile-menu__panel').evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        animationName: style.animationName,
+        backgroundColor: style.backgroundColor,
+        opacity: style.opacity,
+        transform: style.transform
+      };
+    });
+    expect(menuSurface).toMatchObject({
+      animationName: 'none',
+      opacity: '1',
+      transform: 'none'
+    });
+    expect(menuSurface.backgroundColor).not.toBe('transparent');
+    expect(menuSurface.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
 
     // Programmatic focus is a portable containment check. iOS WebKit's simulated

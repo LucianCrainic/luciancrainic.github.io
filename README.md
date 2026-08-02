@@ -567,8 +567,8 @@ test.robot ⇄ keywords.py
 
 `test.robot` shows the complete Given/When/Then T01-TC01 procedure and launches from a naked,
 keyboard-operable green play glyph immediately before the test title. The glyph becomes a spinner
-while running and returns to play for replay. A VS Code-style title toolbar focuses the Robot
-terminal, finishes the active run, or resets the workbench without adding visible text labels. Its
+while running and returns to play for replay. A VS Code-style title toolbar finishes the active run
+or resets the workbench without adding visible text labels. Its
 illustrative `keywords.py` library delegates to a fictional
 `client.py`; none of the displayed code is imported or executed. Running the card only reveals
 preauthored terminal output. No Robot process, Python interpreter, C++ process, TCP socket,
@@ -590,11 +590,11 @@ while both files remain readable when JavaScript is unavailable. During a run, a
 automatic switches reveal the matching Python keyword; manual selection immediately takes
 precedence and reduced-motion mode skips those switches. Only the current line receives the
 non-color running marker; terminal logs advance in synchronization, and replay resets the model
-before starting again. PASS evidence and the final summary remain in the terminal and status bar
-without a duplicate result strip. Desktop includes the activity rail and Explorer; mobile retains
-the colored window controls, title toolbar, tabs, editor, inline runner, terminal, and the compact
-state/result status groups. The icon-led status bar progressively hides secondary language,
-encoding, indentation, branch, and communication details at narrower breakpoints. Both code
+before starting again. PASS evidence and the final summary remain in the terminal, while the status
+bar reports only the compact execution state. Desktop includes the activity rail and Explorer;
+mobile retains the colored window controls, title toolbar, tabs, editor, inline runner, terminal,
+and execution state. The icon-led status bar progressively hides encoding, indentation, branch,
+and communication details at narrower breakpoints. Both code
 surfaces scroll locally without creating page-level overflow.
 `ComputeTopology` remains the dedicated CPU/HBM visualization in Current Research. Static
 counterparts live in `public/images/artwork/`.

@@ -76,6 +76,8 @@ describe('Robot Framework test execution model', () => {
     expect(robotSource).toContain('*** Settings ***');
     expect(robotSource).toContain('Library           keywords.EmbeddedSystemKeywords');
     expect(robotSource).toContain('T01-TC01 Verify SUT Responds Before Coffee Timeout');
+    expect(robotSource).not.toContain('[Tags]');
+    expect(robotSource).not.toContain('bdd    embedded    portfolio');
     expect(robotSource).toContain('Given Simulator Connection Is Open');
     expect(robotSource).toContain('And Test Session Is Started    ${TEST_ID}');
     expect(robotSource).toContain('When System Health Is Requested');

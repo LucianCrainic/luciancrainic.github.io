@@ -5,6 +5,8 @@ import {
   categorizeRepository,
   fetchGitHubRepositories,
   filterRepositories,
+  GITHUB_LANGUAGE_COLORS,
+  getLanguageColor,
   getRepositoryFacets,
   normalizeRepository,
   sortRepositories
@@ -57,6 +59,24 @@ const config = (values: Partial<RepositoryConfig> = {}): RepositoryConfig => ({
   featured: [],
   overrides: {},
   ...values
+});
+
+describe('repository language colors', () => {
+  it('uses the approved GitHub palette and a deterministic theme fallback', () => {
+    expect(GITHUB_LANGUAGE_COLORS).toMatchObject({
+      TypeScript: '#3178c6',
+      Python: '#3572A5',
+      'C++': '#f34b7d',
+      TeX: '#3D6117',
+      'BibTeX Style': '#778899'
+    });
+    expect(new Set(Object.values(GITHUB_LANGUAGE_COLORS)).size).toBe(
+      Object.keys(GITHUB_LANGUAGE_COLORS).length
+    );
+    expect(getLanguageColor('Python')).toBe('#3572A5');
+    expect(getLanguageColor('Future Language')).toBe('var(--text-faint)');
+    expect(getLanguageColor(undefined)).toBe('var(--text-faint)');
+  });
 });
 
 describe('repository normalization and configuration', () => {

@@ -16,7 +16,8 @@ test.describe('CV page', () => {
 
     const openPdf = page.getByRole('link', { name: 'Open PDF', exact: true }).first();
     const download = page.getByRole('link', { name: 'Download CV' });
-    await expect(openPdf).toHaveAttribute('href', '/cv/Lucian-Crainic-CV.pdf');
+    const viewerUrl = '/cv/Lucian-Crainic-CV.pdf#view=FitH&toolbar=1&navpanes=0&pagemode=none';
+    await expect(openPdf).toHaveAttribute('href', viewerUrl);
     await expect(openPdf).toHaveAttribute('target', '_blank');
     await expect(download).toHaveAttribute('href', '/cv/Lucian-Crainic-CV.pdf');
     await expect(download).toHaveAttribute('download', 'Lucian-Crainic-CV.pdf');
@@ -27,8 +28,10 @@ test.describe('CV page', () => {
     expect((await pdfResponse.body()).subarray(0, 5).toString()).toBe('%PDF-');
 
     const frame = page.locator('object[type="application/pdf"]');
-    await expect(frame).toHaveAttribute('data', /Lucian-Crainic-CV\.pdf#view=FitH&toolbar=1$/);
+    await expect(frame).toHaveAttribute('data', viewerUrl);
     await expect(frame).toContainText('Your browser cannot display the embedded PDF.');
+    const viewerLinks = page.locator(`a[href="${viewerUrl}"]`);
+    await expect(viewerLinks).toHaveCount(4);
 
     if (isMobile) {
       await expect(frame).toBeHidden();

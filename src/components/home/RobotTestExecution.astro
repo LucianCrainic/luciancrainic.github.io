@@ -3,16 +3,13 @@ import {
   Activity,
   ArrowRightLeft,
   Blocks,
-  CircleCheck,
   ChevronDown,
-  Circle,
   CodeXml,
   Files,
   Folder,
   GitBranch,
   Ellipsis,
   ListIndentIncrease,
-  LoaderCircle,
   Play,
   RotateCcw,
   Search,
@@ -79,16 +76,7 @@ const sourceFiles = [
     <header class="workbench-titlebar">
       <span class="window-controls" aria-hidden="true"><i></i><i></i><i></i></span>
       <p>embedded-test-demo — Visual Test Workbench</p>
-      <div class="workbench-titlebar__actions" aria-label="Test controls">
-        <button
-          type="button"
-          data-test-terminal-focus
-          aria-label="Focus Robot terminal"
-          title="Focus Robot terminal"
-          disabled
-        >
-          <FileTypeIcon type="robot" class="titlebar-action__robot" />
-        </button>
+      <div class="workbench-titlebar__actions" role="group" aria-label="Test controls">
         <button type="button" data-test-finish hidden aria-label="Finish now" title="Finish now">
           <Square aria-hidden="true" />
         </button>
@@ -220,23 +208,11 @@ const sourceFiles = [
       <span class="status-item status-communication" data-status-item="communication">
         <ArrowRightLeft aria-hidden="true" /><span data-communication-stage>Robot → Python</span>
       </span>
-      <span class="status-item status-secondary status-language" data-status-item="robot">
-        <FileTypeIcon type="robot" class="status-file-icon" /><span>Robot</span>
-      </span>
-      <span class="status-item status-secondary status-language" data-status-item="python">
-        <FileTypeIcon type="python" class="status-file-icon" /><span>Python</span>
-      </span>
       <span class="status-item status-secondary status-encoding" data-status-item="encoding">
         <CodeXml aria-hidden="true" /><span>UTF-8</span>
       </span>
       <span class="status-item status-secondary status-indent" data-status-item="indentation">
         <ListIndentIncrease aria-hidden="true" /><span>Spaces: 4</span>
-      </span>
-      <span class="status-item status-result" data-status-item="result">
-        <Circle class="status-result__idle" aria-hidden="true" />
-        <LoaderCircle class="status-result__running" aria-hidden="true" />
-        <CircleCheck class="status-result__passed" aria-hidden="true" />
-        <span data-test-status>Ready</span>
       </span>
     </footer>
 
@@ -253,7 +229,6 @@ const sourceFiles = [
 <script>
   import {
     createRobotTestExecutionController,
-    ROBOT_TEST_ID,
     ROBOT_TEST_TITLE,
     type RobotTestExecutionController,
     type SourceLanguage,
@@ -280,12 +255,8 @@ const sourceFiles = [
 
         const runButton = this.querySelector<HTMLButtonElement>('[data-test-run]');
         const runLabel = this.querySelector<HTMLElement>('[data-test-run-label]');
-        const terminalFocusButton = this.querySelector<HTMLButtonElement>(
-          '[data-test-terminal-focus]'
-        );
         const finishButton = this.querySelector<HTMLButtonElement>('[data-test-finish]');
         const resetButton = this.querySelector<HTMLButtonElement>('[data-test-reset]');
-        const status = this.querySelector<HTMLElement>('[data-test-status]');
         const communicationStage = this.querySelector<HTMLElement>('[data-communication-stage]');
         const liveStatus = this.querySelector<HTMLElement>('[data-test-live-status]');
         const stateText = this.querySelector<HTMLElement>('[data-test-state-label]');
@@ -303,10 +274,8 @@ const sourceFiles = [
         if (
           !runButton ||
           !runLabel ||
-          !terminalFocusButton ||
           !finishButton ||
           !resetButton ||
-          !status ||
           !communicationStage ||
           !liveStatus ||
           !stateText ||
@@ -484,11 +453,6 @@ const sourceFiles = [
           runButton.disabled = snapshot.running;
           finishButton.hidden = !snapshot.running;
           resetButton.hidden = !snapshot.running && !snapshot.complete;
-          status.textContent = snapshot.complete
-            ? '1 passed · 0 failed'
-            : snapshot.running
-              ? `Running ${ROBOT_TEST_ID}`
-              : 'Ready';
           communicationStage.textContent = snapshot.communicationStage;
 
           renderTerminal(snapshot);
@@ -539,15 +503,6 @@ const sourceFiles = [
 
         render(this.execution.getSnapshot());
         runButton.disabled = false;
-        terminalFocusButton.disabled = false;
-        terminalFocusButton.addEventListener(
-          'click',
-          () => {
-            selectSource('robot');
-            terminalViewport.focus({ preventScroll: true });
-          },
-          { signal }
-        );
         runButton.addEventListener(
           'click',
           (event) => {
@@ -617,7 +572,7 @@ const sourceFiles = [
 
   .workbench-titlebar {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: 3.4rem minmax(0, 1fr) 3.4rem;
     min-height: 2.25rem;
     align-items: center;
     gap: 0.5rem;
@@ -640,6 +595,7 @@ const sourceFiles = [
   .window-controls {
     display: flex;
     gap: 0.3rem;
+    justify-self: start;
   }
 
   .window-controls i {
@@ -663,9 +619,11 @@ const sourceFiles = [
 
   .workbench-titlebar__actions {
     display: flex;
+    min-height: 1.65rem;
     align-items: center;
     justify-content: flex-end;
     gap: 0.08rem;
+    justify-self: end;
   }
 
   .workbench-titlebar__actions button {
@@ -695,18 +653,9 @@ const sourceFiles = [
     outline-offset: -1px;
   }
 
-  .workbench-titlebar__actions button:disabled {
-    cursor: default;
-    opacity: 0.55;
-  }
-
   .workbench-titlebar__actions svg {
     width: 0.78rem;
     height: 0.78rem;
-  }
-
-  .workbench-titlebar__actions .titlebar-action__robot {
-    color: var(--accent-text);
   }
 
   .workbench-stage {
@@ -1198,8 +1147,7 @@ const sourceFiles = [
     white-space: nowrap;
   }
 
-  .status-item > svg,
-  .status-file-icon {
+  .status-item > svg {
     width: 0.62rem;
     height: 0.62rem;
     flex: none;
@@ -1211,28 +1159,6 @@ const sourceFiles = [
 
   .status-communication {
     margin-right: auto;
-  }
-
-  .status-result__running,
-  .status-result__passed {
-    display: none;
-  }
-
-  [data-running='true'] .status-result__idle {
-    display: none;
-  }
-
-  [data-running='true'] .status-result__running {
-    display: block;
-    animation: workbench-spin 0.75s linear infinite;
-  }
-
-  [data-execution-state='passed'] .status-result__idle {
-    display: none;
-  }
-
-  [data-execution-state='passed'] .status-result__passed {
-    display: block;
   }
 
   @keyframes workbench-spin {
@@ -1258,7 +1184,6 @@ const sourceFiles = [
       display: none;
     }
 
-    .status-language,
     .status-encoding,
     .status-indent {
       display: none;
@@ -1266,10 +1191,6 @@ const sourceFiles = [
   }
 
   @media (max-width: 38rem) {
-    .workbench-titlebar {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-    }
-
     .workbench-navigation,
     .terminal-tabs > span,
     .status-secondary,
@@ -1307,8 +1228,7 @@ const sourceFiles = [
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [data-running='true'] .gutter-runner__spinner,
-    [data-running='true'] .status-result__running {
+    [data-running='true'] .gutter-runner__spinner {
       animation: none;
     }
   }

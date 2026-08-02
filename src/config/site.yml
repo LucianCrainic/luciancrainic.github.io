@@ -377,7 +377,7 @@ media:
     alt: Abstract editorial artwork for a technical article
   social_preview:
     src: /images/artwork/social-preview.png
-    alt: Lucian D. Crainic portfolio preview with a testing, compute, memory, and research pipeline
+    alt: Lucian D. Crainic portfolio preview with testing specialties and Robot Framework code
 
 theme:
   default_scheme: system

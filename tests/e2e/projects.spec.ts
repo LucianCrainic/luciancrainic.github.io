@@ -37,6 +37,36 @@ test.describe('project explorer', () => {
     await expect(page.locator('[data-project-filter][data-initialized="true"]')).toBeVisible();
   });
 
+  test('uses compact metadata and stable GitHub-style language colors', async ({ page }) => {
+    const cards = projectCards(page);
+    await expect(cards.getByText('Featured', { exact: true })).toHaveCount(0);
+    await expect(cards.locator('dt').filter({ hasText: 'Updated' })).toHaveCount(0);
+
+    const metadataColumns = await page
+      .locator('[data-project-card]:visible .project-card__meta')
+      .evaluateAll((entries) =>
+        entries.map((entry) =>
+          getComputedStyle(entry).gridTemplateColumns.split(' ').filter(Boolean)
+        )
+      );
+    expect(metadataColumns.every((columns) => columns.length === 2)).toBe(true);
+
+    const languageColors = await cards.evaluateAll((entries) =>
+      entries.flatMap((entry) => {
+        const language = entry.getAttribute('data-language');
+        const dot = entry.querySelector<HTMLElement>('.language-dot');
+        return language && dot ? [{ language, color: getComputedStyle(dot).backgroundColor }] : [];
+      })
+    );
+    const colorByLanguage = new Map<string, string>();
+    for (const { language, color } of languageColors) {
+      expect(color).not.toBe('rgba(0, 0, 0, 0)');
+      expect(colorByLanguage.get(language) ?? color).toBe(color);
+      colorByLanguage.set(language, color);
+    }
+    expect(new Set(colorByLanguage.values()).size).toBe(colorByLanguage.size);
+  });
+
   test('search filters repositories and writes a shareable URL', async ({ page }) => {
     const target = page.locator('[data-project-card][data-archived="false"]').first();
     const fullName = await target.getAttribute('data-id');

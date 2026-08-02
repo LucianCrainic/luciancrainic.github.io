@@ -72,6 +72,16 @@ test.describe('About identity and CV-derived content', () => {
     await expect(page.locator('time[datetime="2020-10"]')).toHaveText('October 2020');
     await expect(page.locator('time[datetime="2024-03"]')).toHaveText('March 2024');
 
+    const thesisGaps = await page.locator('.education-card').evaluateAll((cards) =>
+      cards.map((card) => {
+        const focus = card.querySelector<HTMLElement>('.education-focus');
+        const thesis = card.querySelector<HTMLElement>('.thesis-detail');
+        if (!focus || !thesis) return 0;
+        return thesis.getBoundingClientRect().top - focus.getBoundingClientRect().bottom;
+      })
+    );
+    expect(thesisGaps.every((gap) => gap >= 19.5)).toBe(true);
+
     for (const group of [
       'Programming languages',
       'Frameworks and libraries',

@@ -590,10 +590,6 @@ const emailHref = social.email
     box-shadow: -12px 0 40px rgb(0 0 0 / 0.16);
   }
 
-  .mobile-menu[open] .mobile-menu__panel {
-    animation: menu-enter var(--duration) ease-out;
-  }
-
   .mobile-menu__heading {
     display: flex;
     height: var(--nav-height);
@@ -678,15 +674,6 @@ const emailHref = social.email
     text-decoration: none;
   }
 
-  @keyframes menu-enter {
-    from {
-      transform: translateX(100%);
-    }
-    to {
-      transform: translateX(0);
-    }
-  }
-
   @media (max-width: 54rem) {
     .desktop-nav,
     .desktop-theme,
@@ -733,10 +720,6 @@ const emailHref = social.email
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .mobile-menu[open] .mobile-menu__panel {
-      animation: none;
-    }
-
     .page-progress span {
       transition: none;
     }

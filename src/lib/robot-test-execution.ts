@@ -179,14 +179,6 @@ export const ROBOT_TEST_SOURCE: readonly SourceCodeLine[] = [
     sourceToken('Public demo using fictional values only.', 'comment')
   ),
   sourceLine(
-    'test-tags',
-    'setting',
-    sourceToken('    '),
-    sourceToken('[Tags]', 'setting'),
-    sourceToken('             '),
-    sourceToken('bdd    embedded    portfolio', 'argument')
-  ),
-  sourceLine(
     'connect',
     'keyword',
     sourceToken('    '),

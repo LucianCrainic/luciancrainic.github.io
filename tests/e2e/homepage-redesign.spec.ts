@@ -42,6 +42,7 @@ test.describe('homepage redesign', () => {
       await expect(staticPage.locator('[data-source-panel="robot"]')).toContainText(
         'Then SUT Response Status Should Be    ${EXPECTED_STATUS}'
       );
+      await expect(staticPage.locator('[data-source-panel="robot"]')).not.toContainText('[Tags]');
       await expect(staticPage.locator('[data-source-panel="python"]')).toContainText(
         'def system_health_is_requested(self) -> None:'
       );
@@ -101,6 +102,18 @@ test.describe('homepage redesign', () => {
     await expect(page.locator('[data-focus-area="measure"]')).toContainText(
       'Performance research for LLM inference across CPU and memory architectures.'
     );
+    const focusTechnologies = await focusAreas.evaluateAll((areas) =>
+      areas.map((area) =>
+        [...area.querySelectorAll('.focus-area__technologies > span')].map(
+          (technology) => technology.textContent?.trim() ?? ''
+        )
+      )
+    );
+    expect(focusTechnologies).toEqual([
+      ['Robot Framework', 'Test plans', 'Test cases'],
+      ['Python', 'C++', 'System simulators'],
+      ['HPC', 'CPU inference', 'HBM']
+    ]);
 
     const columnCount = await page
       .locator('.focus-area-grid')

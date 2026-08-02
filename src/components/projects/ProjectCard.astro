@@ -19,8 +19,8 @@ import {
   Workflow,
   Wrench
 } from '@lucide/astro';
+import { getLanguageColor } from '@/lib/github/language-colors';
 import { getRepositoryCategoryLabel } from '@/lib/github/labels';
-import { formatDate } from '@/lib/utils/date';
 import type { Repository } from '@/types/repository';
 
 interface Props {
@@ -98,25 +98,24 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
     >
       <CategoryIcon size={21} stroke-width={1.6} />
     </div>
-    <div class="project-card__badges">
-      {repository.featured && <span class="badge badge--accent">Featured</span>}
-      {
-        repository.archived && (
-          <span class="badge badge--warning">
-            <Archive aria-hidden="true" size={12} />
-            Archived
-          </span>
-        )
-      }
-      {
-        repository.fork && (
-          <span class="badge">
-            <GitFork aria-hidden="true" size={12} />
-            Fork
-          </span>
-        )
-      }
-    </div>
+    {
+      (repository.archived || repository.fork) && (
+        <div class="project-card__badges">
+          {repository.archived && (
+            <span class="badge badge--warning">
+              <Archive aria-hidden="true" size={12} />
+              Archived
+            </span>
+          )}
+          {repository.fork && (
+            <span class="badge">
+              <GitFork aria-hidden="true" size={12} />
+              Fork
+            </span>
+          )}
+        </div>
+      )
+    }
   </div>
 
   <div class="project-card__identity">
@@ -160,18 +159,16 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
         <div>
           <dt>Language</dt>
           <dd>
-            <span class="language-dot" aria-hidden="true" />
+            <span
+              class="language-dot"
+              style={`--language-color: ${getLanguageColor(repository.language)}`}
+              aria-hidden="true"
+            />
             {repository.language}
           </dd>
         </div>
       )
     }
-    <div>
-      <dt>Updated</dt>
-      <dd>
-        <time datetime={repository.updatedAt}>{formatDate(repository.updatedAt)}</time>
-      </dd>
-    </div>
   </dl>
 
   <div class="project-card__footer">
@@ -414,7 +411,7 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
 
   .project-card__meta {
     display: grid;
-    grid-template-columns: 1.4fr 1fr 1fr;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     gap: 0.75rem;
     padding: 0;
     margin: 0 0 1.1rem;
@@ -451,8 +448,9 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
     height: 0.48rem;
     flex: none;
     border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 2px var(--accent-soft);
+    background: var(--language-color, var(--text-faint));
+    box-shadow: 0 0 0 2px
+      color-mix(in srgb, var(--language-color, var(--text-faint)) 22%, transparent);
   }
 
   .project-card__footer {
@@ -519,10 +517,6 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
 
     .project-card__meta {
       grid-template-columns: 1fr 1fr;
-    }
-
-    .project-card__meta div:last-child {
-      display: none;
     }
 
     .project-card__footer {

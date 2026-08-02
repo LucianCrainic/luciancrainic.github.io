@@ -19,6 +19,7 @@ const cvPath = path.join(process.cwd(), 'public', 'cv', config.cv.output_filenam
 const cvExists = fs.existsSync(cvPath);
 const metadata = cvExists ? fs.statSync(cvPath) : undefined;
 const cvUrl = `/cv/${encodeURIComponent(config.cv.output_filename)}`;
+const cvViewerUrl = `${cvUrl}#view=FitH&toolbar=1&navpanes=0&pagemode=none`;
 const sizeLabel = metadata ? `${(metadata.size / 1024).toFixed(1)} KB` : 'Unavailable';
 const cvStructuredData = cvExists
   ? {
@@ -57,7 +58,7 @@ const cvStructuredData = cvExists
         {
           cvExists ? (
             <>
-              <a class="button button--secondary" href={cvUrl} target="_blank">
+              <a class="button button--secondary" href={cvViewerUrl} target="_blank">
                 Open PDF
                 <ArrowUpRight aria-hidden="true" size={16} />
               </a>
@@ -104,7 +105,7 @@ const cvStructuredData = cvExists
                 <h2>Open the full PDF</h2>
                 <p>A dedicated PDF view works better on a small screen.</p>
               </div>
-              <a class="button" href={cvUrl} target="_blank">
+              <a class="button" href={cvViewerUrl} target="_blank">
                 Open PDF
                 <ArrowUpRight aria-hidden="true" size={15} />
               </a>
@@ -120,19 +121,19 @@ const cvStructuredData = cvExists
                   </>
                 </div>
                 <p class="mono">{config.cv.output_filename}</p>
-                <a href={cvUrl} target="_blank" aria-label="Open CV PDF in a new tab">
+                <a href={cvViewerUrl} target="_blank" aria-label="Open CV PDF in a new tab">
                   <ArrowUpRight aria-hidden="true" size={16} />
                 </a>
               </div>
               <object
-                data={`${cvUrl}#view=FitH&toolbar=1`}
+                data={cvViewerUrl}
                 type="application/pdf"
                 title={`${config.identity.full_name} curriculum vitae`}
                 aria-label={`${config.identity.full_name} curriculum vitae PDF`}
               >
                 <div class="object-fallback">
                   <p>Your browser cannot display the embedded PDF.</p>
-                  <a href={cvUrl} target="_blank">
+                  <a href={cvViewerUrl} target="_blank">
                     Open the PDF in a new tab
                   </a>
                 </div>

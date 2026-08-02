@@ -38,7 +38,6 @@ test.describe('Robot Framework visual workbench', () => {
     await expect(page.locator('[data-test-terminal]')).toContainText(
       '$ robot -t "T01-TC01" test.robot'
     );
-    await expect(page.locator('[data-test-status]')).toHaveText('Ready');
     await expect(page.locator('[data-test-summary]')).toContainText(
       'This editor example demonstrates a Robot Framework BDD test calling a Python keyword library'
     );
@@ -57,12 +56,15 @@ test.describe('Robot Framework visual workbench', () => {
       page.locator('[data-source-tab="python"] [data-file-icon="python"]')
     ).toBeVisible();
     await expect(page.locator('.terminal-tabs h3')).toHaveText('Terminal');
-    await expect(page.locator('[data-status-item="robot"]')).toContainText('Robot');
     await expect(page.locator('.workbench-statusbar')).not.toContainText('Simulated test bench');
-    await expect(page.locator('[data-status-item]')).toHaveCount(8);
+    await expect(page.locator('[data-status-item]')).toHaveCount(5);
     await expect(page.locator('[data-status-item="branch"] svg')).toBeAttached();
     await expect(page.locator('[data-status-item="state"] svg')).toBeAttached();
-    await expect(page.locator('[data-status-item="result"] .status-result__idle')).toBeVisible();
+    await expect(page.locator('[data-status-item="robot"]')).toHaveCount(0);
+    await expect(page.locator('[data-status-item="python"]')).toHaveCount(0);
+    await expect(page.locator('[data-status-item="result"]')).toHaveCount(0);
+    await expect(page.locator('.workbench-statusbar')).not.toContainText('Ready');
+    await expect(page.locator('[data-source-panel="robot"]')).not.toContainText('[Tags]');
     await expect(page.locator('[data-test-result]')).toHaveCount(0);
     await expect(page.getByText('READ ONLY', { exact: true })).toHaveCount(0);
     await expect(page.getByText('fictional demo', { exact: true })).toHaveCount(0);
@@ -90,8 +92,8 @@ test.describe('Robot Framework visual workbench', () => {
     await expect(trafficLights.nth(2)).toHaveCSS('background-color', 'rgb(40, 200, 64)');
 
     const titleToolbar = page.locator('.workbench-titlebar__actions');
-    await expect(titleToolbar).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Focus Robot terminal' })).toBeEnabled();
+    await expect(titleToolbar).toBeAttached();
+    await expect(page.getByRole('button', { name: 'Focus Robot terminal' })).toHaveCount(0);
     await expect(titleToolbar.getByRole('button', { name: 'Finish now' })).toBeHidden();
     await expect(titleToolbar.getByRole('button', { name: 'Reset' })).toBeHidden();
     await expect(page.locator('.terminal-actions')).toHaveCount(0);
@@ -113,9 +115,9 @@ test.describe('Robot Framework visual workbench', () => {
       await expect(page.getByText('Problems', { exact: true })).toBeHidden();
       await expect(page.locator('[data-status-item="branch"]')).toBeHidden();
       await expect(page.locator('[data-status-item="communication"]')).toBeHidden();
-      await expect(page.locator('[data-status-item="robot"]')).toBeHidden();
       await expect(page.locator('[data-status-item="state"]')).toBeVisible();
-      await expect(page.locator('[data-status-item="result"]')).toBeVisible();
+      await expect(page.locator('[data-status-item="encoding"]')).toBeHidden();
+      await expect(page.locator('[data-status-item="indentation"]')).toBeHidden();
     } else {
       await expect(page.locator('.workbench-navigation')).toBeVisible();
       await expect(page.getByText('Problems', { exact: true })).toBeVisible();
@@ -176,10 +178,6 @@ test.describe('Robot Framework visual workbench', () => {
       await expect(robotTab).toHaveAttribute('aria-selected', 'true');
     }
 
-    await pythonTab.click();
-    await page.getByRole('button', { name: 'Focus Robot terminal' }).click();
-    await expect(robotTab).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('[data-test-terminal]')).toBeFocused();
     await expectNoAxeViolations(page);
   });
 
@@ -245,9 +243,8 @@ test.describe('Robot Framework visual workbench', () => {
       'true'
     );
     await expect(page.locator('[data-test-result]')).toHaveCount(0);
-    await expect(page.locator('[data-test-status]')).toHaveText('1 passed · 0 failed');
     await expect(page.locator('[data-test-state-label]')).toHaveText('PASS');
-    await expect(page.locator('.status-result__passed')).toBeVisible();
+    await expect(page.locator('.workbench-statusbar')).not.toContainText('1 passed');
     await expect(page.locator('[data-completed]')).toHaveCount(0);
 
     const firstRun = await page.evaluate(() => {
