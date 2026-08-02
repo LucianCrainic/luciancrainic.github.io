@@ -40,6 +40,10 @@ export interface ValidateContentOptions {
   cwd?: string;
 }
 
+export interface ContentValidationCliOptions {
+  contentDirectory?: string;
+}
+
 interface FrontmatterDocument {
   frontmatter: unknown;
   body: string;
@@ -47,6 +51,43 @@ interface FrontmatterDocument {
 
 const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const SUPPORTED_COVER = /\.(?:avif|jpe?g|png|svg|webp)$/i;
+
+export function parseContentValidationArguments(args: string[]): ContentValidationCliOptions {
+  let contentDirectory: string | undefined;
+
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+
+    if (argument === '--') {
+      continue;
+    }
+
+    if (argument === '--content-dir') {
+      const value = args[index + 1];
+      if (!value || value.startsWith('--')) {
+        throw new Error('--content-dir requires a directory path.');
+      }
+
+      contentDirectory = value;
+      index += 1;
+      continue;
+    }
+
+    if (argument?.startsWith('--content-dir=')) {
+      const value = argument.slice('--content-dir='.length);
+      if (!value) {
+        throw new Error('--content-dir requires a directory path.');
+      }
+
+      contentDirectory = value;
+      continue;
+    }
+
+    throw new Error(`Unknown content validation argument: ${argument}`);
+  }
+
+  return { contentDirectory };
+}
 
 function relativeDisplayPath(file: string, cwd: string): string {
   const relative = path.relative(cwd, file);
@@ -123,7 +164,10 @@ export async function validateContent(
   options: ValidateContentOptions = {}
 ): Promise<ContentValidationResult> {
   const cwd = path.resolve(options.cwd ?? process.cwd());
-  const contentDirectory = path.resolve(options.contentDirectory ?? path.join(cwd, 'content/blog'));
+  const contentDirectory = path.resolve(
+    cwd,
+    options.contentDirectory ?? path.join('content', 'blog', 'posts')
+  );
   const publicDirectory = path.resolve(options.publicDirectory ?? path.join(cwd, 'public'));
   const readmes = await discoverReadmes(contentDirectory);
   const issues: ContentValidationIssue[] = [];
@@ -134,7 +178,7 @@ export async function validateContent(
     issues.push({
       level: 'error',
       file: relativeDisplayPath(contentDirectory, cwd),
-      message: 'No blog posts found. Add a post as content/blog/<slug>/README.md.'
+      message: 'No blog posts found. Add a post as content/blog/posts/<slug>/README.md.'
     });
   }
 
@@ -297,7 +341,19 @@ function formatIssue(issue: ContentValidationIssue): string {
 }
 
 async function main(): Promise<void> {
-  const result = await validateContent();
+  let cliOptions: ContentValidationCliOptions;
+
+  try {
+    cliOptions = parseContentValidationArguments(process.argv.slice(2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'Invalid content validation arguments.');
+    process.exitCode = 1;
+    return;
+  }
+
+  const result = await validateContent({
+    contentDirectory: cliOptions.contentDirectory
+  });
 
   for (const issue of result.issues) {
     const output = issue.level === 'error' ? console.error : console.warn;

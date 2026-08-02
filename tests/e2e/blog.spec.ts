@@ -1,149 +1,31 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { firstConfiguredOption, visibleDataValues } from './helpers';
+const draftArticlePath = '/blog/understanding-llm-inference-bottlenecks';
 
-const articlePath = '/blog/understanding-llm-inference-bottlenecks';
-
-async function openFirstArticle(page: Page): Promise<void> {
-  const articleLink = page.locator('[data-blog-card] .blog-card__title a').first();
-  const href = await articleLink.getAttribute('href');
-  expect(href).toMatch(/^\/blog\/[a-z0-9-]+$/);
-  await articleLink.click();
-  await expect(page).toHaveURL(new RegExp(`${href}/?$`));
-}
-
-async function prepareClipboard(page: Page): Promise<void> {
-  // Use an observable Clipboard API in every browser. This keeps the assertion
-  // deterministic when Playwright workers share the host system clipboard.
-  await page.addInitScript(() => {
-    let copiedText = '';
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        readText: async () => copiedText,
-        writeText: async (text: string) => {
-          copiedText = text;
-        }
-      }
-    });
-  });
-}
-
-test.describe('blog index and article', () => {
-  test('article reading progress updates without changing the document layout', async ({
-    page
-  }) => {
-    await page.goto(articlePath);
-    const progress = page.locator('[data-reading-progress]');
-    await expect(page.locator('.reading-progress')).toBeVisible();
-    await expect(progress).toHaveAttribute('data-initialized', 'true');
-
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await expect
-      .poll(() =>
-        progress.evaluate((element) =>
-          Number.parseFloat(
-            getComputedStyle(element).getPropertyValue('--reading-progress').trim() || '0'
-          )
-        )
-      )
-      .toBeGreaterThan(0.9);
-  });
-
-  test('article metadata uses a crawler-safe raster social image', async ({ page }) => {
-    await page.goto(articlePath);
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
-      'content',
-      /\/images\/artwork\/social-preview\.png$/
-    );
-    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute(
-      'content',
-      /Lucian D\. Crainic portfolio preview/
-    );
-    await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute(
-      'content',
-      /Lucian D\. Crainic portfolio preview/
-    );
-  });
-
+test.describe('blog index and draft visibility', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/blog');
     await expect(page.locator('[data-blog-filter][data-initialized="true"]')).toBeVisible();
   });
 
-  test('search updates results, empty state, and URL state', async ({ page }) => {
-    const search = page.getByRole('searchbox', { name: 'Search articles' });
-    await search.fill('definitely-not-an-article-e2e');
-    await expect(page).toHaveURL(
-      (url) => url.searchParams.get('q') === 'definitely-not-an-article-e2e'
-    );
+  test('shows the zero-post state without treating it as a failed filter', async ({ page }) => {
     await expect(page.locator('[data-blog-result-count]')).toHaveText('0 articles');
-    await expect(page.locator('[data-blog-empty]')).toBeVisible();
-    await expect(page.locator('[data-blog-card]:visible')).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'Clear filters' }).click();
-    await expect(search).toHaveValue('');
-    await expect(search).toBeFocused();
-    await expect(page).toHaveURL((url) => url.search === '');
-    await expect(page.locator('[data-blog-card]:visible').first()).toBeVisible();
+    await expect(page.locator('[data-blog-card]')).toHaveCount(0);
+    await expect(page.locator('.no-posts')).toBeVisible();
+    await expect(page.locator('[data-blog-empty]')).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Writing is being prepared.' })).toBeVisible();
   });
 
-  test('category filter shows only articles in the selected category', async ({ page }) => {
-    const category = page.getByRole('combobox', { name: 'Category', exact: true });
-    const option = await firstConfiguredOption(category);
-    await category.selectOption(option.value);
-    await expect(page).toHaveURL((url) => url.searchParams.get('category') === option.value);
+  test('keeps draft articles out of production routes and RSS', async ({ page, request }) => {
+    const articleResponse = await request.get(draftArticlePath);
+    expect(articleResponse.status()).toBe(404);
 
-    const values = await visibleDataValues(page.locator('[data-blog-card]'), 'data-category');
-    expect(values.length, `Expected an article in category ${option.value}.`).toBeGreaterThan(0);
-    expect(values.every((value) => value === option.value)).toBe(true);
-  });
+    const rssResponse = await request.get('/rss.xml');
+    expect(rssResponse.ok()).toBe(true);
+    expect(await rssResponse.text()).not.toContain('Understanding LLM Inference Bottlenecks');
 
-  test('article card opens the complete article route', async ({ page }) => {
-    const cover = page.locator('[data-blog-card] img');
-    await expect(cover).toHaveAttribute(
-      'src',
-      /understanding-llm-inference-bottlenecks\/cover\.svg(?:\?.*)?$/
-    );
-    await expect(cover).toHaveAttribute(
-      'alt',
-      'Abstract diagram of processor tiles connected by flowing memory channels'
-    );
-    await openFirstArticle(page);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    await expect(page.locator('script[type="application/ld+json"]')).not.toContainText(
       'Understanding LLM Inference Bottlenecks'
     );
-    await expect(page.locator('#markdown-features')).toContainText('Markdown features');
-    await expect(page.locator('article')).toBeVisible();
-    await expect(page.locator('.author img')).toHaveAttribute(
-      'src',
-      '/images/profile/lucian-crainic.webp'
-    );
-  });
-
-  test('code-copy control writes the selected code block to the clipboard', async ({ page }) => {
-    await prepareClipboard(page);
-    await openFirstArticle(page);
-
-    const codeBlock = page.locator('.expressive-code').filter({ hasText: 'double bandwidth_gb_s' });
-    await expect(codeBlock).toBeVisible();
-    await codeBlock.getByRole('button', { name: 'Copy to clipboard' }).click();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain('double bandwidth_gb_s');
-    const copied = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copied).toContain('double bandwidth_gb_s');
-    expect(copied).toContain('bytes / seconds');
-  });
-
-  test('copy-link control copies the canonical current article URL', async ({ page }) => {
-    await prepareClipboard(page);
-    await openFirstArticle(page);
-
-    const copyLink = page.locator('[data-copy-link]');
-    await expect(copyLink).toHaveAccessibleName('Copy link');
-    await copyLink.click();
-    await expect(copyLink).toContainText('Link copied');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
   });
 });

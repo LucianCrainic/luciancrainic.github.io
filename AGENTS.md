@@ -6,7 +6,8 @@ Use the repository-local `$maintain-portfolio` skill for implementation, content
 
 - Treat `src/config/site.yml` as the source of truth for public profile data, navigation, project presentation, CV sources, media, and theme defaults.
 - Keep `src/config/schema.ts` aligned with every configuration shape change.
-- Treat `content/blog/` as authored blog content and `src/generated/repositories.json` as generated GitHub data.
+- Treat the `content/blog/` submodule as externally authored blog content, with posts under
+  `content/blog/posts/`, and `src/generated/repositories.json` as generated GitHub data.
 - Keep external access in build-time scripts. Browser code must not call GitHub or expose tokens.
 - Keep the site statically renderable. Client-side code is for progressive enhancement only.
 

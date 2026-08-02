@@ -8,4 +8,4 @@
 
 Personal portfolio and technical blog, built with Astro and deployed to GitHub Pages.
 
-[Visit the website](https://luciancrainic.github.io/) · [Project documentation](./docs/guide.md) · [Curriculum vitae](https://github.com/LucianCrainic/curriculumvitae)
+[Visit the website](https://luciancrainic.github.io/) · [Project documentation](./docs/guide.md) · [Blog sources](https://github.com/LucianCrainic/blogs) · [Curriculum vitae](https://github.com/LucianCrainic/curriculumvitae)

@@ -21,8 +21,9 @@ The project keeps authored content, external data, and presentation separate:
   rules and overrides, and writes normalized data to `src/generated/repositories.json`.
 - `scripts/sync-cv.ts` downloads the configured themed PDFs to stable paths under
   `public/cv/`. Valid previous copies are retained when GitHub is temporarily unavailable.
-- `content/blog/<slug>/README.md` files are the blog source. Astro Content Collections
-  validate frontmatter and turn the containing folder into a stable article slug.
+- `content/blog/` is a pinned Git submodule for `LucianCrainic/blogs`. Article sources live
+  under `content/blog/posts/<slug>/README.md`; Astro Content Collections validate frontmatter
+  and turn the containing folder into a stable article slug.
 - Astro renders static HTML for the main routes, RSS feed, sitemap, and metadata. Small
   client-side modules are used only for interactions such as filters, navigation, theme
   preference, the command palette, and the user-triggered Robot test demonstration.
@@ -36,7 +37,7 @@ site.yml ──> validation ──> GitHub sync ──> repositories.json ──
     │
     └──────> CV sync ─────> public/cv/<configured filename> ───> /cv
 
-content/blog/*/README.md ──> content validation ──> article pages + RSS
+blogs repository ──> pinned submodule ──> content validation ──> article pages + RSS
 ```
 
 ## Technology
@@ -58,7 +59,7 @@ content/blog/*/README.md ──> content validation ──> article pages + RSS
 .
 ├── .agents/skills/                # Repository-local AI agent workflows
 ├── .github/workflows/deploy.yml
-├── content/blog/                  # One folder and README.md per article
+├── content/blog/                  # Pinned LucianCrainic/blogs submodule
 ├── docs/guide.md                  # Detailed project documentation
 ├── public/
 │   ├── cv/                        # Build-time CV output
@@ -136,7 +137,7 @@ On a Linux CI image that does not already provide browser dependencies, use
 ## Local installation
 
 ```bash
-git clone https://github.com/LucianCrainic/luciancrainic.github.io.git
+git clone --recurse-submodules https://github.com/LucianCrainic/luciancrainic.github.io.git
 cd luciancrainic.github.io
 pnpm install
 cp .env.example .env
@@ -147,6 +148,13 @@ pnpm dev
 
 The development server defaults to `http://localhost:4321`. `GH_TOKEN` is optional for
 public data; see [Environment variables](#environment-variables).
+
+For an existing clone made before the blogs repository became a submodule, initialize its pinned
+content with:
+
+```bash
+git submodule update --init --recursive
+```
 
 ## Commands
 
@@ -169,6 +177,12 @@ public data; see [Environment variables](#environment-variables).
 | `pnpm test:watch`    | Run Vitest in watch mode                                               |
 | `pnpm test:e2e`      | Run Playwright at desktop and mobile viewports                         |
 | `pnpm test:e2e:ui`   | Open the Playwright test UI                                            |
+
+Pass `--content-dir` when validating another checkout of the blogs repository directly:
+
+```bash
+pnpm validate -- --content-dir ../blogs/posts
+```
 
 For the full local quality gate:
 
@@ -363,10 +377,11 @@ To change the branded large-preview fallback, update
 
 ## Writing blog posts
 
-Each post lives in its own folder and uses `README.md`:
+Author and review posts in `LucianCrainic/blogs`, not in the portfolio checkout. Each post lives in
+its own folder and uses `README.md` or `README.mdx`:
 
 ```text
-content/blog/
+posts/
 └── understanding-inference/
     ├── README.md
     ├── cover.webp
@@ -416,9 +431,10 @@ Set `draft: true` while writing. Drafts are available to the development content
 but are excluded from production pages, navigation, related-post results, sitemap entries,
 and RSS.
 
-Always run `pnpm validate` before publishing. Duplicate slugs, missing required metadata,
-unknown categories, invalid dates, and invalid image metadata should fail with the affected
-content path.
+The blogs repository runs compatibility validation on pull requests and pushes to `main` by
+checking out the portfolio validator and passing its local `posts/` directory through
+`--content-dir`. Duplicate slugs, missing required metadata, unknown categories, invalid dates,
+and invalid image metadata fail with the affected content path.
 
 ### Blog images and covers
 
@@ -442,6 +458,22 @@ cover_alt: 'Benchmark trace comparing memory-bound inference runs'
 `cover_alt` is required whenever `cover` is present and is rejected without a cover. For
 posts without a custom cover, image-based layouts may use
 `public/images/artwork/blog-default.svg`; compact article lists may omit media.
+
+### Publishing blog changes
+
+Merging a blogs pull request does not deploy the portfolio. After the desired content commit is on
+the blogs repository's `main` branch, update and review the pinned submodule commit:
+
+```bash
+git submodule update --remote content/blog
+git -C content/blog log -1 --oneline
+git add content/blog
+```
+
+Commit the pointer update in the portfolio, run the full quality gate, and publish it through the
+normal portfolio release tag. This preserves a reproducible mapping between each portfolio release
+and the exact blog revision it contains. Article Markdown, media, and history remain in the blogs
+repository; generated article HTML and media are still included in the GitHub Pages artifact.
 
 ## CV workflow
 
@@ -727,12 +759,13 @@ The workflow in `.github/workflows/deploy.yml` runs:
 
 - Only when a Git tag is pushed
 
-It installs from the frozen lockfile, synchronizes GitHub repositories and the CV,
-validates configuration and content, checks formatting, lints, type-checks, runs unit and
-desktop/mobile browser accessibility tests, builds the static site, verifies performance
-budgets, uploads `dist/`, and deploys through GitHub Pages. Deployment concurrency cancels
-an older in-progress run when a newer run starts. The workflow passes the pushed tag to the
-static build as `PUBLIC_RELEASE_TAG`, and the footer displays that exact release tag.
+It checks out the pinned public blogs submodule, installs from the frozen lockfile, synchronizes
+GitHub repositories and the CV, validates configuration and content, checks formatting, lints,
+type-checks, runs unit and desktop/mobile browser accessibility tests, builds the static site,
+verifies performance budgets, uploads `dist/`, and deploys through GitHub Pages. Deployment
+concurrency cancels an older in-progress run when a newer run starts. The workflow passes the
+pushed tag to the static build as `PUBLIC_RELEASE_TAG`, and the footer displays that exact release
+tag.
 
 Create releases from a reviewed commit on `main` with an annotated tag, then push it:
 
@@ -764,6 +797,7 @@ Required repository settings:
 To reproduce the production build locally:
 
 ```bash
+git submodule update --init --recursive
 pnpm install --frozen-lockfile
 pnpm sync
 pnpm validate
