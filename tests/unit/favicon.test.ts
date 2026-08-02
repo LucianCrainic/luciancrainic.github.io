@@ -50,6 +50,9 @@ describe('favicon and application icons', () => {
 
   it('exposes raster fallbacks, an Apple touch icon, and installable manifest icons', () => {
     expect(baseLayout).toContain(
+      '<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=ldc-2026" />'
+    );
+    expect(baseLayout).toContain(
       '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />'
     );
     expect(baseLayout).toContain(
