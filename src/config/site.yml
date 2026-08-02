@@ -355,8 +355,8 @@ social:
 
 media:
   profile:
-    src: /images/placeholders/profile.svg
-    alt: Placeholder for Lucian Dorin Crainic's profile photograph
+    src: /images/profile/lucian-crainic.webp
+    alt: Portrait of Lucian Dorin Crainic wearing a dark suit and tie
   hero:
     src: /images/artwork/from-signal-to-insight.svg
     alt: Abstract connection between professional verification evidence and academic CPU and High-Bandwidth Memory research

@@ -126,6 +126,10 @@ test.describe('blog index and article', () => {
     );
     await expect(page.locator('#markdown-features')).toContainText('Markdown features');
     await expect(page.locator('article')).toBeVisible();
+    await expect(page.locator('.author img')).toHaveAttribute(
+      'src',
+      '/images/profile/lucian-crainic.webp'
+    );
   });
 
   test('code-copy control writes the selected code block to the clipboard', async ({

@@ -13,6 +13,14 @@ test.describe('About identity and CV-derived content', () => {
     await expect(page.getByText('Software Development Engineer in Test').first()).toBeVisible();
     await expect(page.getByText('Computer Science MSc Student')).toBeVisible();
     await expect(page.locator('#research-focus')).toBeVisible();
+    await expect(page.locator('.about-photo img')).toHaveAttribute(
+      'src',
+      '/images/profile/lucian-crainic.webp'
+    );
+    await expect(page.locator('.about-photo img')).toHaveAttribute(
+      'alt',
+      'Portrait of Lucian Dorin Crainic wearing a dark suit and tie'
+    );
 
     await expect(page.getByRole('link', { name: /GitHub/ }).first()).toHaveAttribute(
       'href',

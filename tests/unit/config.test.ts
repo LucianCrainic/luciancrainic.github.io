@@ -17,6 +17,10 @@ describe('site configuration', () => {
     expect(config.profile.homepage_intro).toContain(
       'LLM inference on CPU architectures with High-Bandwidth Memory'
     );
+    expect(config.media.profile).toEqual({
+      src: '/images/profile/lucian-crainic.webp',
+      alt: 'Portrait of Lucian Dorin Crainic wearing a dark suit and tie'
+    });
     expect(config.github.accounts.filter((account) => account.enabled)).toHaveLength(2);
     expect(config.navigation.map((item) => item.href)).toContain('/projects');
   });

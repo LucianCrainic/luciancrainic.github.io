@@ -536,6 +536,16 @@ const emailHref = config.social.email ? `mailto:${config.social.email}` : '';
     position: relative;
   }
 
+  .about-photo :global(.media-frame) {
+    background:
+      radial-gradient(
+        circle at 50% 28%,
+        color-mix(in srgb, var(--accent) 18%, var(--surface)) 0,
+        transparent 58%
+      ),
+      linear-gradient(145deg, var(--surface-raised), var(--accent-soft));
+  }
+
   .about-photo::before {
     position: absolute;
     z-index: -1;
