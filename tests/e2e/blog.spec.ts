@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { firstConfiguredOption, visibleDataValues } from './helpers';
 
@@ -12,20 +12,9 @@ async function openFirstArticle(page: Page): Promise<void> {
   await expect(page).toHaveURL(new RegExp(`${href}/?$`));
 }
 
-async function prepareClipboard(
-  page: Page,
-  context: BrowserContext,
-  browserName: string
-): Promise<void> {
-  if (browserName === 'chromium') {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
-      origin: 'http://127.0.0.1:4321'
-    });
-    return;
-  }
-
-  // Playwright WebKit does not expose clipboard permissions. Keep the mobile
-  // interaction covered with an observable Clipboard API implementation.
+async function prepareClipboard(page: Page): Promise<void> {
+  // Use an observable Clipboard API in every browser. This keeps the assertion
+  // deterministic when Playwright workers share the host system clipboard.
   await page.addInitScript(() => {
     let copiedText = '';
     Object.defineProperty(navigator, 'clipboard', {
@@ -132,12 +121,8 @@ test.describe('blog index and article', () => {
     );
   });
 
-  test('code-copy control writes the selected code block to the clipboard', async ({
-    page,
-    context,
-    browserName
-  }) => {
-    await prepareClipboard(page, context, browserName);
+  test('code-copy control writes the selected code block to the clipboard', async ({ page }) => {
+    await prepareClipboard(page);
     await openFirstArticle(page);
 
     const codeBlock = page.locator('.expressive-code').filter({ hasText: 'double bandwidth_gb_s' });
@@ -151,12 +136,8 @@ test.describe('blog index and article', () => {
     expect(copied).toContain('bytes / seconds');
   });
 
-  test('copy-link control copies the canonical current article URL', async ({
-    page,
-    context,
-    browserName
-  }) => {
-    await prepareClipboard(page, context, browserName);
+  test('copy-link control copies the canonical current article URL', async ({ page }) => {
+    await prepareClipboard(page);
     await openFirstArticle(page);
 
     const copyLink = page.locator('[data-copy-link]');
