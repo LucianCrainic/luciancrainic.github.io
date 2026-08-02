@@ -2,11 +2,8 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches:
-      - main
-  workflow_dispatch:
-  schedule:
-    - cron: '17 */6 * * *'
+    tags:
+      - '*'
 
 concurrency:
   group: github-pages
@@ -17,6 +14,8 @@ jobs:
     name: Validate and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      PUBLIC_RELEASE_TAG: ${{ github.ref_name }}
     permissions:
       contents: read
       pages: read

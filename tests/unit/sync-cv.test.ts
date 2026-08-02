@@ -15,8 +15,16 @@ import {
 const cvConfig: CvConfig = {
   repository: 'LucianCrainic/curriculumvitae',
   branch: 'main',
-  source_path: 'src/main.pdf',
-  output_filename: 'Lucian-Crainic-CV.pdf'
+  themes: {
+    light: {
+      source_path: 'output/pdf/Lucian-Crainic-CV-light.pdf',
+      output_filename: 'Lucian-Crainic-CV-light.pdf'
+    },
+    dark: {
+      source_path: 'output/pdf/Lucian-Crainic-CV-dark.pdf',
+      output_filename: 'Lucian-Crainic-CV-dark.pdf'
+    }
+  }
 };
 
 const pdfBytes = new TextEncoder().encode('%PDF-1.7\n% fixture\n');
@@ -44,18 +52,60 @@ describe('CV configuration', () => {
 
   it.each([
     [{ ...cvConfig, repository: 'invalid' }, 'owner/repository'],
-    [{ ...cvConfig, source_path: '../main.pdf' }, 'repository-relative'],
-    [{ ...cvConfig, output_filename: '../main.pdf' }, 'plain filename'],
-    [{ ...cvConfig, output_filename: 'main.txt' }, 'ending in .pdf']
+    [
+      {
+        ...cvConfig,
+        themes: {
+          ...cvConfig.themes,
+          light: { ...cvConfig.themes.light, source_path: '../main.pdf' }
+        }
+      },
+      'repository-relative'
+    ],
+    [
+      {
+        ...cvConfig,
+        themes: {
+          ...cvConfig.themes,
+          light: { ...cvConfig.themes.light, output_filename: '../main.pdf' }
+        }
+      },
+      'plain filename'
+    ],
+    [
+      {
+        ...cvConfig,
+        themes: {
+          ...cvConfig.themes,
+          light: { ...cvConfig.themes.light, output_filename: 'main.txt' }
+        }
+      },
+      'ending in .pdf'
+    ],
+    [
+      {
+        ...cvConfig,
+        themes: {
+          ...cvConfig.themes,
+          dark: {
+            ...cvConfig.themes.dark,
+            output_filename: cvConfig.themes.light.output_filename
+          }
+        }
+      },
+      'must be unique'
+    ]
   ])('rejects unsafe or malformed values', (candidate, expectedMessage) => {
     expect(() => validateCvConfig(candidate)).toThrow(expectedMessage);
   });
 
   it('builds a GitHub Contents API URL without embedding credentials', () => {
-    const url = createCvApiUrl({ ...cvConfig, branch: 'release/cv 2026' });
+    const url = createCvApiUrl({ ...cvConfig, branch: 'release/cv 2026' }, 'dark');
 
     expect(url.origin).toBe('https://api.github.com');
-    expect(url.pathname).toBe('/repos/LucianCrainic/curriculumvitae/contents/src/main.pdf');
+    expect(url.pathname).toBe(
+      '/repos/LucianCrainic/curriculumvitae/contents/output/pdf/Lucian-Crainic-CV-dark.pdf'
+    );
     expect(url.searchParams.get('ref')).toBe('release/cv 2026');
     expect(url.toString()).not.toContain('token');
   });
@@ -67,7 +117,7 @@ describe('CV synchronization', () => {
     expect(hasPdfSignature(new TextEncoder().encode('<html>not a PDF</html>'))).toBe(false);
   });
 
-  it('downloads a valid PDF to the configured stable filename', async () => {
+  it('downloads both valid PDFs to their configured stable filenames', async () => {
     const projectRoot = await createTemporaryProject();
     const fetchImplementation = vi.fn<typeof fetch>(async () => new Response(pdfBytes));
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -78,21 +128,31 @@ describe('CV synchronization', () => {
       token: 'test-token'
     });
 
-    expect(result.status).toBe('downloaded');
-    expect(fetchImplementation).toHaveBeenCalledOnce();
-    expect(await readFile(path.join(projectRoot, 'public/cv/Lucian-Crainic-CV.pdf'))).toEqual(
-      Buffer.from(pdfBytes)
+    expect(result.light.status).toBe('downloaded');
+    expect(result.dark.status).toBe('downloaded');
+    expect(fetchImplementation).toHaveBeenCalledTimes(2);
+    await Promise.all(
+      Object.values(cvConfig.themes).map(async ({ output_filename }) => {
+        expect(await readFile(path.join(projectRoot, 'public/cv', output_filename))).toEqual(
+          Buffer.from(pdfBytes)
+        );
+      })
     );
 
-    const request = fetchImplementation.mock.calls[0]?.[1];
-    expect(new Headers(request?.headers).get('Authorization')).toBe('Bearer test-token');
+    fetchImplementation.mock.calls.forEach(([, request]) => {
+      expect(new Headers(request?.headers).get('Authorization')).toBe('Bearer test-token');
+    });
   });
 
   it('reuses an existing valid PDF when GitHub is unavailable', async () => {
     const projectRoot = await createTemporaryProject();
     const outputDirectory = path.join(projectRoot, 'public', 'cv');
     await mkdir(outputDirectory, { recursive: true });
-    await writeFile(path.join(outputDirectory, cvConfig.output_filename), pdfBytes);
+    await Promise.all(
+      Object.values(cvConfig.themes).map(({ output_filename }) =>
+        writeFile(path.join(outputDirectory, output_filename), pdfBytes)
+      )
+    );
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const result = await syncCv(cvConfig, {
@@ -103,7 +163,8 @@ describe('CV synchronization', () => {
       token: ''
     });
 
-    expect(result.status).toBe('reused');
+    expect(result.light.status).toBe('reused');
+    expect(result.dark.status).toBe('reused');
   });
 
   it('reports an unavailable document when no valid cache exists', async () => {
@@ -118,6 +179,7 @@ describe('CV synchronization', () => {
       token: ''
     });
 
-    expect(result.status).toBe('unavailable');
+    expect(result.light.status).toBe('unavailable');
+    expect(result.dark.status).toBe('unavailable');
   });
 });

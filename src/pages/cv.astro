@@ -15,31 +15,58 @@ import { loadSiteConfig } from '@/lib/config';
 import { formatDate } from '@/lib/utils/date';
 
 const config = loadSiteConfig();
-const cvPath = path.join(process.cwd(), 'public', 'cv', config.cv.output_filename);
-const cvExists = fs.existsSync(cvPath);
-const metadata = cvExists ? fs.statSync(cvPath) : undefined;
-const cvUrl = `/cv/${encodeURIComponent(config.cv.output_filename)}`;
-const cvViewerUrl = `${cvUrl}#view=FitH&toolbar=1&navpanes=0&pagemode=none`;
-const sizeLabel = metadata ? `${(metadata.size / 1024).toFixed(1)} KB` : 'Unavailable';
-const cvStructuredData = cvExists
-  ? {
-      '@context': 'https://schema.org',
-      '@type': 'DigitalDocument',
-      name: `${config.identity.full_name} — Curriculum Vitae`,
-      encodingFormat: 'application/pdf',
-      url: new URL(cvUrl, config.site.site_url).toString(),
-      author: {
-        '@type': 'Person',
-        name: config.identity.full_name
-      }
-    }
-  : undefined;
+const cvThemes = ['light', 'dark'] as const;
+const cvDocuments = cvThemes.map((theme) => {
+  const document = config.cv.themes[theme];
+  const filePath = path.join(process.cwd(), 'public', 'cv', document.output_filename);
+  const exists = fs.existsSync(filePath);
+  const metadata = exists ? fs.statSync(filePath) : undefined;
+  const url = `/cv/${encodeURIComponent(document.output_filename)}`;
+
+  return {
+    theme,
+    label: theme === 'light' ? 'Light' : 'Dark',
+    ...document,
+    exists,
+    metadata,
+    url,
+    viewerUrl: `${url}#view=FitH&toolbar=1&navpanes=0&pagemode=none`
+  };
+});
+const availableDocuments = cvDocuments.filter((document) => document.exists);
+const hasCv = availableDocuments.length > 0;
+const switchWithSiteTheme = availableDocuments.length === cvThemes.length;
+const newestMetadata = availableDocuments
+  .map((document) => document.metadata)
+  .filter((metadata) => metadata !== undefined)
+  .sort((left, right) => right.mtimeMs - left.mtimeMs)[0];
+const themesLabel =
+  availableDocuments.length > 0
+    ? availableDocuments.map((document) => document.label).join(' + ')
+    : 'Unavailable';
+const sizesLabel =
+  availableDocuments.length > 0
+    ? availableDocuments
+        .map((document) => `${document.label[0]} ${(document.metadata!.size / 1024).toFixed(1)} KB`)
+        .join(' · ')
+    : 'Unavailable';
+const cvStructuredData = availableDocuments.map((document) => ({
+  '@context': 'https://schema.org',
+  '@type': 'DigitalDocument',
+  name: `${config.identity.full_name} — Curriculum Vitae (${document.label} theme)`,
+  encodingFormat: 'application/pdf',
+  url: new URL(document.url, config.site.site_url).toString(),
+  author: {
+    '@type': 'Person',
+    name: config.identity.full_name
+  }
+}));
 ---
 
 <BaseLayout
   title="CV"
   description={`View or download ${config.identity.full_name}'s curriculum vitae.`}
-  structuredData={cvStructuredData}
+  structuredData={cvStructuredData.length > 0 ? cvStructuredData : undefined}
 >
   <header class="cv-hero section--compact">
     <div class="shell cv-hero__grid">
@@ -51,24 +78,43 @@ const cvStructuredData = cvExists
         <p class="eyebrow">{config.identity.full_name} / Curriculum vitae</p>
         <h1 class="page-title">Experience, education, and technical work.</h1>
         <p class="lede">
-          The document below is synchronized at build time from the configured CV repository.
+          The preview follows the site theme; both PDFs are synchronized at build time from the CV
+          repository.
         </p>
       </div>
       <div class="cv-actions">
         {
-          cvExists ? (
+          hasCv ? (
             <>
-              <a class="button button--secondary" href={cvViewerUrl} target="_blank">
-                Open PDF
-                <ArrowUpRight aria-hidden="true" size={16} />
-              </a>
-              <a class="button" href={cvUrl} download={config.cv.output_filename}>
-                Download CV
-                <Download aria-hidden="true" size={16} />
-              </a>
+              {availableDocuments.map((document) => (
+                <a
+                  class:list={[
+                    'button',
+                    {
+                      'cv-theme': switchWithSiteTheme,
+                      [`cv-theme--${document.theme}`]: switchWithSiteTheme
+                    }
+                  ]}
+                  href={document.viewerUrl}
+                  target="_blank"
+                >
+                  Open {document.label} PDF
+                  <ArrowUpRight aria-hidden="true" size={16} />
+                </a>
+              ))}
+              {availableDocuments.map((document) => (
+                <a
+                  class="button button--secondary"
+                  href={document.url}
+                  download={document.output_filename}
+                >
+                  {document.label} PDF
+                  <Download aria-hidden="true" size={16} />
+                </a>
+              ))}
             </>
           ) : (
-            <span class="badge badge--warning">PDF currently unavailable</span>
+            <span class="badge badge--warning">PDFs currently unavailable</span>
           )
         }
       </div>
@@ -79,16 +125,16 @@ const cvStructuredData = cvExists
     <div class="shell">
       <dl class="document-meta surface">
         <div>
-          <dt><FileText aria-hidden="true" size={15} /> Format</dt>
-          <dd>PDF document</dd>
+          <dt><FileText aria-hidden="true" size={15} /> PDF themes</dt>
+          <dd>{themesLabel}</dd>
         </div>
         <div>
-          <dt><HardDrive aria-hidden="true" size={15} /> File size</dt>
-          <dd>{sizeLabel}</dd>
+          <dt><HardDrive aria-hidden="true" size={15} /> File sizes</dt>
+          <dd>{sizesLabel}</dd>
         </div>
         <div>
           <dt><CalendarClock aria-hidden="true" size={15} /> Local copy</dt>
-          <dd>{metadata ? formatDate(metadata.mtime) : 'Awaiting synchronization'}</dd>
+          <dd>{newestMetadata ? formatDate(newestMetadata.mtime) : 'Awaiting synchronization'}</dd>
         </div>
         <div>
           <dt><Info aria-hidden="true" size={15} /> Source</dt>
@@ -97,55 +143,78 @@ const cvStructuredData = cvExists
       </dl>
 
       {
-        cvExists ? (
+        hasCv ? (
           <>
-            <div class="cv-mobile-notice surface">
-              <FileText aria-hidden="true" size={22} />
-              <div>
-                <h2>Open the full PDF</h2>
-                <p>A dedicated PDF view works better on a small screen.</p>
-              </div>
-              <a class="button" href={cvViewerUrl} target="_blank">
-                Open PDF
-                <ArrowUpRight aria-hidden="true" size={15} />
-              </a>
-            </div>
-
-            <div class="document-frame surface">
-              <div class="document-frame__bar">
-                <div aria-hidden="true">
-                  <>
-                    <span />
-                    <span />
-                    <span />
-                  </>
+            {availableDocuments.map((document) => (
+              <div
+                class:list={[
+                  'cv-mobile-notice surface',
+                  {
+                    'cv-theme': switchWithSiteTheme,
+                    [`cv-theme--${document.theme}`]: switchWithSiteTheme
+                  }
+                ]}
+              >
+                <FileText aria-hidden="true" size={22} />
+                <div>
+                  <h2>Open the {document.label.toLowerCase()} PDF</h2>
+                  <p>A dedicated PDF view works better on a small screen.</p>
                 </div>
-                <p class="mono">{config.cv.output_filename}</p>
-                <a href={cvViewerUrl} target="_blank" aria-label="Open CV PDF in a new tab">
-                  <ArrowUpRight aria-hidden="true" size={16} />
+                <a class="button" href={document.viewerUrl} target="_blank">
+                  Open PDF
+                  <ArrowUpRight aria-hidden="true" size={15} />
                 </a>
               </div>
-              <object
-                data={cvViewerUrl}
-                type="application/pdf"
-                title={`${config.identity.full_name} curriculum vitae`}
-                aria-label={`${config.identity.full_name} curriculum vitae PDF`}
+            ))}
+
+            {availableDocuments.map((document) => (
+              <div
+                class:list={[
+                  'document-frame surface',
+                  {
+                    'cv-theme': switchWithSiteTheme,
+                    [`cv-theme--${document.theme}`]: switchWithSiteTheme
+                  }
+                ]}
+                data-cv-document-theme={document.theme}
               >
-                <div class="object-fallback">
-                  <p>Your browser cannot display the embedded PDF.</p>
-                  <a href={cvViewerUrl} target="_blank">
-                    Open the PDF in a new tab
+                <div class="document-frame__bar">
+                  <div aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                  <p class="mono">{document.output_filename}</p>
+                  <a
+                    href={document.viewerUrl}
+                    target="_blank"
+                    aria-label={`Open ${document.label.toLowerCase()} CV PDF in a new tab`}
+                  >
+                    <ArrowUpRight aria-hidden="true" size={16} />
                   </a>
                 </div>
-              </object>
-            </div>
+                <object
+                  data={document.viewerUrl}
+                  type="application/pdf"
+                  title={`${config.identity.full_name} curriculum vitae, ${document.label.toLowerCase()} theme`}
+                  aria-label={`${config.identity.full_name} curriculum vitae PDF, ${document.label.toLowerCase()} theme`}
+                >
+                  <div class="object-fallback">
+                    <p>Your browser cannot display the embedded PDF.</p>
+                    <a href={document.viewerUrl} target="_blank">
+                      Open the PDF in a new tab
+                    </a>
+                  </div>
+                </object>
+              </div>
+            ))}
           </>
         ) : (
           <div class="empty-state cv-unavailable">
-            <h2>The CV is temporarily unavailable.</h2>
+            <h2>The CV PDFs are temporarily unavailable.</h2>
             <p>
-              The build could not retrieve a PDF and no previous local copy was available. Run the
-              CV synchronization command, then rebuild the site.
+              The build could not retrieve either PDF and no previous local copies were available.
+              Run the CV synchronization command, then rebuild the site.
             </p>
             <a class="button button--secondary" href="/about">
               Return to About
@@ -187,6 +256,11 @@ const cvStructuredData = cvExists
     flex-wrap: wrap;
     justify-content: end;
     gap: 0.7rem;
+  }
+
+  :global(html[data-theme='light']) .cv-theme--dark,
+  :global(html[data-theme='dark']) .cv-theme--light {
+    display: none;
   }
 
   .document-meta {
@@ -279,7 +353,7 @@ const cvStructuredData = cvExists
     height: min(74rem, calc(100vh - 7rem));
     min-height: 45rem;
     border: 0;
-    background: #e6e6e6;
+    background: var(--surface-inset);
   }
 
   .object-fallback {

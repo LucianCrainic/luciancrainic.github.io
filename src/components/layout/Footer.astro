@@ -20,6 +20,8 @@ interface Props {
 
 const { siteName, navigation, location, social = {} } = Astro.props;
 const year = new Date().getFullYear();
+const releaseTag = import.meta.env.PUBLIC_RELEASE_TAG?.trim();
+const releaseLabel = releaseTag ? `Release ${releaseTag}` : 'Development build';
 const emailHref = social.email
   ? social.email.startsWith('mailto:')
     ? social.email
@@ -88,7 +90,12 @@ const emailHref = social.email
 
   <div class="shell footer-bottom">
     <p>© {year} {siteName}. Built as static HTML with Astro.</p>
-    {location && <p class="mono">{location}</p>}
+    <div class="footer-meta">
+      {location && <p class="mono">{location}</p>}
+      <p class="mono footer-release" data-release-tag={releaseTag ?? 'development'}>
+        {releaseLabel}
+      </p>
+    </div>
   </div>
 </footer>
 
@@ -167,6 +174,17 @@ const emailHref = social.email
     margin: 0;
   }
 
+  .footer-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .footer-release {
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--border);
+  }
+
   @media (max-width: 42rem) {
     .footer-grid {
       grid-template-columns: repeat(2, 1fr);
@@ -179,6 +197,17 @@ const emailHref = social.email
     .footer-bottom {
       align-items: start;
       flex-direction: column;
+    }
+
+    .footer-meta {
+      align-items: start;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .footer-release {
+      padding-left: 0;
+      border-left: 0;
     }
   }
 </style>

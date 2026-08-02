@@ -105,6 +105,15 @@ test.describe('home page and navigation', () => {
         exact: !isMobile
       })
     ).toHaveAttribute('aria-current', 'page');
+
+    const expectedReleaseTag = process.env.PUBLIC_RELEASE_TAG?.trim() || 'development';
+    const releaseLabel =
+      expectedReleaseTag === 'development' ? 'Development build' : `Release ${expectedReleaseTag}`;
+    await expect(page.locator('[data-release-tag]')).toHaveAttribute(
+      'data-release-tag',
+      expectedReleaseTag
+    );
+    await expect(page.locator('[data-release-tag]')).toHaveText(releaseLabel);
   });
 
   test('each primary destination renders and identifies the current page', async ({

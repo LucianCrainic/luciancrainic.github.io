@@ -18,6 +18,16 @@ const localAssetPath = z
   .trim()
   .regex(localPathPattern, 'Expected a public asset path beginning with "/"');
 
+const cvThemeDocumentSchema = z
+  .object({
+    source_path: nonEmptyString,
+    output_filename: z
+      .string()
+      .trim()
+      .regex(/^[^/\\]+\.pdf$/i, 'Expected a PDF filename')
+  })
+  .strict();
+
 const configuredImageSchema = z
   .object({
     src: localAssetPath,
@@ -325,11 +335,12 @@ export const siteConfigSchema = z
       .object({
         repository: repositoryFullName,
         branch: nonEmptyString,
-        source_path: nonEmptyString,
-        output_filename: z
-          .string()
-          .trim()
-          .regex(/^[^/\\]+\.pdf$/i, 'Expected a PDF filename')
+        themes: z
+          .object({
+            light: cvThemeDocumentSchema,
+            dark: cvThemeDocumentSchema
+          })
+          .strict()
       })
       .strict(),
     social: z
