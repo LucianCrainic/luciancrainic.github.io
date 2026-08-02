@@ -25,7 +25,7 @@ The project keeps authored content, external data, and presentation separate:
   validate frontmatter and turn the containing folder into a stable article slug.
 - Astro renders static HTML for the main routes, RSS feed, sitemap, and metadata. Small
   client-side modules are used only for interactions such as filters, navigation, theme
-  preference, the command palette, and the user-triggered system trace.
+  preference, the command palette, and the user-triggered Robot test demonstration.
 - `.github/workflows/deploy.yml` synchronizes data, validates, tests, builds, and deploys the
   static artifact through GitHub Pages.
 
@@ -62,8 +62,8 @@ content/blog/*/README.md ──> content validation ──> article pages + RSS
 │   ├── cv/                        # Build-time CV output
 │   ├── images/
 │   │   ├── artwork/               # Branded SVG artwork and social preview
-│   │   ├── placeholders/          # Profile photograph placeholder only
-│   │   ├── profile/
+│   │   ├── placeholders/          # Profile load-failure fallback
+│   │   ├── profile/               # Optimized public profile photograph
 │   │   ├── projects/
 │   │   └── blog/
 │   ├── apple-touch-icon.png
@@ -83,6 +83,7 @@ content/blog/*/README.md ──> content validation ──> article pages + RSS
 ├── src/
 │   ├── components/
 │   │   ├── brand/                 # LDC mark and lockups
+│   │   ├── home/                  # Homepage-specific test execution card
 │   │   ├── illustrations/         # Theme-aware inline SVG system
 │   │   └── interactions/          # Palette, diagnostics, and Lab Mode
 │   ├── config/
@@ -347,6 +348,10 @@ description unless a precise, reviewed description is available.
 
 Project images are optional. Compact cards and metadata-first layouts remain complete
 without one. The synchronizer never scrapes README images or GitHub social previews.
+The homepage's Selected Engineering Work section intentionally renders the first six configured
+featured repositories as compact icon-led cards; it does not render repository screenshots or the
+shared fallback artwork. The configured featured list is therefore also the deterministic homepage
+order.
 
 To change the branded large-preview fallback, update
 `public/images/artwork/project-category.svg` or point `media.default_project.src` and
@@ -479,12 +484,12 @@ not replace it with a fictional or stock portrait.
 
 ### Hero and default artwork
 
-The homepage hero uses the inline, interactive `FromSignalToInsight` component. It connects
-professional embedded-software verification with academic CPU/HBM performance research
-through the shared method “Observe · Validate · Measure.” The static
-`from-signal-to-insight.svg` counterpart is configured for non-interactive contexts under
-`media.hero`. Update both the component and configured artwork when changing this visual
-language.
+The homepage hero uses `src/components/home/RobotTestExecution.astro`, an inline,
+interactive and explicitly fictional Robot Framework test bench. Its static
+`robot-test-execution.svg` counterpart is configured for non-interactive contexts under
+`media.hero`. The professional hero is followed by the separate CPU/HBM research section
+and its “Different systems. The same discipline…” bridge. Update the component, state model,
+and configured artwork together when changing this visual language.
 
 ### Social preview
 
@@ -492,11 +497,12 @@ Replace `public/images/artwork/social-preview.png` or update `media.social_previ
 then update `media.social_preview.alt` to match. Keep an exact 1200 by 630 canvas. A PNG or
 JPEG is the safest final format across social crawlers.
 
-### Remaining placeholder
+### Profile fallback
 
-The profile photograph is the only intentionally unfinished visual. Its local SVG uses no
-external font, script, image, or service, and its palette responds to the active color
-scheme.
+The configured profile photograph is an optimized local WebP with a transparent background. Its
+About-page frame and article-byline avatar use theme tokens so the backdrop adapts to light and dark
+schemes. The original SVG placeholder is retained only as a load-failure fallback; it uses no
+external font, script, image, or service and its palette responds to the active color scheme.
 
 | Asset                                    | Intended ratio or size    |
 | ---------------------------------------- | ------------------------- |
@@ -552,20 +558,46 @@ pnpm generate:icons
 
 ### Homepage visualization architecture
 
-Reusable inline illustrations live in `src/components/illustrations/`.
-`FromSignalToInsight` renders two readable pipelines:
+`RobotTestExecution.astro` combines a VS Code-inspired title bar, activity rail, project
+explorer, accessible source tabs, source editor, integrated terminal, and compact status bar:
 
-- Professional systems: radar signal and embedded DUT → C++ simulator → Python test
-  infrastructure → Robot Framework → requirements and verification evidence.
-- Academic research: LLM request → scheduler → CPU compute ↔ High-Bandwidth Memory →
-  correctness and performance evidence.
-- Shared bridge: Observe · Validate · Measure.
+```text
+test.robot ⇄ keywords.py
+```
 
-The desktop SVG is replaced by a simplified, vertically grouped representation on narrow
-screens instead of shrinking labels until they are unreadable. `ComputeTopology` supports
-the dedicated Current Research feature, while category artwork remains shared by project
-and blog cards. Static counterparts used by configuration and metadata live in
-`public/images/artwork/`.
+`test.robot` shows the complete Given/When/Then T01-TC01 procedure and launches from a naked,
+keyboard-operable green play glyph immediately before the test title. The glyph becomes a spinner
+while running and returns to play for replay. A VS Code-style title toolbar focuses the Robot
+terminal, finishes the active run, or resets the workbench without adding visible text labels. Its
+illustrative `keywords.py` library delegates to a fictional
+`client.py`; none of the displayed code is imported or executed. Running the card only reveals
+preauthored terminal output. No Robot process, Python interpreter, C++ process, TCP socket,
+WebSocket, backend, or runtime request is created. `simulator:9001` is display text only.
+The Robot, Python, and C++ file marks are locally vendored Simple Icons SVG paths, so they add no
+runtime or CDN request.
+
+`src/lib/robot-test-execution.ts` owns the typed state model, structured terminal lines,
+source-line mappings, standard and fault-recovery plans, delay scheduling, overlap guard,
+reset, finish-now behavior, and cleanup. The normal production sequence is:
+
+```text
+idle → starting → connecting → session-start → requesting → firmware-read
+→ receiving → asserting → logging → closing → passed
+```
+
+The source buttons progressively enhance into a keyboard-operable tablist with roving focus,
+while both files remain readable when JavaScript is unavailable. During a run, at most two short
+automatic switches reveal the matching Python keyword; manual selection immediately takes
+precedence and reduced-motion mode skips those switches. Only the current line receives the
+non-color running marker; terminal logs advance in synchronization, and replay resets the model
+before starting again. PASS evidence and the final summary remain in the terminal and status bar
+without a duplicate result strip. Desktop includes the activity rail and Explorer; mobile retains
+the colored window controls, title toolbar, tabs, editor, inline runner, terminal, and the compact
+state/result status groups. The icon-led status bar progressively hides secondary language,
+encoding, indentation, branch, and communication details at narrower breakpoints. Both code
+surfaces scroll locally without creating page-level overflow.
+`ComputeTopology` remains the dedicated CPU/HBM visualization in Current Research. Static
+counterparts live in `public/images/artwork/`.
 
 Illustrations use shared theme tokens, unique SVG IDs, semantic titles/descriptions when
 informative, and `aria-hidden` when decorative. To add one, create a typed Astro component
@@ -577,8 +609,9 @@ and responsive coverage as relevant.
 
 Motion communicates state rather than decorating every element:
 
-- The keyboard-operable system trace advances through ten professional and academic stages
-  only after the visitor selects “Run system trace.”
+- The keyboard-operable Robot test advances only after the visitor selects “Run T01-TC01.”
+  The roughly 7.6-second production sequence has no permanent loop, prevents overlapping runs, can
+  be finished immediately, reset, or replayed, and cancels timers when hidden or removed.
 - A one-pixel progress line beneath the sticky homepage navigation follows native page
   scrolling through a passive, requestAnimationFrame-throttled update.
 - Verify, Simulate, and Measure cards reveal a short trace on hover or keyboard focus.
@@ -586,10 +619,11 @@ Motion communicates state rather than decorating every element:
 - Article pages show reading progress using a requestAnimationFrame-gated scroll update.
 - Portfolio Diagnostics runs a short, fictional five-stage verification sequence.
 
-The system trace cancels safely when the document is hidden and can be restarted on return.
 Scripts avoid permanent animation loops and layout-property animation.
-`prefers-reduced-motion: reduce` settles the complete trace immediately while preserving
-the control, final evidence, and status.
+`prefers-reduced-motion: reduce` reveals the complete log and passing state immediately,
+preserves the selected source tab, and keeps the controls, complete source, result, and
+status available. Playwright can use the development-only `?robot-test-speed=fast` query to
+shorten delays without changing production timing.
 
 ### Command palette and easter eggs
 
@@ -604,6 +638,10 @@ requests. Lab Mode can be toggled from the palette, adds subtle technical coordi
 the current browser session only, and can be turned off with the visible “Lab Mode on —
 Disable” chip or the palette command. A restrained developer console greeting appears once
 per session.
+
+Holding <kbd>Shift</kbd> while activating “Run T01-TC01” injects one harmless, fictional
+coffee-timeout warning. The controlled retry restores a deterministic response and still
+ends in PASS; the default visible path never uses this mode.
 
 All global interaction wiring is mounted through `InteractionShell.astro` in
 `BaseLayout.astro`. To disable every easter egg, remove that shell. To disable only one,
@@ -625,9 +663,9 @@ CV includes a telephone number; that number is intentionally absent from configu
 page source, structured data, and generated public HTML. It remains available only inside
 the downloadable CV unless a future explicit, reviewed configuration flag allows it.
 
-To replace the profile photograph, add a real optimized image under
-`public/images/profile/`, update `media.profile.src` and `media.profile.alt`, run
-`pnpm validate`, and rebuild. Do not substitute a stock or fictional portrait.
+The supplied profile photograph is optimized under `public/images/profile/` and configured through
+`media.profile.src` and `media.profile.alt`. Future replacements should keep the same local,
+reviewed-media workflow and must not substitute a stock or fictional portrait.
 
 ## GitHub synchronization and troubleshooting
 
@@ -716,7 +754,7 @@ pnpm build:site
 
 ## Content and assets to replace
 
-- [ ] Add profile photograph
+- [x] Add profile photograph
 - [ ] Add screenshots for featured projects
 - [ ] Replace example blog content
 - [ ] Add article-specific blog covers where useful
