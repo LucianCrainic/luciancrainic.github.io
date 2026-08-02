@@ -15,13 +15,21 @@ describe('site configuration', () => {
     expect(config.profile.homepage_headline).toBe('Engineering confidence. Measuring performance.');
     expect(config.profile.homepage_intro).toContain('Robot Framework, Python, and C++ simulators');
     expect(config.profile.homepage_intro).toContain(
-      'LLM inference on CPU architectures with High-Bandwidth Memory'
+      'LLM inference performance on CPU architectures with High-Bandwidth Memory'
     );
     expect(config.media.profile).toEqual({
       src: '/images/profile/lucian-crainic.webp',
       alt: 'Portrait of Lucian Dorin Crainic wearing a dark suit and tie'
     });
     expect(config.github.accounts.filter((account) => account.enabled)).toHaveLength(2);
+    expect(config.github.repositories.featured).toEqual([
+      'LucianCrainic/robot-visual',
+      'struggling-student/FSM2Suites',
+      'LucianCrainic/MSc-Thesis',
+      'LucianCrainic/JSONBro',
+      'LucianCrainic/BSc-Thesis',
+      'struggling-student/kathara-hw'
+    ]);
     expect(config.navigation.map((item) => item.href)).toContain('/projects');
   });
 

@@ -20,9 +20,9 @@ profile:
   thesis_focus: LLM Inference on CPUs with High-Bandwidth Memory
   homepage_headline: Engineering confidence. Measuring performance.
   homepage_intro: >
-    I build automated verification systems for embedded radar software in the
-    Electronic Warfare domain using Robot Framework, Python, and C++
-    simulators, while researching LLM inference on CPU architectures with
+    I build automated verification systems for embedded radar software using
+    Robot Framework, Python, and C++ simulators. Alongside my professional
+    work, I research LLM inference performance on CPU architectures with
     High-Bandwidth Memory.
   identity_line: Testing systems. Measuring performance. Learning at scale.
   short_bio: >
@@ -306,29 +306,37 @@ github:
       - LucianCrainic/LucianCrainic
       - struggling-student/.github
     featured:
-      - LucianCrainic/MSc-Thesis
-      - LucianCrainic/robotframework
       - LucianCrainic/robot-visual
-      - LucianCrainic/BSc-Thesis
       - struggling-student/FSM2Suites
+      - LucianCrainic/MSc-Thesis
+      - LucianCrainic/JSONBro
+      - LucianCrainic/BSc-Thesis
+      - struggling-student/kathara-hw
     overrides:
+      LucianCrainic/robot-visual:
+        icon: test-dashboard
+      struggling-student/FSM2Suites:
+        icon: workflow
       LucianCrainic/MSc-Thesis:
         title: MSc Thesis
         description: >
           Benchmarking LLM inference workloads across GPU systems and CPUs with
           High-Bandwidth Memory.
         category: high-performance-computing
-        featured_order: 1
         tags:
           - HPC
           - LLM
           - Benchmarking
         icon: cpu
         accent: violet
-        image: /images/artwork/project-category.svg
-        image_alt: Abstract category artwork for the MSc thesis project
         demo_url: ''
         hidden: false
+      LucianCrainic/JSONBro:
+        icon: json
+      LucianCrainic/BSc-Thesis:
+        icon: machine-learning
+      struggling-student/kathara-hw:
+        icon: network
 
 blog:
   categories:
@@ -358,8 +366,8 @@ media:
     src: /images/profile/lucian-crainic.webp
     alt: Portrait of Lucian Dorin Crainic wearing a dark suit and tie
   hero:
-    src: /images/artwork/from-signal-to-insight.svg
-    alt: Abstract connection between professional verification evidence and academic CPU and High-Bandwidth Memory research
+    src: /images/artwork/robot-test-execution.svg
+    alt: Robot Framework BDD test procedure beside its Python keyword implementation and passing terminal output
     enabled: true
   default_project:
     src: /images/artwork/project-category.svg

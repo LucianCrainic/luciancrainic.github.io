@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('homepage redesign', () => {
-  test('keeps the full professional and research story available without JavaScript', async ({
+  test('keeps the Robot test workflow and research story available without JavaScript', async ({
     browser,
-    baseURL,
-    isMobile
+    baseURL
   }) => {
     const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
     const staticPage = await context.newPage();
@@ -18,32 +17,52 @@ test.describe('homepage redesign', () => {
           name: 'Engineering confidence. Measuring performance.'
         })
       ).toBeVisible();
-      const namedDiagram = staticPage.locator(
-        'svg[aria-labelledby="signal-to-insight-title signal-to-insight-description"]'
-      );
-      await expect(namedDiagram).toHaveCount(1);
-      await expect(staticPage.locator('.system-trace__canvas')).toBeVisible();
+      const execution = staticPage.locator('[data-robot-test-execution]');
+      await expect(execution).toHaveAttribute('data-execution-state', 'idle');
       await expect(
-        staticPage.locator(isMobile ? '.system-trace__mobile' : '.system-trace__desktop')
-      ).toBeVisible();
-      await expect(staticPage.locator('#signal-to-insight-title')).toHaveText(
-        'From Signal to Insight'
+        staticPage.locator('[data-source-line="test-case"][data-source-language="robot"]')
+      ).toContainText('T01-TC01 Verify SUT Responds Before Coffee Timeout');
+      await expect(staticPage.locator('[data-test-terminal]')).toContainText(
+        '$ robot -t "T01-TC01" test.robot'
       );
-      await expect(staticPage.locator('[data-system-trace-summary]')).toContainText(
-        'radar signal and embedded DUT'
+      await expect(staticPage.locator('[data-test-summary]')).toContainText(
+        'This editor example demonstrates a Robot Framework BDD test calling a Python keyword library'
       );
-      await expect(staticPage.locator('[data-system-trace-summary]')).toContainText(
-        'C++ simulator, Python test infrastructure, Robot Framework'
+      await expect(staticPage.locator('[data-test-summary]')).toContainText(
+        'C++ simulator, an embedded Software Under Test, and a firmware response'
       );
-      await expect(staticPage.locator('[data-system-trace-summary]')).toContainText(
-        'LLM inference request to a scheduler, CPU compute, High-Bandwidth Memory'
+      await expect(staticPage.locator('[data-source-panel="robot"]')).toBeVisible();
+      await expect(staticPage.locator('[data-source-panel="python"]')).toBeVisible();
+      await expect(staticPage.locator('[data-source-panel="robot"]')).toContainText(
+        'Library           keywords.EmbeddedSystemKeywords'
       );
-      await expect(staticPage.locator('[data-system-trace-summary]')).toContainText(
-        'correctness, latency, throughput, and efficiency'
+      await expect(staticPage.locator('[data-source-panel="robot"]')).toContainText(
+        'Given Simulator Connection Is Open'
       );
-      await expect(staticPage.locator('[data-system-trace]')).toHaveAttribute(
-        'data-trace-state',
-        'ready'
+      await expect(staticPage.locator('[data-source-panel="robot"]')).toContainText(
+        'Then SUT Response Status Should Be    ${EXPECTED_STATUS}'
+      );
+      await expect(staticPage.locator('[data-source-panel="python"]')).toContainText(
+        'def system_health_is_requested(self) -> None:'
+      );
+      await expect(staticPage.locator('[data-source-panel="python"]')).toContainText(
+        'self.response_status = client.receive()["status"]'
+      );
+      await expect(staticPage.locator('[data-file-icon="robot"]')).not.toHaveCount(0);
+      await expect(staticPage.locator('[data-file-icon="python"]')).not.toHaveCount(0);
+      await expect(staticPage.locator('[data-file-icon="cplusplus"]')).toHaveCount(1);
+      await expect(staticPage.locator('[data-test-result]')).toHaveCount(0);
+      await expect(staticPage.locator('[data-completed]')).toHaveCount(0);
+      await expect(
+        staticPage.getByRole('button', {
+          name: 'Run T01-TC01 Verify SUT Responds Before Coffee Timeout'
+        })
+      ).toBeDisabled();
+      await expect(staticPage.locator('#current-research')).toContainText(
+        'Slurm workloads · CPU inference · HBM'
+      );
+      await expect(staticPage.locator('#current-research')).toContainText(
+        'Correctness · Latency · Throughput · Memory bandwidth'
       );
     } finally {
       await context.close();
@@ -62,14 +81,14 @@ test.describe('homepage redesign', () => {
         id: section.id
       }))
     );
-    expect(mainSections).toEqual([
-      { className: 'hero', id: '' },
-      { className: 'focus-areas section--compact', id: '' },
-      { className: 'section', id: 'engineering-work' },
-      { className: 'research-section section', id: 'current-research' },
-      { className: 'section', id: '' },
-      { className: 'about-preview section--compact', id: '' }
-    ]);
+    expect(mainSections[0]).toEqual({ className: 'hero', id: '' });
+    expect(mainSections.findIndex((section) => section.id === 'current-research')).toBe(1);
+    expect(mainSections.findIndex((section) => section.className.includes('focus-areas'))).toBe(2);
+    expect(mainSections.findIndex((section) => section.id === 'engineering-work')).toBe(3);
+    expect(mainSections.at(-1)?.className).toContain('about-preview');
+    await expect(page.locator('.research-bridge')).toHaveText(
+      'Different systems. The same discipline: control the input, observe the execution, measure the result.'
+    );
 
     const focusAreas = page.locator('[data-focus-area]');
     await expect(focusAreas).toHaveCount(3);
@@ -90,20 +109,37 @@ test.describe('homepage redesign', () => {
       );
     expect(columnCount).toBe(isMobile ? 1 : 3);
 
-    const desktopTrace = page.locator('.system-trace__desktop');
-    const mobileTrace = page.locator('.system-trace__mobile');
+    const executionBody = page.locator('.workbench-main');
+    const executionColumnCount = await executionBody.evaluate(
+      (element) => getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length
+    );
+    expect(executionColumnCount).toBe(1);
+    const terminalBox = await page.locator('.test-terminal').boundingBox();
+    const sourceBox = await page.locator('[data-source-viewer]').boundingBox();
+    expect(terminalBox).not.toBeNull();
+    expect(sourceBox).not.toBeNull();
+    expect(terminalBox!.y).toBeGreaterThanOrEqual(sourceBox!.y + sourceBox!.height - 1);
+
     if (isMobile) {
-      await expect(desktopTrace).toBeHidden();
-      await expect(mobileTrace).toBeVisible();
       const copyBox = await page.locator('.hero-copy').boundingBox();
       const visualBox = await page.locator('.hero-visual').boundingBox();
       expect(copyBox).not.toBeNull();
       expect(visualBox).not.toBeNull();
       expect(visualBox!.y).toBeGreaterThan(copyBox!.y + copyBox!.height);
-    } else {
-      await expect(desktopTrace).toBeVisible();
-      await expect(mobileTrace).toBeHidden();
     }
+  });
+
+  test('uses a two-column engineering-work grid at tablet width', async ({ page, isMobile }) => {
+    test.skip(Boolean(isMobile), 'One tablet breakpoint check is sufficient.');
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/');
+
+    const columnCount = await page
+      .locator('.home-project-grid')
+      .evaluate(
+        (element) => getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length
+      );
+    expect(columnCount).toBe(2);
   });
 
   test('replaces the numbered rail with a progress line contained by native navigation', async ({

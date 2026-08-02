@@ -5,6 +5,7 @@ import {
   Beaker,
   Box,
   BrainCircuit,
+  Braces,
   CircleDot,
   CodeXml,
   Cpu,
@@ -13,11 +14,11 @@ import {
   GitFork,
   GitBranch,
   Network,
+  MonitorCheck,
   Star,
+  Workflow,
   Wrench
 } from '@lucide/astro';
-import ProjectCategoryIllustration from '@/components/illustrations/ProjectCategoryIllustration.astro';
-import Media from '@/components/media/Media.astro';
 import { getRepositoryCategoryLabel } from '@/lib/github/labels';
 import { formatDate } from '@/lib/utils/date';
 import type { Repository } from '@/types/repository';
@@ -42,8 +43,18 @@ const iconByCategory = {
   'personal-projects': CodeXml,
   'archived-coursework': Archive
 };
+const iconByProject = {
+  'test-dashboard': MonitorCheck,
+  workflow: Workflow,
+  cpu: Cpu,
+  json: Braces,
+  'machine-learning': BrainCircuit,
+  network: Network
+};
 const CategoryIcon =
-  iconByCategory[repository.category as keyof typeof iconByCategory] ?? CircleDot;
+  iconByProject[repository.icon as keyof typeof iconByProject] ??
+  iconByCategory[repository.category as keyof typeof iconByCategory] ??
+  CircleDot;
 const allTopics = [...new Set([...repository.tags, ...repository.topics])];
 const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
 ---
@@ -80,7 +91,11 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
   </span>
 
   <div class="project-card__top">
-    <div class="project-card__icon" aria-hidden="true">
+    <div
+      class="project-card__icon"
+      data-project-icon={repository.icon ?? repository.category}
+      aria-hidden="true"
+    >
       <CategoryIcon size={21} stroke-width={1.6} />
     </div>
     <div class="project-card__badges">
@@ -103,27 +118,6 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
       }
     </div>
   </div>
-
-  {
-    featuredLayout && (
-      <div class="project-card__art" aria-hidden={repository.image ? undefined : 'true'}>
-        {repository.image ? (
-          <Media
-            src={repository.image}
-            alt={repository.imageAlt ?? ''}
-            width={1200}
-            height={750}
-            aspectRatio="16 / 10"
-            fallbackSrc="/images/artwork/project-category.svg"
-            objectFit="cover"
-            maxHeight="9rem"
-          />
-        ) : (
-          <ProjectCategoryIllustration category={repository.category} />
-        )}
-      </div>
-    )
-  }
 
   <div class="project-card__identity">
     <p class="project-card__owner mono">
@@ -223,7 +217,7 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
     position: relative;
     display: flex;
     min-width: 0;
-    min-height: 25rem;
+    min-height: 21rem;
     padding: 1.25rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -332,18 +326,8 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
     margin-top: 1.45rem;
   }
 
-  .project-card__art {
-    margin: 1rem -0.25rem 0;
-    overflow: hidden;
-    border-radius: var(--radius-md);
-  }
-
-  .project-card__art :global(svg) {
-    max-height: 9rem;
-  }
-
   .project-card--featured .project-card__identity {
-    margin-top: 1rem;
+    margin-top: 1.2rem;
   }
 
   .project-card__owner {

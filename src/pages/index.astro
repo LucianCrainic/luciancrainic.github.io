@@ -2,34 +2,30 @@
 import { ArrowRight, Braces, Cpu, Gauge, GraduationCap, Radar, ShieldCheck } from '@lucide/astro';
 import BlogCard from '@/components/blog/BlogCard.astro';
 import SectionHeading from '@/components/common/SectionHeading.astro';
+import RobotTestExecution from '@/components/home/RobotTestExecution.astro';
 import ComputeTopology from '@/components/illustrations/ComputeTopology.astro';
-import FromSignalToInsight from '@/components/illustrations/FromSignalToInsight.astro';
 import ProjectCard from '@/components/projects/ProjectCard.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getBlogPosts } from '@/lib/blog';
 import { loadSiteConfig } from '@/lib/config';
+import { applyRepositoryConfig } from '@/lib/github';
 import repositoriesData from '@/generated/repositories.json';
 import type { Repository } from '@/types/repository';
 
 const config = loadSiteConfig();
-const repositories = repositoriesData as Repository[];
+const repositories = applyRepositoryConfig(
+  repositoriesData as Repository[],
+  config.github.repositories
+);
 const engineeringRepositories = repositories
-  .filter(
-    (repository) =>
-      repository.featured && !repository.hidden && repository.category === 'testing-automation'
-  )
-  .sort(
-    (left, right) =>
-      (left.featuredOrder ?? Number.MAX_SAFE_INTEGER) -
-      (right.featuredOrder ?? Number.MAX_SAFE_INTEGER)
-  )
-  .slice(0, 3);
+  .filter((repository) => repository.featured && !repository.hidden)
+  .slice(0, 6);
 const thesisRepository = repositories.find(
   (repository) => repository.fullName === 'LucianCrainic/MSc-Thesis'
 );
 const posts = await getBlogPosts({ includeDrafts: false });
 const latestPosts = posts.slice(0, 3);
-const roleLabel = `${config.identity.primary_role} · Computer Science MSc Researcher`;
+const roleLabel = 'SDET · Computer Science MSc Student';
 const heroHeadlineLines = config.profile.homepage_headline.split(/(?<=\.)\s+/);
 const focusAreas = [
   {
@@ -97,8 +93,75 @@ const profileStructuredData = {
       </div>
 
       <div class="hero-visual">
-        <p class="hero-visual__label mono">From Signal to Insight</p>
-        <FromSignalToInsight />
+        <RobotTestExecution />
+      </div>
+    </div>
+  </section>
+
+  <section
+    class="research-section section"
+    id="current-research"
+    aria-labelledby="current-research-title"
+  >
+    <div class="shell">
+      <p class="research-bridge">
+        Different systems. The same discipline: control the input, observe the execution, measure
+        the result.
+      </p>
+    </div>
+    <div class="shell research-grid">
+      <div class="research-copy">
+        <p class="eyebrow">Current Research</p>
+        <h2 class="section-title" id="current-research-title">
+          LLM inference across CPU and memory architectures.
+        </h2>
+        <p>
+          As a Computer Science MSc student at Sapienza University of Rome, I investigate how CPU
+          architecture and High-Bandwidth Memory shape LLM inference performance through
+          reproducible Slurm workloads, benchmarking, and memory-bandwidth analysis.
+        </p>
+
+        <dl class="research-ledger">
+          <div>
+            <dt>Program</dt>
+            <dd>Computer Science MSc</dd>
+          </div>
+          <div>
+            <dt>Method</dt>
+            <dd>Slurm workloads · CPU inference · HBM</dd>
+          </div>
+          <div>
+            <dt>Evidence</dt>
+            <dd>Correctness · Latency · Throughput · Memory bandwidth</dd>
+          </div>
+        </dl>
+
+        <div class="cluster research-actions">
+          {
+            thesisRepository && (
+              <a class="button" href={thesisRepository.githubUrl} target="_blank" rel="noreferrer">
+                Open MSc thesis repository
+                <ArrowRight aria-hidden="true" size={16} />
+              </a>
+            )
+          }
+          <a class="text-link" href="/blog?tag=hpc">
+            Read research notes
+            <ArrowRight aria-hidden="true" size={16} />
+          </a>
+        </div>
+      </div>
+
+      <div class="research-visual">
+        <ComputeTopology
+          decorative={false}
+          description="Abstract CPU tiles exchange LLM workload data with adjacent High-Bandwidth Memory stacks for correctness, latency, throughput, and memory-bandwidth analysis."
+        />
+        <div class="research-visual__legend">
+          <span><Cpu aria-hidden="true" size={14} /> CPU compute</span>
+          <span><Radar aria-hidden="true" size={14} /> Slurm workload flow</span>
+          <span><Gauge aria-hidden="true" size={14} /> Performance evidence</span>
+        </div>
       </div>
     </div>
   </section>
@@ -135,9 +198,9 @@ const profileStructuredData = {
       <SectionHeading
         eyebrow="Selected Engineering Work"
         title="Tools for observable, repeatable verification."
-        description="Public projects centered on Robot Framework, automated test evidence, and model-driven test generation. Repository metadata comes from synchronized GitHub data."
-        linkHref="/projects?category=testing-automation"
-        linkLabel="View testing and automation projects"
+        description="Selected work across test automation, model-driven workflows, HPC research, machine learning, data tooling, and network systems. Repository metadata comes from synchronized GitHub data."
+        linkHref="/projects?featured=1"
+        linkLabel="View all featured projects"
       />
       <div class="home-project-grid">
         {
@@ -148,72 +211,10 @@ const profileStructuredData = {
           ) : (
             <div class="empty-state">
               <h3>Engineering project data is being prepared.</h3>
-              <p>Testing and automation repositories will appear after synchronization.</p>
+              <p>Featured repositories will appear after synchronization.</p>
             </div>
           )
         }
-      </div>
-    </div>
-  </section>
-
-  <section
-    class="research-section section"
-    id="current-research"
-    aria-labelledby="current-research-title"
-  >
-    <div class="shell research-grid">
-      <div class="research-copy">
-        <p class="eyebrow">Current Research</p>
-        <h2 class="section-title" id="current-research-title">
-          LLM inference across CPU and memory architectures.
-        </h2>
-        <p>
-          As a Computer Science MSc student at Sapienza University of Rome, I am investigating how
-          CPU architecture and High-Bandwidth Memory shape LLM inference performance through
-          reproducible workloads, benchmarking, and performance analysis.
-        </p>
-
-        <dl class="research-ledger">
-          <div>
-            <dt>Program</dt>
-            <dd>Computer Science MSc</dd>
-          </div>
-          <div>
-            <dt>Field</dt>
-            <dd>High Performance Computing</dd>
-          </div>
-          <div>
-            <dt>Evidence</dt>
-            <dd>Correctness · Latency · Throughput · Efficiency</dd>
-          </div>
-        </dl>
-
-        <div class="cluster research-actions">
-          {
-            thesisRepository && (
-              <a class="button" href={thesisRepository.githubUrl} target="_blank" rel="noreferrer">
-                Open MSc thesis repository
-                <ArrowRight aria-hidden="true" size={16} />
-              </a>
-            )
-          }
-          <a class="text-link" href="/blog?tag=hpc">
-            Read research notes
-            <ArrowRight aria-hidden="true" size={16} />
-          </a>
-        </div>
-      </div>
-
-      <div class="research-visual">
-        <ComputeTopology
-          decorative={false}
-          description="Abstract CPU tiles exchange LLM workload data with adjacent High-Bandwidth Memory stacks for correctness and performance analysis."
-        />
-        <div class="research-visual__legend">
-          <span><Cpu aria-hidden="true" size={14} /> CPU compute</span>
-          <span><Radar aria-hidden="true" size={14} /> Workload flow</span>
-          <span><Gauge aria-hidden="true" size={14} /> Performance evidence</span>
-        </div>
       </div>
     </div>
   </section>
@@ -294,14 +295,14 @@ const profileStructuredData = {
   }
 
   .hero-role {
-    max-width: 44rem;
     margin: 0 0 1.1rem;
     color: var(--accent-text);
     font-family: var(--font-mono);
-    font-size: clamp(0.67rem, 1.1vw, 0.78rem);
+    font-size: clamp(0.58rem, 1vw, 0.76rem);
     font-weight: 680;
     letter-spacing: 0.035em;
     line-height: 1.55;
+    white-space: nowrap;
   }
 
   .hero-title {
@@ -342,15 +343,6 @@ const profileStructuredData = {
 
   .hero-visual {
     min-width: 0;
-  }
-
-  .hero-visual__label {
-    margin: 0 0 0.55rem;
-    color: var(--text-faint);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
   }
 
   .focus-areas {
@@ -445,13 +437,24 @@ const profileStructuredData = {
 
   .home-project-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1rem;
   }
 
   .research-section {
     border-block: 1px solid var(--border);
     background: var(--surface);
+  }
+
+  .research-bridge {
+    max-width: 60rem;
+    padding-left: 0.85rem;
+    border-left: 2px solid var(--accent);
+    margin: 0 0 clamp(2rem, 4vw, 3.5rem);
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: clamp(0.72rem, 1vw, 0.84rem);
+    line-height: 1.65;
   }
 
   .research-grid {
@@ -660,6 +663,12 @@ const profileStructuredData = {
 
     .research-visual__legend span:last-child {
       border-bottom: 0;
+    }
+  }
+
+  @media (min-width: 40.01rem) and (max-width: 64rem) {
+    .home-project-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 

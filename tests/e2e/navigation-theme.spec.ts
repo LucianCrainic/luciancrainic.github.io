@@ -23,9 +23,18 @@ test.describe('home page and navigation', () => {
         name: 'Engineering confidence. Measuring performance.'
       })
     ).toBeVisible();
-    await expect(page.locator('.hero-role')).toHaveText(
-      'Software Development Engineer in Test · Computer Science MSc Researcher'
-    );
+    await expect(page.locator('.hero-role')).toHaveText('SDET · Computer Science MSc Student');
+    const roleGeometry = await page.locator('.hero-role').evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        clientWidth: element.clientWidth,
+        scrollWidth: element.scrollWidth,
+        height: element.getBoundingClientRect().height,
+        lineHeight: Number.parseFloat(style.lineHeight)
+      };
+    });
+    expect(roleGeometry.scrollWidth).toBeLessThanOrEqual(roleGeometry.clientWidth);
+    expect(roleGeometry.height).toBeLessThanOrEqual(roleGeometry.lineHeight + 1);
     await expect(page.locator('.hero-lede')).toContainText(
       'automated verification systems for embedded radar software'
     );
@@ -33,7 +42,7 @@ test.describe('home page and navigation', () => {
       'Robot Framework, Python, and C++ simulators'
     );
     await expect(page.locator('.hero-lede')).toContainText(
-      'LLM inference on CPU architectures with High-Bandwidth Memory'
+      'LLM inference performance on CPU architectures with High-Bandwidth Memory'
     );
     await expect(page.getByRole('link', { name: 'Explore engineering work' })).toHaveAttribute(
       'href',
@@ -45,18 +54,30 @@ test.describe('home page and navigation', () => {
     );
 
     const engineeringWork = page.locator('#engineering-work');
-    await expect(
-      engineeringWork.locator('[data-project-card][data-id="LucianCrainic/robot-visual"]')
-    ).toBeVisible();
-    await expect(
-      engineeringWork.locator('[data-project-card][data-id="struggling-student/FSM2Suites"]')
-    ).toBeVisible();
-    await expect(
-      engineeringWork.locator('[data-project-card][data-category="testing-automation"]')
-    ).not.toHaveCount(0);
-    await expect(
-      engineeringWork.locator('[data-project-card][data-id="LucianCrainic/MSc-Thesis"]')
-    ).toHaveCount(0);
+    const projectCards = engineeringWork.locator('[data-project-card]');
+    await expect(projectCards).toHaveCount(6);
+    expect(await projectCards.evaluateAll((cards) => cards.map((card) => card.dataset.id))).toEqual(
+      [
+        'LucianCrainic/robot-visual',
+        'struggling-student/FSM2Suites',
+        'LucianCrainic/MSc-Thesis',
+        'LucianCrainic/JSONBro',
+        'LucianCrainic/BSc-Thesis',
+        'struggling-student/kathara-hw'
+      ]
+    );
+    expect(
+      await projectCards
+        .locator('[data-project-icon]')
+        .evaluateAll((icons) => icons.map((icon) => icon.getAttribute('data-project-icon')))
+    ).toEqual(['test-dashboard', 'workflow', 'cpu', 'json', 'machine-learning', 'network']);
+    await expect(engineeringWork.locator('.project-card__art')).toHaveCount(0);
+    const gridColumnCount = await engineeringWork
+      .locator('.home-project-grid')
+      .evaluate(
+        (element) => getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length
+      );
+    expect(gridColumnCount).toBe(isMobile ? 1 : 3);
     await expect(page.getByRole('link', { name: 'Open MSc thesis repository' })).toHaveAttribute(
       'href',
       'https://github.com/LucianCrainic/MSc-Thesis'

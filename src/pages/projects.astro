@@ -5,10 +5,14 @@ import ProjectCard from '@/components/projects/ProjectCard.astro';
 import repositoriesData from '@/generated/repositories.json';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { loadSiteConfig } from '@/lib/config';
+import { applyRepositoryConfig } from '@/lib/github';
 import type { Repository } from '@/types/repository';
 
 const config = loadSiteConfig();
-const repositories = (repositoriesData as Repository[]).filter((repository) => !repository.hidden);
+const repositories = applyRepositoryConfig(
+  repositoriesData as Repository[],
+  config.github.repositories
+).filter((repository) => !repository.hidden);
 const accountCount = new Set(repositories.map((repository) => repository.accountLogin)).size;
 const languageCount = new Set(repositories.map((repository) => repository.language).filter(Boolean))
   .size;
