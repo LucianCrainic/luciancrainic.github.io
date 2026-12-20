@@ -111,6 +111,30 @@ test.describe('homepage workspace scene', () => {
     await expect(page.locator('[data-workspace-output]')).toBeHidden();
   });
 
+  test('lists tmux windows and switches with Ctrl+B bindings', async ({ page }) => {
+    await page.goto('/');
+    await waitForRenderer(page);
+
+    const windows = page.getByRole('group', { name: 'Workspace location' });
+    await expect(windows).toHaveText(/\[1\]\s*home\s*\[2\]\s*office/);
+
+    const terminal = page.getByRole('textbox', { name: /Workspace terminal/ });
+    await terminal.focus();
+    await page.keyboard.press('Control+b');
+    await expect(page.locator('[data-workspace-tmux]')).toHaveAttribute('data-prefix', 'true');
+    await page.keyboard.press('2');
+    await expect(scene(page)).toHaveAttribute('data-location', 'office');
+    await expect(windows.getByRole('button', { name: 'Office' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(terminal).toHaveValue('');
+
+    await page.keyboard.press('Control+b');
+    await page.keyboard.press('l');
+    await expect(scene(page)).toHaveAttribute('data-location', 'home');
+  });
+
   test('switches locations with a horizontal drag across the scene', async ({ page, isMobile }) => {
     test.skip(Boolean(isMobile), 'Playwright mouse drags are not delivered as touch pointers.');
     await page.emulateMedia({ reducedMotion: 'reduce' });

@@ -702,14 +702,17 @@ three.js diorama of Lucian writing and running software tests at a standing desk
 card: the transparent canvas sits directly on the page's dot-grid background. Visitors switch
 between the home room (with the two cats) and the office in three ways:
 
-- the icon-only home/office buttons under the scene;
+- the transparent, centred tmux-style status line under the prompt, where each room is a
+  window (`[1] home`, `[2] office`); the active window's index is amber and its name bold.
+  Click a window, or in the prompt press Ctrl+B followed by `1`/`2`, `n`/`p`, or `l` (last
+  window), as in tmux. While Ctrl+B waits for a key, the other window indices light up;
 - the Starship-style terminal prompt under the scene. Its first line shows the user, the
   current directory (`~/home` or `~/office`), the git branch (the page's site view, passed as
   the component's `branch` prop), and the Python version with the `robotframework` virtualenv
   (`WORKSPACE_PROMPT` in `src/lib/workspace-scene/timeline.ts`). The `❯` line accepts `cd home`,
   `cd office`, `cd -`, `ls`, `pwd`, `help`, and `clear`, parsed by `runWorkspaceCommand`.
-  Output appears briefly under the prompt, and an error turns `❯` red until the next
-  successful command;
+  Output briefly replaces the status line, like a tmux message, and an error turns `❯`
+  red until the next successful command;
 - a horizontal drag or touch swipe across the scene, or a horizontal trackpad scroll. Vertical
   scrolling is never captured, so the page still scrolls normally over the scene.
 

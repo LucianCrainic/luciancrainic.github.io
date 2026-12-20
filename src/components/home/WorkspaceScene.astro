@@ -1,5 +1,5 @@
 ---
-import { Building2, GitBranch, House } from '@lucide/astro';
+import { GitBranch } from '@lucide/astro';
 import {
   WORKSPACE_LOCATIONS,
   WORKSPACE_LOCATION_COPY,
@@ -14,7 +14,6 @@ interface Props {
 
 const { branch } = Astro.props;
 const initialLocation = 'home';
-const icons = { home: House, office: Building2 } as const;
 ---
 
 <workspace-scene
@@ -76,28 +75,35 @@ const icons = { home: House, office: Building2 } as const;
             data-workspace-input
           />
         </label>
-        <p class="workspace-terminal__output" aria-hidden="true" data-workspace-output hidden></p>
       </form>
 
-      <div class="workspace-switch" role="group" aria-label="Workspace location">
-        {
-          WORKSPACE_LOCATIONS.map((location) => {
-            const Icon = icons[location];
-            const { label } = WORKSPACE_LOCATION_COPY[location];
-            return (
-              <button
-                type="button"
-                data-workspace-location={location}
-                aria-label={label}
-                title={label}
-                aria-pressed={location === initialLocation ? 'true' : 'false'}
-                disabled
-              >
-                <Icon aria-hidden="true" size={16} stroke-width={1.8} />
-              </button>
-            );
-          })
-        }
+      {/* A transparent, centred tmux status line: each room is a window, numbered from 1. */}
+      <div class="tmux" data-workspace-tmux>
+        <div class="tmux__windows" role="group" aria-label="Workspace location">
+          {
+            WORKSPACE_LOCATIONS.map((location, index) => {
+              const { label } = WORKSPACE_LOCATION_COPY[location];
+              return (
+                <button
+                  type="button"
+                  class="tmux__window"
+                  data-workspace-location={location}
+                  aria-label={label}
+                  aria-pressed={location === initialLocation ? 'true' : 'false'}
+                  disabled
+                >
+                  <span class="tmux__index" aria-hidden="true">
+                    [{index + 1}]
+                  </span>
+                  <span class="tmux__name" aria-hidden="true">
+                    {location}
+                  </span>
+                </button>
+              );
+            })
+          }
+        </div>
+        <p class="tmux__message" aria-hidden="true" data-workspace-output hidden></p>
       </div>
     </div>
 
@@ -107,6 +113,7 @@ const icons = { home: House, office: Building2 } as const;
 
 <script>
   import {
+    WORKSPACE_LOCATIONS,
     WORKSPACE_LOCATION_COPY,
     WORKSPACE_STILL_TIME,
     otherWorkspaceLocation,
@@ -169,6 +176,7 @@ const icons = { home: House, office: Building2 } as const;
         const input = this.querySelector<HTMLInputElement>('[data-workspace-input]');
         const announcement = this.querySelector<HTMLElement>('[data-workspace-announcement]');
         const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-workspace-location]')];
+        const tmux = this.querySelector<HTMLElement>('[data-workspace-tmux]');
         if (!stage || !canvas) return;
 
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -179,12 +187,13 @@ const icons = { home: House, office: Building2 } as const;
         const isActive = () => this.intersecting && !document.hidden;
 
         /*
-         * Command output appears briefly under the prompt. Like Starship, a failed command turns
-         * the ❯ character red until the next successful one.
+         * Command output appears briefly as a tmux message over the status bar. Like Starship, a
+         * failed command turns the ❯ character red until the next successful one.
          */
         let outputTimer = 0;
         const clearOutput = () => {
           window.clearTimeout(outputTimer);
+          if (tmux) delete tmux.dataset.message;
           if (output) {
             output.hidden = true;
             output.textContent = '';
@@ -199,13 +208,16 @@ const icons = { home: House, office: Building2 } as const;
           if (!output) return;
           window.clearTimeout(outputTimer);
           output.textContent = text;
+          if (tmux) tmux.dataset.message = 'true';
           output.dataset.tone = status;
           output.hidden = false;
           outputTimer = window.setTimeout(clearOutput, OUTPUT_HOLD_MS);
         };
         signal.addEventListener('abort', () => window.clearTimeout(outputTimer));
 
+        let previousLocation: WorkspaceLocation | null = null;
         const showLocation = (next: WorkspaceLocation, announce: boolean) => {
+          if (next !== location) previousLocation = location;
           location = next;
           this.dataset.location = next;
           stage.setAttribute('aria-label', WORKSPACE_LOCATION_COPY[next].description);
@@ -303,9 +315,51 @@ const icons = { home: House, office: Building2 } as const;
             },
             { signal }
           );
+          // tmux key bindings: Ctrl+B, then 1/2 (select), n/p (next/previous), or l (last).
+          let prefixTimer = 0;
+          const setPrefix = (active: boolean) => {
+            window.clearTimeout(prefixTimer);
+            if (tmux) tmux.dataset.prefix = String(active);
+            if (active) prefixTimer = window.setTimeout(() => setPrefix(false), 2000);
+          };
+          signal.addEventListener('abort', () => window.clearTimeout(prefixTimer));
+
           input.addEventListener(
             'keydown',
             (event) => {
+              if (
+                event.ctrlKey &&
+                !event.altKey &&
+                !event.metaKey &&
+                event.key.toLowerCase() === 'b'
+              ) {
+                event.preventDefault();
+                setPrefix(true);
+                return;
+              }
+              if (tmux?.dataset.prefix === 'true') {
+                setPrefix(false);
+                if (event.key === 'Shift' || event.key === 'Control') return;
+                const target =
+                  event.key === 'n' || event.key === 'p'
+                    ? otherWorkspaceLocation(location)
+                    : event.key === 'l'
+                      ? previousLocation
+                      : /^\d$/.test(event.key)
+                        ? (WORKSPACE_LOCATIONS[Number(event.key) - 1] ?? null)
+                        : null;
+                event.preventDefault();
+                if (target && target !== location) {
+                  clearOutput();
+                  showLocation(target, true);
+                } else if (!target) {
+                  showOutput(
+                    event.key === 'l' ? 'No last window' : `Unknown key: ${event.key}`,
+                    'error'
+                  );
+                }
+                return;
+              }
               if (event.key === 'ArrowUp' && historyIndex > 0) {
                 event.preventDefault();
                 historyIndex -= 1;
@@ -553,11 +607,9 @@ const icons = { home: House, office: Building2 } as const;
   }
 
   .workspace-toolbar {
-    display: flex;
+    display: grid;
     min-width: 0;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.55rem;
     margin-top: 0.4rem;
     padding-inline: clamp(0.25rem, 4%, 2rem);
   }
@@ -663,31 +715,7 @@ const icons = { home: House, office: Building2 } as const;
     align-items: center;
     gap: 0.6rem;
     padding: 0.15rem 0;
-    border-bottom: 1px dashed transparent;
     cursor: text;
-    transition: border-color var(--duration-fast);
-  }
-
-  .workspace-terminal__prompt:hover,
-  .workspace-terminal__prompt:focus-within {
-    border-bottom-color: var(--border-strong);
-  }
-
-  /* Output floats below the prompt so it never shifts the hero layout. */
-  .workspace-terminal__output {
-    position: absolute;
-    top: calc(100% + 0.35rem);
-    left: 0;
-    max-width: 100%;
-    margin: 0;
-    overflow: hidden;
-    color: var(--text-soft);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .workspace-terminal__output[data-tone='error'] {
-    color: var(--starship-error);
   }
 
   .workspace-terminal input {
@@ -697,6 +725,8 @@ const icons = { home: House, office: Building2 } as const;
     border: 0;
     background: transparent;
     caret-color: var(--accent);
+    /* A block cursor, like a terminal's, where the browser supports it. */
+    caret-shape: block;
     color: var(--text);
     font: inherit;
   }
@@ -706,62 +736,114 @@ const icons = { home: House, office: Building2 } as const;
     opacity: 0.7;
   }
 
+  /* No box or underline: like a terminal, the cursor itself shows where typing goes. */
   .workspace-terminal input:focus {
     outline: none;
+  }
+
+  .workspace-terminal input:focus::placeholder {
+    opacity: 0.4;
   }
 
   .workspace-terminal input:disabled {
     cursor: default;
   }
 
-  .workspace-terminal__prompt:has(input:focus-visible) {
-    border-bottom-color: var(--accent);
-    border-bottom-style: solid;
+  /* tmux status line: transparent and centred, with the active window index in amber. */
+  .tmux {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 1.9rem;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    line-height: 1;
+    white-space: nowrap;
   }
 
-  .workspace-switch {
-    display: inline-flex;
-    flex: none;
+  .tmux__windows {
+    display: flex;
+    min-width: 0;
     gap: 0.15rem;
-    padding: 0.15rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    transition: opacity var(--duration-fast);
   }
 
-  .workspace-switch button {
-    display: inline-grid;
-    width: 2rem;
-    height: 2rem;
-    place-items: center;
-    padding: 0;
+  .tmux__window {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.6ch;
+    padding: 0.3rem 0.45rem;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-faint);
     cursor: pointer;
-    transition:
-      background-color var(--duration-fast),
-      color var(--duration-fast);
+    font: inherit;
+    transition: color var(--duration-fast);
   }
 
-  .workspace-switch button:hover:not(:disabled) {
+  .tmux__window:hover:not(:disabled) {
+    color: var(--text-soft);
+  }
+
+  .tmux__window[aria-pressed='true'] {
     color: var(--text);
+    font-weight: 700;
   }
 
-  .workspace-switch button[aria-pressed='true'] {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  .tmux__window[aria-pressed='true'] .tmux__index {
+    color: var(--starship-user);
+  }
+
+  /* While the Ctrl+B prefix waits for a key, the other window indices light up as hints. */
+  .tmux[data-prefix='true'] .tmux__window:not([aria-pressed='true']) .tmux__index {
     color: var(--accent-text);
   }
 
-  .workspace-switch button:disabled {
+  .tmux__window:disabled {
     cursor: default;
   }
 
-  .workspace-switch button:focus-visible {
+  .tmux__window:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    outline-offset: 0;
+  }
+
+  /* `display-message`: command output briefly takes over the status line, as in tmux. */
+  .tmux[data-message='true'] .tmux__windows {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .tmux__message {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    overflow: hidden;
+    color: var(--starship-user);
+    font-weight: 700;
+    pointer-events: none;
+    text-overflow: ellipsis;
+    animation: tmux-message-in var(--duration-fast) ease-out;
+  }
+
+  .tmux__message[hidden] {
+    display: none;
+  }
+
+  .tmux__message[data-tone='error'] {
+    color: var(--starship-error);
+  }
+
+  @keyframes tmux-message-in {
+    from {
+      opacity: 0;
+    }
   }
 
   /* iOS zooms into inputs under 16px; keep touch devices at a readable, non-zooming size. */
@@ -772,20 +854,20 @@ const icons = { home: House, office: Building2 } as const;
   }
 
   @media (forced-colors: active) {
-    .workspace-switch button[aria-pressed='true'] {
+    .tmux__window[aria-pressed='true'] {
       outline: 2px solid CanvasText;
-    }
-
-    .workspace-terminal__prompt:focus-within {
-      border-bottom-color: Highlight;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .workspace-switch button,
-    .workspace-terminal__prompt,
+    .tmux__windows,
+    .tmux__window,
     .starship__character {
       transition: none;
+    }
+
+    .tmux__message {
+      animation: none;
     }
   }
 </style>
