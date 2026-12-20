@@ -13,16 +13,18 @@
   <a href="https://github.com/LucianCrainic/luciancrainic.github.io/actions/workflows/deploy.yml"><img alt="Deploy workflow status" src="https://img.shields.io/github/actions/workflow/status/LucianCrainic/luciancrainic.github.io/deploy.yml?label=deploy&amp;logo=githubactions&amp;logoColor=white&amp;style=flat-square"></a>
 </p>
 
+<!-- stack-badges:start (pnpm generate:readme) -->
 <p align="center">
-  <a href="https://astro.build/"><img alt="Astro version" src="https://img.shields.io/github/package-json/dependency-version/LucianCrainic/luciancrainic.github.io/astro?label=astro&amp;logo=astro&amp;logoColor=white&amp;color=BC52EE&amp;style=flat-square"></a>
-  <a href="https://www.typescriptlang.org/"><img alt="TypeScript version" src="https://img.shields.io/github/package-json/dependency-version/LucianCrainic/luciancrainic.github.io/dev/typescript?label=typescript&amp;logo=typescript&amp;logoColor=white&amp;color=3178C6&amp;style=flat-square"></a>
-  <a href="https://tailwindcss.com/"><img alt="Tailwind CSS version" src="https://img.shields.io/github/package-json/dependency-version/LucianCrainic/luciancrainic.github.io/@tailwindcss/vite?label=tailwind%20css&amp;logo=tailwindcss&amp;logoColor=white&amp;color=06B6D4&amp;style=flat-square"></a>
-  <a href="https://threejs.org/"><img alt="three.js version" src="https://img.shields.io/github/package-json/dependency-version/LucianCrainic/luciancrainic.github.io/three?label=three.js&amp;logo=threedotjs&amp;logoColor=white&amp;color=049EF4&amp;style=flat-square"></a>
-  <a href="https://vitest.dev/"><img alt="Vitest version" src="https://img.shields.io/github/package-json/dependency-version/LucianCrainic/luciancrainic.github.io/dev/vitest?label=vitest&amp;logo=vitest&amp;logoColor=white&amp;color=6E9F18&amp;style=flat-square"></a>
-  <a href="https://playwright.dev/"><img alt="Playwright version" src="https://img.shields.io/github/package-json/dependency-version/LucianCrainic/luciancrainic.github.io/dev/@playwright/test?label=playwright&amp;color=2EAD33&amp;style=flat-square"></a>
-  <a href="https://nodejs.org/"><img alt="Node.js requirement" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FLucianCrainic%2Fluciancrainic.github.io%2Fmain%2Fpackage.json&amp;query=%24.engines.node&amp;label=node&amp;logo=nodedotjs&amp;logoColor=white&amp;color=5FA04E&amp;style=flat-square"></a>
-  <a href="https://pnpm.io/"><img alt="pnpm requirement" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FLucianCrainic%2Fluciancrainic.github.io%2Fmain%2Fpackage.json&amp;query=%24.engines.pnpm&amp;label=pnpm&amp;logo=pnpm&amp;logoColor=white&amp;color=F69220&amp;style=flat-square"></a>
+  <a href="https://astro.build/"><img alt="astro 7.1.6" src="https://img.shields.io/badge/astro-7.1.6-BC52EE?logo=astro&amp;logoColor=white&amp;style=flat-square"></a>
+  <a href="https://www.typescriptlang.org/"><img alt="typescript 6.0.3" src="https://img.shields.io/badge/typescript-6.0.3-3178C6?logo=typescript&amp;logoColor=white&amp;style=flat-square"></a>
+  <a href="https://tailwindcss.com/"><img alt="tailwind css 4.3.3" src="https://img.shields.io/badge/tailwind%20css-4.3.3-06B6D4?logo=tailwindcss&amp;logoColor=white&amp;style=flat-square"></a>
+  <a href="https://threejs.org/"><img alt="three.js 0.187.0" src="https://img.shields.io/badge/three.js-0.187.0-049EF4?logo=threedotjs&amp;logoColor=white&amp;style=flat-square"></a>
+  <a href="https://vitest.dev/"><img alt="vitest 4.1.10" src="https://img.shields.io/badge/vitest-4.1.10-6E9F18?logo=vitest&amp;logoColor=white&amp;style=flat-square"></a>
+  <a href="https://playwright.dev/"><img alt="playwright 1.62.0" src="https://img.shields.io/badge/playwright-1.62.0-2EAD33?style=flat-square"></a>
+  <a href="https://nodejs.org/"><img alt="node >=22.12.0" src="https://img.shields.io/badge/node-%3E%3D22.12.0-5FA04E?logo=nodedotjs&amp;logoColor=white&amp;style=flat-square"></a>
+  <a href="https://pnpm.io/"><img alt="pnpm >=11.0.0" src="https://img.shields.io/badge/pnpm-%3E%3D11.0.0-F69220?logo=pnpm&amp;logoColor=white&amp;style=flat-square"></a>
 </p>
+<!-- stack-badges:end -->
 
 # Lucian D. Crainic
 

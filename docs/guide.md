@@ -90,7 +90,7 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 ├── scripts/
 │   ├── check-performance-budget.ts
 │   ├── generate-icons.ts
-│   ├── generate-readme-banner.ts
+│   ├── generate-readme.ts
 │   ├── generate-workspace-posters.ts
 │   ├── sync-cv.ts
 │   ├── sync-github.ts
@@ -190,7 +190,7 @@ git submodule update --init --recursive
 | `pnpm validate`                   | Validate site configuration, blog content, and generated inputs        |
 | `pnpm check:budgets`              | Check built JavaScript, CSS, and HTML against performance budgets      |
 | `pnpm generate:workspace-posters` | Recapture the workspace scene's static posters                         |
-| `pnpm generate:readme-banner`     | Regenerate the light and dark README banners                           |
+| `pnpm generate:readme`            | Regenerate the README banners and stack badges                         |
 | `pnpm format`                     | Format supported files                                                 |
 | `pnpm format:check`               | Check formatting without changing files                                |
 | `pnpm lint`                       | Run ESLint                                                             |
@@ -1024,14 +1024,7 @@ The repository README opens with a generated banner in a light and a dark varian
 element picks the variant that matches the reader's GitHub theme. Each banner draws the LDC logo
 geometry, the name, and the tagline on the site's grid and accent glow. It uses the site's own
 colour tokens and only system font stacks, because GitHub renders README SVGs as images that
-cannot load web fonts. `scripts/generate-readme-banner.ts` is the only source for both files.
-Regenerate them after changing the logo geometry, palette, or wording:
-
-```bash
-pnpm generate:readme-banner
-```
-
-A unit test fails when the committed banners no longer match the generator.
+cannot load web fonts. `scripts/generate-readme.ts` is the only source for both files.
 
 Below the banner, two rows of shields.io badges carry the changing information, so the banner
 never needs a release-time edit:
@@ -1041,10 +1034,20 @@ never needs a release-time edit:
 - **Stack:** Astro, TypeScript, Tailwind CSS, three.js, Vitest, and Playwright versions, and the
   Node.js and pnpm requirements.
 
-The stack badges read `package.json` on `main`, the production branch, so they show what is
-deployed. A dependency that exists only on a feature branch shows as "not found" until it
-reaches `main`. To add a tool, copy a stack badge and change the dependency path, label, logo,
-and colour. Development dependencies use the `dev/` path segment.
+The status badges are live shields.io endpoints. The stack badges are static shields.io badges
+that `scripts/generate-readme.ts` writes between the `stack-badges` markers in `README.md`.
+It reads the versions from the `package.json` committed alongside the README, so every branch
+shows its own stack. The stack and engine list, colours, logos, and links live in that script.
+
+Run the generator after changing a listed dependency or engine requirement, or the banner's
+logo geometry, palette, or wording:
+
+```bash
+pnpm generate:readme
+```
+
+A unit test fails when the committed banners or stack badges no longer match the generator and
+`package.json`, so a dependency update must include the regenerated README.
 
 ### Homepage visualization architecture
 

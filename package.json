@@ -20,7 +20,7 @@
     "check:budgets": "tsx scripts/check-performance-budget.ts",
     "generate:icons": "tsx scripts/generate-icons.ts",
     "generate:workspace-posters": "tsx scripts/generate-workspace-posters.ts",
-    "generate:readme-banner": "tsx scripts/generate-readme-banner.ts",
+    "generate:readme": "tsx scripts/generate-readme.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
