@@ -22,10 +22,8 @@ Use this skill only for an explicit release request. Keep deployment tag-only an
 
 1. Synchronize generated sources with `pnpm sync`. Review and intentionally include any resulting
    GitHub or CV updates.
-2. Regenerate the README banner for the chosen version with
-   `pnpm generate:readme-banner --release <new-version>` and review both SVGs.
-3. Run the full local quality gate shown below.
-4. Commit the reviewed portfolio changes, push `main`, create an annotated release tag on that exact
+2. Run the full local quality gate shown below.
+3. Commit the reviewed portfolio changes, push `main`, create an annotated release tag on that exact
    commit, and push only the new tag.
 
 ## Release a blog post

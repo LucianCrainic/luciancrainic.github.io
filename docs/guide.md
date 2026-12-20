@@ -190,7 +190,7 @@ git submodule update --init --recursive
 | `pnpm validate`                   | Validate site configuration, blog content, and generated inputs        |
 | `pnpm check:budgets`              | Check built JavaScript, CSS, and HTML against performance budgets      |
 | `pnpm generate:workspace-posters` | Recapture the workspace scene's static posters                         |
-| `pnpm generate:readme-banner`     | Regenerate the README banner from `package.json` and the release tag   |
+| `pnpm generate:readme-banner`     | Regenerate the light and dark README banners                           |
 | `pnpm format`                     | Format supported files                                                 |
 | `pnpm format:check`               | Check formatting without changing files                                |
 | `pnpm lint`                       | Run ESLint                                                             |
@@ -1017,27 +1017,34 @@ pnpm generate:icons
 `scripts/generate-icons.ts` is the deterministic source for `favicon.svg`, the 16 px and
 32 px browser icons, the 180 px Apple touch icon, and the 192 px and 512 px manifest icons.
 
-### README banner
+### README banner and badges
 
 The repository README opens with a generated banner in a light and a dark variant,
 `.github/readme/banner-light.svg` and `.github/readme/banner-dark.svg`. The README's `<picture>`
 element picks the variant that matches the reader's GitHub theme. Each banner draws the LDC logo
-geometry, the name and tagline, a release pill, and a terminal card that prints `stack.toml`.
-That card lists the versions of Astro, Tailwind CSS, TypeScript, three.js, Vitest, and
-Playwright, plus the Node.js and pnpm requirements, all read from `package.json`. It uses the
-site's own colour tokens and only system font stacks, because GitHub renders README SVGs as
-images that cannot load web fonts.
-
-`scripts/generate-readme-banner.ts` is the only source for both files. Regenerate them after
-changing a listed dependency, and before each release:
+geometry, the name, and the tagline on the site's grid and accent glow. It uses the site's own
+colour tokens and only system font stacks, because GitHub renders README SVGs as images that
+cannot load web fonts. `scripts/generate-readme-banner.ts` is the only source for both files.
+Regenerate them after changing the logo geometry, palette, or wording:
 
 ```bash
-pnpm generate:readme-banner                   # newest semantic-version tag
-pnpm generate:readme-banner --release 1.4.0   # the release being prepared
+pnpm generate:readme-banner
 ```
 
-A unit test fails when the committed banners no longer match `package.json`, so a dependency
-update also needs the regenerated banners.
+A unit test fails when the committed banners no longer match the generator.
+
+Below the banner, two rows of shields.io badges carry the changing information, so the banner
+never needs a release-time edit:
+
+- **Status:** the website's availability, the newest semantic-version tag, and the result of the
+  latest `Deploy to GitHub Pages` run.
+- **Stack:** Astro, TypeScript, Tailwind CSS, three.js, Vitest, and Playwright versions, and the
+  Node.js and pnpm requirements.
+
+The stack badges read `package.json` on `main`, the production branch, so they show what is
+deployed. A dependency that exists only on a feature branch shows as "not found" until it
+reaches `main`. To add a tool, copy a stack badge and change the dependency path, label, logo,
+and colour. Development dependencies use the `dev/` path segment.
 
 ### Homepage visualization architecture
 
@@ -1237,8 +1244,6 @@ concurrency cancels an older in-progress run when a newer run starts. The workfl
 pushed tag to the static build as `PUBLIC_RELEASE_TAG`, and the footer displays that exact release
 tag.
 
-Before tagging, regenerate the README banner for the new version with
-`pnpm generate:readme-banner --release <version>` and commit the result with the release.
 Create releases from a reviewed commit on `main` with an annotated tag, then push it:
 
 ```bash
