@@ -49,8 +49,8 @@ test.describe('work and research views', () => {
     test.skip(Boolean(isMobile), 'The desktop primary navigation is hidden on mobile.');
 
     const expectations = [
-      { path: '/', active: 'Home', links: ['Home', 'Projects', 'About', 'CV'] },
-      { path: '/cv', active: 'CV', links: ['Home', 'Projects', 'About', 'CV'] },
+      { path: '/', active: 'Home', links: ['Home', 'About', 'Projects', 'CV'] },
+      { path: '/cv', active: 'CV', links: ['Home', 'About', 'Projects', 'CV'] },
       { path: '/research', active: 'Overview', links: ['Overview', 'Projects', 'Blog'] },
       { path: '/research/projects', active: 'Projects', links: ['Overview', 'Projects', 'Blog'] },
       { path: '/blog', active: 'Blog', links: ['Overview', 'Projects', 'Blog'] }
@@ -116,9 +116,9 @@ test.describe('work and research views', () => {
       .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-id')));
     expect(workIds).toEqual(
       expect.arrayContaining([
-        'LucianCrainic/robot-visual',
+        'LucianCrainic/robotrun',
         'struggling-student/FSM2Suites',
-        'LucianCrainic/JSONBro'
+        'jsonbro-labs/JSONBro'
       ])
     );
     expect(workIds).not.toContain('LucianCrainic/MSc-Thesis');
@@ -143,7 +143,7 @@ test.describe('work and research views', () => {
     await page.goto('/');
     await expect(
       page.getByRole('navigation', { name: 'Work footer navigation' }).getByRole('link')
-    ).toHaveText(['Home', 'Projects', 'About', 'CV']);
+    ).toHaveText(['Home', 'About', 'Projects', 'CV']);
     await expect(
       page.getByRole('navigation', { name: 'Research footer navigation' }).getByRole('link')
     ).toHaveText(['Overview', 'Projects', 'Blog']);

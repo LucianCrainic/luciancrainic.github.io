@@ -4,8 +4,8 @@ import { expectSuccessfulDocument } from './helpers';
 
 const primaryDestinations = [
   { label: 'Home', path: '/' },
-  { label: 'Projects', path: '/projects' },
   { label: 'About', path: '/about' },
+  { label: 'Projects', path: '/projects' },
   { label: 'CV', path: '/cv' }
 ] as const;
 
@@ -22,7 +22,7 @@ test.describe('home page and navigation', () => {
         name: 'Engineering confidence. Measuring performance.'
       })
     ).toBeVisible();
-    await expect(page.locator('.hero-role')).toHaveText('SDET · ELT Group');
+    await expect(page.locator('.hero-role')).toHaveText('Test Lead · ELT Group');
     const roleGeometry = await page.locator('.hero-role').evaluate((element) => {
       const style = getComputedStyle(element);
       return {
@@ -43,32 +43,16 @@ test.describe('home page and navigation', () => {
     await expect(page.locator('.hero-lede')).not.toContainText('LLM inference');
     await expect(page.getByRole('link', { name: 'Explore engineering work' })).toHaveAttribute(
       'href',
-      '#engineering-work'
+      '/projects'
     );
     await expect(page.getByRole('link', { name: 'Read my experience' })).toHaveAttribute(
       'href',
       '/about#experience'
     );
 
-    const engineeringWork = page.locator('#engineering-work');
-    const projectCards = engineeringWork.locator('[data-project-card]');
-    expect(await projectCards.evaluateAll((cards) => cards.map((card) => card.dataset.id))).toEqual(
-      ['LucianCrainic/robot-visual', 'struggling-student/FSM2Suites', 'LucianCrainic/JSONBro']
-    );
-    expect(
-      await projectCards
-        .locator('[data-project-icon]')
-        .evaluateAll((icons) => icons.map((icon) => icon.getAttribute('data-project-icon')))
-    ).toEqual(['test-dashboard', 'workflow', 'json']);
-    await expect(engineeringWork.locator('.project-card__art')).toHaveCount(0);
-    await expect(projectCards.getByText('Featured', { exact: true })).toHaveCount(0);
-    await expect(projectCards.locator('dt').filter({ hasText: 'Updated' })).toHaveCount(0);
-    const gridColumnCount = await engineeringWork
-      .locator('.home-project-grid')
-      .evaluate(
-        (element) => getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length
-      );
-    expect(gridColumnCount).toBe(isMobile ? 1 : 3);
+    // Featured projects live on /projects; the Work home no longer repeats them.
+    await expect(page.locator('#engineering-work')).toHaveCount(0);
+    await expect(page.locator('main [data-project-card]')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Open MSc thesis repository' })).toHaveCount(0);
 
     if (isMobile) {

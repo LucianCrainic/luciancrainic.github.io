@@ -224,7 +224,8 @@ limits are deliberately conservative for a content-heavy static portfolio:
 - Initial client JavaScript: 40 KB
 - Deferred 3D workspace scene JavaScript (`workspace-scene-renderer.*.js`, mostly three.js):
   600 KB uncompressed, roughly 140 KB gzipped
-- Total emitted CSS: 160 KB (the Work home's demo, fetch, and git-graph sections)
+- Total emitted CSS: 176 KB (the Work home's demo, fetch, and git-graph sections, and About's
+  career, toolbox, tools, and research-bridge sections)
 - Largest generated HTML document: 180 KB
 - Largest inline client script: 32 KB
 
@@ -294,7 +295,7 @@ The site has two views. Each owns a home page and its own primary navigation:
 
 | View     | Home        | Pages                                        | Content                                                             |
 | -------- | ----------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| Work     | `/`         | `/`, `/projects`, `/about`, `/cv`            | Current role, engineering projects, experience, CV skills, CV       |
+| Work     | `/`         | `/`, `/about`, `/projects`, `/cv`            | Current role, career path, tools built, CV skills, CV               |
 | Research | `/research` | `/research`, `/research/projects`, `/blog/*` | Current research, education, research projects, side projects, blog |
 
 Work is the default view, so the site opens on it. Next to the wordmark, the header shows the
@@ -415,7 +416,12 @@ three terminal idioms, all rendered statically:
   (`EcosystemGraph.astro`). An optional `upstream` (`repository`, `description`) sits on the
   trunk with a link to the highlight's own `repository` fork, each `ecosystem` repository is a
   branch commit described by its synchronized GitHub metadata (so it must be visible in the
-  Work view), and each `details` entry is a tagged community commit.
+  Work view), and each `details` entry is a tagged community commit. An `ecosystem` entry can
+  also be an authored tool (`id`, `title`, `description`,
+  `status: planned | restarting | secret`, `technologies`) for work whose repository is not
+  public yet: it is drawn as a dashed branch with its status and no link, so a deleted or
+  unreleased repository never becomes a dead link. A `secret` tool shows a redaction bar in
+  place of its title (the title stays for screen readers) and reads "coming soon".
 
 ```yaml
 highlights:
@@ -426,8 +432,11 @@ highlights:
       repository: robotframework/robotframework
       description: The core open-source automation framework …
     ecosystem:
-      - LucianCrainic/robot-visual
-      - struggling-student/FSM2Suites
+      - LucianCrainic/robotrun
+      - id: unannounced
+        title: Unannounced
+        description: Something new for Robot Framework. More soon.
+        status: secret
 ```
 
 **Technology marks.** `src/lib/tech-icons.ts` vendors the few brand marks the site uses
@@ -441,10 +450,61 @@ add a mark, copy its path and hex from the Simple Icons package and add its alia
 
 **Assign profile content.** Each `highlights` entry needs `view: work` or `view: research`.
 Skill groups with `context: cv` appear on About, and `context: academic` groups appear in
-Research's current-research card. Education, interests, and the research copy
-(`profile.research_headline`, `profile.research_intro`, `profile.research_summary`) appear
-only on the Research home. `profile.homepage_headline` and `profile.homepage_intro` stay
+Research's current-research card. Education and the research copy
+(`profile.research_headline`, `profile.research_intro`) appear on the Research home;
+`profile.research_summary` also introduces About's research bridge. Languages and interests
+appear on About and Research. `profile.homepage_headline` and `profile.homepage_intro` stay
 professional.
+
+### About page
+
+About (`src/pages/about.astro`) is a set of short, interactive sections rather than one long
+read, joined by a sticky on-page navigation: a numbered stepper whose bars sit on one line
+and fill as each section scrolls past 40% of the viewport, with the section under that line
+marked `aria-current="location"`. Every section is
+complete without JavaScript: tab sets render all their panels, filters render every tool, and
+charts render at full length. `src/lib/tabs.ts` upgrades the tab sets to ARIA tabs with arrow,
+Home, and End keys; `src/lib/career.ts` derives everything numeric from configuration.
+
+- **Hero** — the current role, the bio, a View my CV call to action, and contact links. The
+  page has no closing CV band; it ends with the research bridge.
+- **Career** (`CareerPath.astro`, anchor `#experience`) — one tab per `experience` entry,
+  oldest to newest, with the current role selected. A panel shows the summary, `metrics`,
+  `improvements` as before → after, `responsibilities` folded into a disclosure, and
+  technologies, `practices`, and `standards`. Improvements that share an `id` across roles and
+  set `before_hours`/`after_hours` become one log-scale trajectory chart below the panels.
+- **Toolbox** (`Toolbox.astro`) — the `context: cv` skill groups; the role filter highlights
+  the tools a role lists in its technologies, practices, or standards.
+- **Beyond the daily brief** (`SideTools.astro`) — two-column cards for the tools built and
+  published: each synchronized `ecosystem` repository, then `project` highlights with their
+  `roadmap` (`shipped`, `next`, `later`) and extra `links`. Authored ecosystem entries and the
+  `upstream` contribution stay on the Work home's graph only. Each card can draw an
+  illustrative preview chosen by tool id in `PREVIEWS` (`runner`, `json`); previews are
+  decorative, play once in view, and rest finished without JavaScript or with reduced
+  motion. Add an entry there when a new tool needs a preview.
+- **Languages and life** (`LanguagesLife.astro`) — languages on a CEFR scale and interests.
+- **Research bridge** (`ResearchBridge.astro`) — a split view from the Work side to the
+  research view, its projects, and the latest blog post.
+
+Experience entries carry these optional fields in addition to the required ones:
+
+```yaml
+experience:
+  - id: elt-group-sdet
+    role: Software Development Engineer in Test
+    team: ESM System # product line, team, or focus shown under the role
+    practices: [Test automation] # ways of working that are not tools
+    metrics: # up to four headline numbers
+      - value: 12×
+        label: faster full regression
+    improvements:
+      - id: full-regression # shared ids across roles form one trajectory
+        subject: Full regression, 1,000+ tests
+        before: 24 hours
+        after: under 2 hours
+        before_hours: 24 # optional; set both, only for honest wall-clock times
+        after_hours: 2
+```
 
 ### Add or remove a GitHub account
 
@@ -549,10 +609,11 @@ description unless a precise, reviewed description is available.
 
 Project images are optional. Compact cards and metadata-first layouts remain complete
 without one. The synchronizer never scrapes README images or GitHub social previews.
-The Work home's Selected Engineering Work section and the Research home's Selected Research Work
-section each render up to six featured repositories from their own view as compact icon-led cards;
-they do not render repository screenshots or the shared fallback artwork. The configured featured
-list is therefore also the deterministic order on both homes.
+The Research home's Selected Research Work section renders up to six featured repositories from
+the research view as compact icon-led cards; it does not render repository screenshots or the
+shared fallback artwork. The Work home has no featured-project section: its hero links to
+`/projects`, and RobotRun and JSONBro appear on About. The configured featured list is the
+deterministic order on the Research home and on `/projects`.
 
 To change the branded large-preview fallback, update
 `public/images/artwork/project-category.svg` or point `media.default_project.src` and
@@ -793,8 +854,7 @@ between the home room (with the two cats) and the office in three ways:
 `workspace-{home,office}-{light,dark}.webp` in `public/images/artwork/`, are captured from
 the real renderer, and `media.hero` points at the light home poster for non-interactive
 contexts. The CPU/HBM research story, with its `ComputeTopology` illustration, now opens the
-Research home at `/research`; the Work home ends with a band that links to it and carries the
-“Different systems. The same discipline…” bridge.
+Research home at `/research`; the Work home ends with a band that links to it.
 
 After changing a model, palette, camera, or still pose, regenerate the posters (the script
 reuses a running `pnpm dev` server or starts one):
@@ -944,7 +1004,7 @@ while keeping the switch, status, and accessible description fully available.
 
 Press <kbd>⌘ K</kbd> or <kbd>Ctrl K</kbd> to open the command palette. It supports filtering,
 arrow-key navigation, Enter, Escape, focus restoration, and commands built from both views'
-navigation (Projects, About, CV, Research overview, Research projects, Blog), a "Switch to …
+navigation (About, Projects, CV, Research overview, Research projects, Blog), a "Switch to …
 view" command for each view, GitHub, LinkedIn, theme switching, MSc research, Robot Framework
 work, Portfolio Diagnostics, and Lab Mode.
 
@@ -967,8 +1027,9 @@ coordination for the others.
 ## Personal content sources
 
 Public identity and professional content are validated in `src/config/site.yml` by
-`src/config/schema.ts`. The current profile was derived from the supplied TeX CV source and
-the supplied LinkedIn role description, then organized into identity, experience,
+`src/config/schema.ts`. The current profile was derived from the supplied CV (updated for the
+Test Lead role, December 2026) and the supplied LinkedIn role description, then organized
+into identity, experience,
 education, skills, highlights, languages, interests, and current-interest collections.
 Repository synchronization remains the primary source for project metadata when it differs
 from older CV wording.

@@ -1,9 +1,10 @@
 site:
-  title: Software Development Engineer in Test and Computer Science MSc Student
+  title: Test Lead, SDET, and Computer Science MSc Student
   description: >
-    A Software Development Engineer in Test and Computer Science MSc student
-    working across embedded software testing, high-performance computing, and
-    large language model inference.
+    A test lead and Software Development Engineer in Test working on test
+    automation for safety-critical embedded software, and a Computer Science
+    MSc student researching high-performance computing and large language model
+    inference.
   language: en
   site_url: https://luciancrainic.github.io
 
@@ -11,7 +12,7 @@ identity:
   full_name: Lucian Dorin Crainic
   display_name: Lucian D. Crainic
   initials: LDC
-  primary_role: Software Development Engineer in Test
+  primary_role: Test Lead · Software Development Engineer in Test
   secondary_role: Computer Science MSc Student
   location: Rome, Italy
 
@@ -25,10 +26,9 @@ profile:
     traceable, repeatable evidence for mission-critical products.
   identity_line: Testing systems. Measuring performance. Learning at scale.
   short_bio: >
-    Software Development Engineer in Test specializing in embedded systems
-    testing, with a Computer Science background and a strong interest in
-    reliability, performance, engineering efficiency, continuous learning, and
-    emerging technologies.
+    Test lead and SDET building test automation for safety-critical embedded
+    software. I turn slow, manual verification into fast, traceable pipelines,
+    and build the tools my team and I wish we already had.
   long_bio:
     - >
       I specialize in embedded software testing and test automation, with an
@@ -39,9 +39,10 @@ profile:
       Science at Sapienza University of Rome, focusing on High Performance
       Computing and LLM inference on CPUs with High-Bandwidth Memory.
   professional_summary: >
-    I design and maintain automated test systems for embedded software, turn
-    requirements into traceable verification work, and collaborate across
-    software, firmware, quality, and system engineering.
+    I lead the engineers who own the test suites and release verification for
+    radar ESM and RWR systems, design the system-level test architecture, and
+    keep requirements, automated tests, and evidence connected across software,
+    firmware, and QA.
   research_headline: Studying systems. Measuring inference.
   research_intro: >
     Outside my professional work, I am completing an MSc in Computer Science
@@ -54,72 +55,186 @@ profile:
     with High-Bandwidth Memory.
 
 experience:
-  - id: elt-group-sdet
+  - id: elt-group-test-lead
     company: ELT Group
-    role: Software Development Engineer in Test
+    role: Test Lead
+    team: Radar ESM & RWR Systems
     location: Rome, Italy
     start_date:
-      year: 2024
-      month: 1
+      year: 2025
+      month: 10
     end_date: null
     current: true
     summary: >
-      As a Software Development Engineer in Test at ELT Group, a leader in
-      advanced Electronic Warfare systems, I help ensure the reliability,
-      performance, and compliance of mission-critical embedded software
-      powering next-generation RESM sensor products.
+      Leading the test engineers who own the test suites and release
+      verification for radar ESM and RWR systems.
     responsibilities:
       - >
-        Define, document, and implement Test Plans and Test Cases in compliance
-        with MIL-STD-498 and DO-178C standards, ensuring traceability and
-        verification coverage for safety-critical systems.
+        Lead 4 test engineers owning the test suites and release verification
+        for radar ESM and RWR systems.
       - >
-        Design, develop, and maintain automated test frameworks for embedded
-        software in Electronic Warfare sensor systems using Python, C++, and
-        Robot Framework.
+        Plan and drive verification for 40+ system-level releases per year,
+        coordinating test execution and defect feedback across software,
+        firmware, and QA teams.
       - >
-        Validate RESM system functionality, including ESM and ELINT capabilities,
-        through scenario-based and requirement-driven testing.
+        Own the system-level test architecture, evolving one shared suite
+        structure that scales across 7+ software components, product variants,
+        and software versions.
       - >
-        Verify and assess Built-In Test functionality, including CBIT, IBIT, and
-        PBIT, across operational states and diagnostic conditions.
-      - >
-        Develop and manage CI/CD pipelines using GitLab, Docker, and Kubernetes
-        to streamline test execution, enable parallel validation, and improve
-        software delivery efficiency.
-      - >
-        Collaborate with Software, Firmware, QA, and System Engineering teams to
-        validate software-hardware integration and compliance with system-level
-        requirements.
-      - >
-        Design and maintain reusable and scalable test suites for RESM products,
-        supporting standardized testing approaches across multiple programs and
-        configurations.
+        Drove adoption of keyword-driven Robot Framework procedures beyond my
+        team as a shared standard, and represented ELT Group at RoboCon 2025 in
+        Helsinki.
     technologies:
       - Python
       - C++
       - Robot Framework
-      - GitLab
+      - GitLab CI/CD
       - Docker
       - Kubernetes
+    practices:
+      - Team leadership
+      - Test architecture
+      - Release verification
     standards:
       - MIL-STD-498
       - DO-178C
     abbreviations:
-      - term: RESM
-        expansion: Radar Electronic Support Measures
       - term: ESM
         expansion: Electronic Support Measures
-      - term: ELINT
-        expansion: Electronic Intelligence
-      - term: BIT
-        expansion: Built-In Test
-      - term: CBIT
-        expansion: Continuous Built-In Test
-      - term: IBIT
-        expansion: Initiated Built-In Test
-      - term: PBIT
-        expansion: Power-On Built-In Test
+      - term: RWR
+        expansion: Radar Warning Receiver
+    metrics:
+      - value: '4'
+        label: test engineers led
+      - value: 40+
+        label: system releases verified per year
+      - value: 7+
+        label: software components in one suite
+    improvements: []
+    featured: true
+  - id: elt-group-sdet
+    company: ELT Group
+    role: Software Development Engineer in Test
+    team: ESM System
+    location: Rome, Italy
+    start_date:
+      year: 2024
+      month: 9
+    end_date:
+      year: 2025
+      month: 10
+    current: false
+    summary: >
+      Turned a sequential, single-component regression into parallel pipelines
+      that verify the full system on every software tag.
+    responsibilities:
+      - >
+        Cut full regression time for 1,000+ tests from 24 hours to under 2
+        hours (12× faster) by moving sequential execution to parallel runs on
+        Kubernetes.
+      - >
+        Built GitLab CI/CD pipelines that test 7+ software components in
+        parallel on every software tag, expanding coverage from a single
+        component to the full system.
+      - >
+        Cut test documentation (plans, descriptions, reports) from 1 week of
+        manual writing to 1 hour of review per release with a configurable
+        Python generator in the pipeline.
+      - >
+        Replaced 3–4 days of manual requirements linking with an automated
+        test-to-requirement upload to IBM DOORS, reviewed in under 1 hour,
+        covering 300–400 requirements per product.
+      - >
+        Ported Python simulators to C++ with Boost and ZeroMQ to speed up
+        message exchange with the software under test, and covered the
+        simulators with pytest and Boost unit tests.
+    technologies:
+      - GitLab CI/CD
+      - Kubernetes
+      - Docker
+      - Python
+      - C++
+      - pytest
+      - Boost
+      - ZeroMQ
+      - IBM DOORS
+    practices:
+      - Test automation
+      - Requirements traceability
+    standards: []
+    abbreviations: []
+    metrics:
+      - value: 12×
+        label: faster full regression
+      - value: 7+
+        label: components tested in parallel
+      - value: 300–400
+        label: requirements traced per product
+    improvements:
+      - id: full-regression
+        subject: Full regression, 1,000+ tests
+        before: 24 hours
+        after: under 2 hours
+        before_hours: 24
+        after_hours: 2
+      - id: test-documentation
+        subject: Test documentation per release
+        before: 1 week of writing
+        after: 1 hour of review
+      - id: requirements-linking
+        subject: Requirements linking in IBM DOORS
+        before: 3–4 days
+        after: under 1 hour
+    featured: true
+  - id: elt-group-junior-sdet
+    company: ELT Group
+    role: Junior Software Development Engineer in Test
+    team: Hands-on testing, embedded sensor systems
+    location: Rome, Italy
+    start_date:
+      year: 2024
+      month: 1
+    end_date:
+      year: 2024
+      month: 9
+    current: false
+    summary: >
+      Started as a tester: running the regression on every release, then
+      migrating the legacy embedded sensor-system suite to Robot Framework.
+    responsibilities:
+      - >
+        Cut full regression of a 1,000+ test suite from 1 week to under 24
+        hours by migrating a legacy embedded sensor-system suite to Robot
+        Framework and restructuring the tests.
+      - >
+        Reduced test environment setup from 2–3 days to minutes by redesigning
+        the suite architecture and setup process.
+      - >
+        Ran regressions on every release while extending the suite under
+        MIL-STD-498 and DO-178C.
+    technologies:
+      - Robot Framework
+      - Python
+    practices:
+      - Embedded software
+    standards:
+      - MIL-STD-498
+      - DO-178C
+    abbreviations: []
+    metrics:
+      - value: 1,000+
+        label: tests migrated to Robot Framework
+    improvements:
+      - id: full-regression
+        subject: Full regression, 1,000+ tests
+        before: 1 week
+        after: under 24 hours
+        before_hours: 168
+        after_hours: 24
+      - id: environment-setup
+        subject: Test environment setup
+        before: 2–3 days
+        after: minutes
     featured: true
 
 # What the current role involves, shown on the Work home as three panes. Each pane plays a
@@ -237,52 +352,40 @@ education:
 
 skills:
   - id: programming-languages
-    label: Programming languages
+    label: Languages
     context: cv
     items:
       - Python
       - C++
-      - Bash
-  - id: frameworks-libraries
-    label: Frameworks and libraries
-    context: cv
-    items:
-      - Robot Framework
-      - NumPy
-      - Pandas
-      - OpenCV
-      - Scikit-learn
-      - PyTorch
       - Boost
-  - id: devops-automation
-    label: DevOps and automation
-    context: cv
-    items:
-      - Git
-      - GitLab CI/CD
-      - Docker
-      - Kubernetes
-      - YAML
-  - id: requirements-project-tools
-    label: Requirements and project tools
-    context: cv
-    items:
-      - Jira
-      - IBM DOORS
-      - PTC Windchill
+      - ZeroMQ
+      - Bash
   - id: testing
     label: Testing
     context: cv
     items:
-      - Test automation
-      - Unit testing
-      - Integration testing
-      - Model-based testing
-      - Self-healing tests
-      - Coverage analysis
-      - Test plans
-      - Test cases
-      - Requirements traceability
+      - Robot Framework
+      - pytest
+      - Boost.Test
+      - Hardware/software integration testing
+      - Requirements-based testing
+  - id: devops-automation
+    label: CI/CD and infrastructure
+    context: cv
+    items:
+      - GitLab CI/CD
+      - Docker
+      - Kubernetes
+      - Git
+      - Linux (Red Hat, AlmaLinux)
+  - id: requirements-standards
+    label: Requirements and standards
+    context: cv
+    items:
+      - IBM DOORS
+      - PTC Windchill
+      - MIL-STD-498
+      - DO-178C
   - id: hpc-thesis
     label: Current HPC and thesis tools
     context: academic
@@ -295,6 +398,15 @@ skills:
       - CPU performance analysis
       - Memory-bandwidth analysis
       - High-Bandwidth Memory
+  - id: machine-learning
+    label: Machine learning coursework
+    context: academic
+    items:
+      - PyTorch
+      - Scikit-learn
+      - NumPy
+      - Pandas
+      - OpenCV
 
 highlights:
   - id: robot-framework
@@ -302,7 +414,7 @@ highlights:
     title: Robot Framework ecosystem
     summary: >
       I contribute to the Robot Framework ecosystem: changes to the core
-      robotframework project, and open-source tools that help teams generate,
+      robotframework project, and open-source tools that help teams explore,
       run, and understand their Robot Framework suites.
     details:
       - >
@@ -318,8 +430,34 @@ highlights:
         The core open-source automation framework for acceptance testing and
         robotic process automation.
     ecosystem:
-      - LucianCrainic/robot-visual
-      - struggling-student/FSM2Suites
+      - LucianCrainic/robotrun
+      - id: unannounced
+        title: Unannounced
+        description: Something new for Robot Framework. More soon.
+        status: secret
+        technologies: []
+    view: work
+    featured: true
+  - id: jsonbro
+    kind: project
+    title: JSONBro
+    summary: >
+      A fast, focused workbench for JSON inside VS Code: format and repair
+      broken documents, picture them as a tree or graph, and compare two
+      versions, without leaving the editor.
+    details: []
+    roadmap:
+      - label: VS Code extension
+        status: shipped
+      - label: Website
+        status: next
+    links:
+      - label: VS Code Marketplace
+        href: https://marketplace.visualstudio.com/items?itemName=LucianDCrainic.jsonbro
+    technologies:
+      - TypeScript
+      - VS Code
+    repository: jsonbro-labs/JSONBro
     view: work
     featured: true
   - id: jarvis
@@ -378,10 +516,10 @@ views:
       navigation:
         - label: Home
           href: /
-        - label: Projects
-          href: /projects
         - label: About
           href: /about
+        - label: Projects
+          href: /projects
         - label: CV
           href: /cv
     - id: research
@@ -408,6 +546,11 @@ github:
       label: Academic
       enabled: true
       view: research
+    - login: jsonbro-labs
+      type: organization
+      label: JSONBro Labs
+      enabled: true
+      view: work
   repositories:
     visibility: public
     include_forks: false
@@ -417,14 +560,17 @@ github:
       - LucianCrainic/LucianCrainic
       - struggling-student/.github
     featured:
-      - LucianCrainic/robot-visual
-      - struggling-student/FSM2Suites
+      - LucianCrainic/robotrun
+      - jsonbro-labs/JSONBro
       - LucianCrainic/MSc-Thesis
-      - LucianCrainic/JSONBro
       - LucianCrainic/BSc-Thesis
       - struggling-student/kathara-hw
     overrides:
-      LucianCrainic/robot-visual:
+      LucianCrainic/robotrun:
+        title: RobotRun
+        description: >
+          A Robot Framework test explorer and interactive runner, with a
+          terminal UI and a desktop GUI.
         icon: test-dashboard
       struggling-student/FSM2Suites:
         icon: workflow
@@ -444,7 +590,7 @@ github:
         demo_url: ''
         hidden: false
         view: research
-      LucianCrainic/JSONBro:
+      jsonbro-labs/JSONBro:
         icon: json
       LucianCrainic/BSc-Thesis:
         icon: machine-learning

@@ -8,11 +8,9 @@ interface Props {
   eyebrow: string;
   title: string;
   description: string;
-  /** Optional one-line bridge between the two views. */
-  bridge?: string;
 }
 
-const { target, eyebrow, title, description, bridge } = Astro.props;
+const { target, eyebrow, title, description } = Astro.props;
 const Icon = target.id === 'research' ? FlaskConical : BriefcaseBusiness;
 const headingId = `view-crosslink-${target.id}`;
 ---
@@ -30,7 +28,6 @@ const headingId = `view-crosslink-${target.id}`;
       <p class="eyebrow">{eyebrow}</p>
       <h2 class="section-title" id={headingId}>{title}</h2>
       <p>{description}</p>
-      {bridge && <p class="view-crosslink__bridge">{bridge}</p>}
     </div>
     <a class="button" href={target.home}>
       Switch to {target.label}
@@ -73,14 +70,6 @@ const headingId = `view-crosslink-${target.id}`;
     margin: 0.6rem 0 0;
     color: var(--text-soft);
     line-height: 1.65;
-  }
-
-  .view-crosslink__copy > .view-crosslink__bridge {
-    padding-left: 0.85rem;
-    border-left: 2px solid var(--accent);
-    margin-top: 1rem;
-    font-family: var(--font-mono);
-    font-size: 0.74rem;
   }
 
   @media (max-width: 48rem) {

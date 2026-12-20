@@ -35,7 +35,7 @@ test.describe('homepage redesign', () => {
       await expect(staticPage.locator('#current-role')).toContainText('MIL-STD-498 · DO-178C');
       await expect(
         staticPage.getByRole('list', { name: 'Technology stack' }).getByRole('listitem')
-      ).toHaveText(['Python', 'C++', 'Robot Framework', 'GitLab', 'Docker', 'Kubernetes']);
+      ).toHaveText(['Python', 'C++', 'Robot Framework', 'GitLab CI/CD', 'Docker', 'Kubernetes']);
       // The view menu is a native <details> disclosure, so it opens without JavaScript.
       const viewSwitch = staticPage.getByRole('navigation', { name: 'Site view' });
       await viewSwitch.locator('summary').click();
@@ -63,15 +63,14 @@ test.describe('homepage redesign', () => {
     expect(mainSections[0]).toEqual({ className: 'hero', id: '' });
     expect(mainSections.findIndex((section) => section.className.includes('focus-areas'))).toBe(1);
     expect(mainSections.findIndex((section) => section.id === 'current-role')).toBe(2);
-    expect(mainSections.findIndex((section) => section.id === 'engineering-work')).toBe(3);
+    expect(mainSections.some((section) => section.id === 'engineering-work')).toBe(false);
     expect(mainSections.findIndex((section) => section.className.includes('about-preview'))).toBe(
-      4
+      3
     );
     expect(mainSections.at(-1)?.className).toContain('view-crosslink');
     expect(mainSections.some((section) => section.id === 'current-research')).toBe(false);
-    await expect(page.locator('.view-crosslink__bridge')).toHaveText(
-      'Different systems. The same discipline: control the input, observe the execution, measure the result.'
-    );
+    await expect(page.locator('.view-crosslink__bridge')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('The same discipline');
     await expect(page.locator('[data-view-crosslink="research"] a.button')).toHaveAttribute(
       'href',
       '/research'
@@ -178,7 +177,7 @@ test.describe('homepage redesign', () => {
     const fetch = page.locator('[data-role-fetch]');
     await expect(fetch).toContainText('lucian@elt-group');
     await expect(fetch.locator('dt')).toContainText(['Role', 'Host', 'Uptime', 'Standards']);
-    await expect(fetch.locator('time')).toHaveAttribute('datetime', '2024-01');
+    await expect(fetch.locator('time')).toHaveAttribute('datetime', '2025-10');
     await expect(fetch.getByRole('link', { name: /Sapienza/ })).toHaveAttribute(
       'href',
       '/research'
@@ -189,33 +188,27 @@ test.describe('homepage redesign', () => {
       'Robot Framework ecosystem'
     );
     await expect(ecosystem.locator('.ecosystem__commit')).toHaveCount(4);
+    // RobotRun first, then an unannounced tool whose name stays redacted.
+    await expect(ecosystem.locator('.ecosystem__commit--tool .ecosystem__ref')).toContainText([
+      'RobotRun',
+      'coming soon'
+    ]);
     await expect(
       ecosystem.getByRole('link', { name: 'robotframework/robotframework' })
     ).toHaveAttribute('href', 'https://github.com/robotframework/robotframework');
-    await expect(ecosystem.getByRole('link', { name: 'robot-visual' })).toHaveAttribute(
+    await expect(ecosystem.getByRole('link', { name: 'RobotRun' })).toHaveAttribute(
       'href',
-      'https://github.com/LucianCrainic/robot-visual'
+      'https://github.com/LucianCrainic/robotrun'
     );
-    await expect(ecosystem.getByRole('link', { name: 'FSM2Suites' })).toHaveAttribute(
-      'href',
-      'https://github.com/struggling-student/FSM2Suites'
-    );
+    const secret = ecosystem.locator('[data-tool-status="secret"]');
+    await expect(secret.locator('.ecosystem__redacted')).toBeVisible();
+    await expect(secret).toContainText('Something new for Robot Framework');
+    await expect(secret.locator('a')).toHaveCount(0);
+    await expect(ecosystem).not.toContainText('Robot Visual');
+    await expect(ecosystem.getByText('FSM2Suites')).toHaveCount(0);
     await expect(
       ecosystem.getByRole('link', { name: /Fork with my contributions/ })
     ).toHaveAttribute('href', 'https://github.com/LucianCrainic/robotframework');
-  });
-
-  test('uses a two-column engineering-work grid at tablet width', async ({ page, isMobile }) => {
-    test.skip(Boolean(isMobile), 'One tablet breakpoint check is sufficient.');
-    await page.setViewportSize({ width: 768, height: 1024 });
-    await page.goto('/');
-
-    const columnCount = await page
-      .locator('.home-project-grid')
-      .evaluate(
-        (element) => getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length
-      );
-    expect(columnCount).toBe(2);
   });
 
   test('replaces the numbered rail with a progress line contained by native navigation', async ({

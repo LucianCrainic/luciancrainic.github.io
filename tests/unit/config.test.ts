@@ -21,12 +21,11 @@ describe('site configuration', () => {
       src: '/images/profile/lucian-crainic.webp',
       alt: 'Portrait of Lucian Dorin Crainic wearing a dark suit and tie'
     });
-    expect(config.github.accounts.filter((account) => account.enabled)).toHaveLength(2);
+    expect(config.github.accounts.filter((account) => account.enabled)).toHaveLength(3);
     expect(config.github.repositories.featured).toEqual([
-      'LucianCrainic/robot-visual',
-      'struggling-student/FSM2Suites',
+      'LucianCrainic/robotrun',
+      'jsonbro-labs/JSONBro',
       'LucianCrainic/MSc-Thesis',
-      'LucianCrainic/JSONBro',
       'LucianCrainic/BSc-Thesis',
       'struggling-student/kathara-hw'
     ]);
@@ -36,7 +35,7 @@ describe('site configuration', () => {
       ['research', '/research']
     ]);
     expect(config.views.items.map((view) => view.navigation.map((item) => item.href))).toEqual([
-      ['/', '/projects', '/about', '/cv'],
+      ['/', '/about', '/projects', '/cv'],
       ['/research', '/research/projects', '/blog']
     ]);
   });
@@ -46,12 +45,14 @@ describe('site configuration', () => {
 
     expect(config.highlights.map((highlight) => [highlight.id, highlight.view])).toEqual([
       ['robot-framework', 'work'],
+      ['jsonbro', 'work'],
       ['jarvis', 'research'],
       ['tiny-vit', 'research']
     ]);
     expect(config.github.accounts.map((account) => [account.login, account.view])).toEqual([
       ['LucianCrainic', 'work'],
-      ['struggling-student', 'research']
+      ['struggling-student', 'research'],
+      ['jsonbro-labs', 'work']
     ]);
     expect(config.github.repositories.overrides['LucianCrainic/MSc-Thesis']?.view).toBe('research');
   });
@@ -104,12 +105,14 @@ describe('site configuration', () => {
     );
 
     expect(robot?.upstream?.repository).toBe('robotframework/robotframework');
-    expect(robot?.ecosystem).toEqual([
-      'LucianCrainic/robot-visual',
-      'struggling-student/FSM2Suites'
-    ]);
-    for (const fullName of robot?.ecosystem ?? []) {
-      expect(workRepositories.has(fullName), fullName).toBe(true);
+    // RobotRun comes first, then an unannounced tool that is teased but not described.
+    expect(robot?.ecosystem.map((entry) => (typeof entry === 'string' ? entry : entry.id))).toEqual(
+      ['LucianCrainic/robotrun', 'unannounced']
+    );
+    expect(robot?.ecosystem[1]).toMatchObject({ status: 'secret' });
+    expect(JSON.stringify(robot)).not.toContain('Robot Visual');
+    for (const entry of robot?.ecosystem ?? []) {
+      if (typeof entry === 'string') expect(workRepositories.has(entry), entry).toBe(true);
     }
     // Highlights without an ecosystem default to an empty list.
     expect(config.highlights.find((highlight) => highlight.id === 'jarvis')?.ecosystem).toEqual([]);
@@ -153,21 +156,36 @@ describe('site configuration', () => {
 
   it('validates the authorized CV-derived public content', () => {
     const config = loadSiteConfig({ fresh: true });
-    const experience = config.experience[0];
+    const [lead, sdet, junior] = config.experience;
     const [masters, bachelors] = config.education;
 
-    expect(experience).toMatchObject({
+    // Three roles at one company: two promotions in 21 months.
+    expect(config.experience.map((role) => [role.role, role.start_date, role.current])).toEqual([
+      ['Test Lead', { year: 2025, month: 10 }, true],
+      ['Software Development Engineer in Test', { year: 2024, month: 9 }, false],
+      ['Junior Software Development Engineer in Test', { year: 2024, month: 1 }, false]
+    ]);
+    expect(lead).toMatchObject({
       company: 'ELT Group',
-      role: 'Software Development Engineer in Test',
+      team: 'Radar ESM & RWR Systems',
       location: 'Rome, Italy',
-      start_date: { year: 2024, month: 1 },
-      end_date: null,
-      current: true
+      end_date: null
     });
-    expect(experience?.responsibilities).toHaveLength(7);
-    expect(
-      experience?.abbreviations.map(({ term, expansion }) => [term, expansion])
-    ).toContainEqual(['RESM', 'Radar Electronic Support Measures']);
+    expect(lead?.responsibilities).toHaveLength(4);
+    expect(lead?.abbreviations.map(({ term, expansion }) => [term, expansion])).toEqual([
+      ['ESM', 'Electronic Support Measures'],
+      ['RWR', 'Radar Warning Receiver']
+    ]);
+    expect(sdet?.end_date).toEqual({ year: 2025, month: 10 });
+    expect(junior?.end_date).toEqual({ year: 2024, month: 9 });
+    // The regression the CV tracks: 1 week, then under 24 hours, then under 2 hours.
+    const regression = [junior, sdet].map((role) =>
+      role?.improvements.find((item) => item.id === 'full-regression')
+    );
+    expect(regression.map((item) => [item?.before_hours, item?.after_hours])).toEqual([
+      [168, 24],
+      [24, 2]
+    ]);
 
     expect(masters).toMatchObject({
       degree: 'M.Sc. in Computer Science',
@@ -208,6 +226,7 @@ describe('site configuration', () => {
     ]);
     expect(config.highlights.map((highlight) => highlight.id)).toEqual([
       'robot-framework',
+      'jsonbro',
       'jarvis',
       'tiny-vit'
     ]);
@@ -231,6 +250,20 @@ describe('site configuration', () => {
 
     expect(() => parseSiteConfig(config, 'test.yml')).toThrow(
       'experience.0.end_date: Current experience must not define an end date'
+    );
+  });
+
+  it('rejects improvements that set only one duration or do not get faster', () => {
+    const halfTimed = structuredClone(loadSiteConfig());
+    delete halfTimed.experience[1]!.improvements[0]!.after_hours;
+    expect(() => parseSiteConfig(halfTimed, 'test.yml')).toThrow(
+      'before_hours and after_hours must be set together'
+    );
+
+    const slower = structuredClone(loadSiteConfig());
+    slower.experience[1]!.improvements[0]!.after_hours = 48;
+    expect(() => parseSiteConfig(slower, 'test.yml')).toThrow(
+      'An improvement must take less time after than before'
     );
   });
 

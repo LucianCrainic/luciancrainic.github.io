@@ -1,68 +1,47 @@
 ---
-import {
-  ArrowRight,
-  BriefcaseBusiness,
-  ContactRound,
-  ExternalLink,
-  FlaskConical,
-  GitBranch,
-  Languages,
-  Mail,
-  MapPin
-} from '@lucide/astro';
+import { ArrowRight, ContactRound, ExternalLink, GitBranch, Mail, MapPin } from '@lucide/astro';
+import CareerPath from '@/components/about/CareerPath.astro';
+import LanguagesLife from '@/components/about/LanguagesLife.astro';
+import ResearchBridge from '@/components/about/ResearchBridge.astro';
+import SideTools from '@/components/about/SideTools.astro';
+import Toolbox from '@/components/about/Toolbox.astro';
 import Media from '@/components/media/Media.astro';
-import HighlightGrid from '@/components/profile/HighlightGrid.astro';
-import SkillGroups from '@/components/profile/SkillGroups.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { getBlogPosts } from '@/lib/blog';
+import { companyProgression } from '@/lib/career';
 import { loadSiteConfig } from '@/lib/config';
-import { formatMonthDate, toMonthDateAttribute as dateValue } from '@/lib/utils/date';
+import { getViewRepositories } from '@/lib/github/view-repositories';
 import { getSiteView } from '@/lib/views';
 
-interface Abbreviation {
-  term: string;
-  expansion: string;
-}
-
-interface TextSegment {
-  text: string;
-  expansion?: string;
-}
-
 const config = loadSiteConfig();
-const currentExperience = config.experience.find((item) => item.current) ?? config.experience[0];
+const currentExperience = config.experience.find((item) => item.current) ?? config.experience[0]!;
 const currentEducation = config.education.find((item) => item.current);
+const progression = companyProgression(config.experience);
 const professionalSkills = config.skills.filter((group) => group.context === 'cv');
 const workHighlights = config.highlights.filter((highlight) => highlight.view === 'work');
+const workRepositories = getViewRepositories(config, 'work');
+const researchRepositories = getViewRepositories(config, 'research');
+const workView = getSiteView(config.views, 'work');
 const researchView = getSiteView(config.views, 'research');
+const posts = await getBlogPosts({ includeDrafts: false });
+const latestPost = posts[0];
 
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const technicalText = (text: string, abbreviations: Abbreviation[]): TextSegment[] => {
-  const definitions = new Map(
-    abbreviations.map((abbreviation) => [abbreviation.term, abbreviation.expansion])
-  );
-  const terms = [...definitions.keys()].sort((left, right) => right.length - left.length);
-  if (terms.length === 0) return [{ text }];
-
-  const pattern = new RegExp(`\\b(${terms.map(escapeRegExp).join('|')})\\b`, 'g');
-  return text
-    .split(pattern)
-    .filter(Boolean)
-    .map((segment) => ({
-      text: segment,
-      expansion: definitions.get(segment)
-    }));
-};
-
+const sections = [
+  { id: 'experience', label: 'Career' },
+  { id: 'toolbox', label: 'Toolbox' },
+  { id: 'beyond-work', label: 'Beyond work' },
+  { id: 'life', label: 'Languages & life' },
+  { id: 'research-bridge', label: 'Research' }
+];
 const emailHref = config.social.email ? `mailto:${config.social.email}` : '';
 ---
 
 <BaseLayout
   title={`About ${config.identity.full_name}`}
-  description={`About ${config.identity.full_name}: embedded software testing, test automation, professional experience, skills, and open-source work.`}
+  description={`About ${config.identity.full_name}: from junior SDET to test lead at ${currentExperience.company}, the tools behind the work, open-source side projects, and the research beyond it.`}
   type="profile"
 >
-  <header class="about-hero section">
+  <header class="about-hero">
     <div class="shell about-hero__grid">
       <div class="about-photo">
         <Media
@@ -84,17 +63,28 @@ const emailHref = config.social.email ? `mailto:${config.social.email}` : '';
       <div class="about-intro">
         <p class="eyebrow">About</p>
         <h1 class="page-title">{config.identity.full_name}</h1>
-        <p class="identity-role">{config.identity.primary_role}</p>
-        <p class="identity-study">{config.identity.secondary_role}</p>
+        <p class="about-role">
+          <span class="about-role__status" aria-hidden="true"></span>
+          <span>{currentExperience.role} · {currentExperience.company}</span>
+        </p>
+        <p class="about-roles">
+          <span>{config.identity.secondary_role}</span>
+          {
+            currentEducation && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{currentEducation.institution}</span>
+              </>
+            )
+          }
+        </p>
         <p class="about-lede">{config.profile.short_bio}</p>
-        <p class="about-summary">{config.profile.professional_summary}</p>
 
-        <div class="cluster about-actions">
+        <div class="about-actions">
           <a class="button" href="/cv">
             View my CV
             <ArrowRight aria-hidden="true" size={16} />
           </a>
-          <a class="button button--secondary" href="/projects">Explore projects</a>
         </div>
 
         <div class="contact-links" aria-label="Contact and profile links">
@@ -117,247 +107,205 @@ const emailHref = config.social.email ? `mailto:${config.social.email}` : '';
     </div>
   </header>
 
-  <section class="current-work section--compact" aria-labelledby="current-work-title">
-    <div class="shell current-grid">
-      <div>
-        <p class="eyebrow">Current work</p>
-        <h2 class="section-title" id="current-work-title">
-          Building confidence in embedded systems.
-        </h2>
-        <p>{config.profile.professional_summary}</p>
-      </div>
-      {
-        currentExperience && (
-          <article class="current-card surface">
-            <div class="current-card__icon">
-              <BriefcaseBusiness aria-hidden="true" size={22} />
-            </div>
-            <div>
-              <p>{currentExperience.company}</p>
-              <h3>{currentExperience.role}</h3>
-              <span>
-                {currentExperience.location} ·{' '}
-                <time datetime={dateValue(currentExperience.start_date)}>
-                  {formatMonthDate(currentExperience.start_date)}
-                </time>{' '}
-                – Present
-              </span>
-            </div>
-          </article>
-        )
-      }
-    </div>
-  </section>
-
-  <section class="timeline-section section" id="experience" aria-labelledby="experience-title">
-    <div class="shell split-heading">
-      <div>
-        <p class="eyebrow">Experience</p>
-        <h2 class="section-title" id="experience-title">Verification as an engineering system.</h2>
-      </div>
-      <p>
-        Requirement-driven testing, reusable automation, and collaboration across software and
-        hardware disciplines.
-      </p>
-    </div>
-
-    <div class="shell experience-list">
-      {
-        config.experience.map((experience, index) => (
-          <article class="experience-card surface">
-            <div class="timeline-marker" aria-hidden="true">
-              <span>{String(index + 1).padStart(2, '0')}</span>
-            </div>
-
-            <div class="experience-card__content">
-              <header class="entry-heading">
-                <div>
-                  <p>{experience.company}</p>
-                  <h3>{experience.role}</h3>
-                  <span>{experience.location}</span>
-                </div>
-                <p class="entry-period">
-                  <time datetime={dateValue(experience.start_date)}>
-                    {formatMonthDate(experience.start_date)}
-                  </time>
-                  <span aria-hidden="true">—</span>
-                  {experience.current ? (
-                    <span>Present</span>
-                  ) : (
-                    experience.end_date && (
-                      <time datetime={dateValue(experience.end_date)}>
-                        {formatMonthDate(experience.end_date)}
-                      </time>
-                    )
-                  )}
-                </p>
-              </header>
-
-              <p class="entry-summary">
-                {technicalText(experience.summary, experience.abbreviations).map((segment) =>
-                  segment.expansion ? (
-                    <abbr title={segment.expansion}>{segment.text}</abbr>
-                  ) : (
-                    segment.text
-                  )
-                )}
-              </p>
-
-              <div class="entry-meta" aria-label="Experience technologies and standards">
-                {experience.technologies.map((technology) => (
-                  <span>{technology}</span>
-                ))}
-                {experience.standards.map((standard) => (
-                  <span>{standard}</span>
-                ))}
-              </div>
-
-              <h4>Responsibilities</h4>
-              <ul class="responsibility-list">
-                {experience.responsibilities.map((responsibility) => (
-                  <li>
-                    {technicalText(responsibility, experience.abbreviations).map((segment) =>
-                      segment.expansion ? (
-                        <abbr title={segment.expansion}>{segment.text}</abbr>
-                      ) : (
-                        segment.text
-                      )
-                    )}
-                  </li>
-                ))}
-              </ul>
-
-              <div class="terminology">
-                <h4>Technical terminology</h4>
-                <dl>
-                  {experience.abbreviations.map((abbreviation) => (
-                    <div>
-                      <dt>
-                        <abbr title={abbreviation.expansion}>{abbreviation.term}</abbr>
-                      </dt>
-                      <dd>{abbreviation.expansion}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </div>
-          </article>
-        ))
-      }
-    </div>
-  </section>
-
-  <section class="skills-section section" aria-labelledby="skills-title">
+  <nav class="about-nav" aria-label="On this page" data-about-nav>
     <div class="shell">
-      <div class="split-heading">
+      <ol>
+        {
+          sections.map((section, index) => (
+            <li>
+              <a href={`#${section.id}`} data-section-link={section.id}>
+                <span class="about-nav__index" aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span class="about-nav__label">{section.label}</span>
+                <span class="about-nav__track" aria-hidden="true">
+                  <span class="about-nav__fill" />
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </nav>
+
+  <section class="about-section section" id="experience" aria-labelledby="experience-title">
+    <div class="shell">
+      <div class="about-heading">
         <div>
-          <p class="eyebrow">Technical skills</p>
-          <h2 class="section-title" id="skills-title">Tools grouped by how I use them.</h2>
+          <p class="eyebrow">Career</p>
+          <h2 class="section-title" id="experience-title">From running tests to leading them.</h2>
         </div>
         <p>
-          Skills from professional work and the CV. Tools from MSc and thesis research live in the
-          research view. No proficiency rankings are implied.
+          {
+            progression
+              ? `${progression.roles.length} roles at ${progression.company}: testing the system, automating how it is verified, then leading the team that owns it. Pick a role to see what each step added.`
+              : config.profile.professional_summary
+          }
         </p>
       </div>
-
-      <SkillGroups groups={professionalSkills} />
+      <CareerPath experience={config.experience} />
     </div>
   </section>
 
-  <section class="highlights-section section" aria-labelledby="highlights-title">
-    <div class="shell split-heading">
-      <div>
-        <p class="eyebrow">Open source</p>
-        <h2 class="section-title" id="highlights-title">Work beyond the daily brief.</h2>
-      </div>
-      <p>
-        Selected contributions from the CV, with live repository metadata available on the Projects
-        page.
-      </p>
-    </div>
-
+  <section
+    class="about-section about-section--soft section"
+    id="toolbox"
+    aria-labelledby="toolbox-title"
+  >
     <div class="shell">
-      <HighlightGrid highlights={workHighlights} />
+      <div class="about-heading">
+        <div>
+          <p class="eyebrow">Toolbox</p>
+          <h2 class="section-title" id="toolbox-title">What I work with, every day.</h2>
+        </div>
+        <p>
+          The stack behind the verification work, grouped as in the CV. Pick a role to see which
+          tools it brought in. Research tools live in the research view.
+        </p>
+      </div>
+      <Toolbox groups={professionalSkills} experience={config.experience} />
     </div>
   </section>
 
-  <section class="personal-section section" aria-labelledby="personal-title">
-    <div class="shell personal-grid">
-      <div>
-        <p class="eyebrow">Languages and beyond</p>
-        <h2 class="section-title" id="personal-title">Working across languages and teams.</h2>
+  <section class="about-section section" id="beyond-work" aria-labelledby="beyond-work-title">
+    <div class="shell">
+      <div class="about-heading">
+        <div>
+          <p class="eyebrow">Beyond the daily brief</p>
+          <h2 class="section-title" id="beyond-work-title">
+            I build the tools my team and I need.
+          </h2>
+        </div>
         <p>
-          The languages I use for documentation, reviews, and collaboration with international
-          engineering teams.
+          Outside the day job I build open-source tools for the problems I meet at work: exploring
+          and running Robot Framework suites, and reading the JSON our systems produce. They are for
+          me and my colleagues first.
         </p>
       </div>
-
-      <article class="personal-card">
-        <div class="personal-card__heading">
-          <Languages aria-hidden="true" size={20} />
-          <h3>Languages</h3>
-        </div>
-        <dl>
-          {
-            config.languages.map((language) => (
-              <div>
-                <dt>{language.name}</dt>
-                <dd>{language.proficiency}</dd>
-              </div>
-            ))
-          }
-        </dl>
-      </article>
-
-      <article class="personal-card personal-card--research" data-view-crosslink="research">
-        <div class="personal-card__heading">
-          <FlaskConical aria-hidden="true" size={20} />
-          <h3>Education and research</h3>
-        </div>
-        <p>
-          {
-            currentEducation
-              ? `${currentEducation.degree} at ${currentEducation.institution}, with a thesis on ${config.profile.thesis_focus}.`
-              : config.profile.research_summary
-          }
-        </p>
-        <a class="text-link" href={`${researchView.home}#education`}>
-          Open the research view
-          <ArrowRight aria-hidden="true" size={15} />
-        </a>
-      </article>
+      <SideTools highlights={workHighlights} repositories={workRepositories} />
     </div>
   </section>
 
-  <section class="about-cta section--compact">
-    <div class="shell about-cta__inner">
-      <div>
-        <p class="eyebrow">Full background</p>
-        <h2 class="section-title">Experience, education, and technical work.</h2>
-        <p>Open the synchronized PDF or download a copy for later.</p>
+  <section class="about-section about-section--soft section" id="life" aria-labelledby="life-title">
+    <div class="shell">
+      <div class="about-heading">
+        <div>
+          <p class="eyebrow">Languages and beyond</p>
+          <h2 class="section-title" id="life-title">Three languages, and life offline.</h2>
+        </div>
+        <p>
+          Italian and Romanian are my native languages, and English is my working one. When the
+          laptop closes, I am usually outside: on foot, on a bike, or behind a camera.
+        </p>
       </div>
-      <a class="button" href="/cv">
-        Open CV
-        <ArrowRight aria-hidden="true" size={16} />
-      </a>
+      <LanguagesLife languages={config.languages} interests={config.interests} />
+    </div>
+  </section>
+
+  <section
+    class="about-section section"
+    id="research-bridge"
+    aria-labelledby="research-bridge-title"
+  >
+    <div class="shell">
+      <div class="about-heading">
+        <div>
+          <p class="eyebrow">The other half</p>
+          <h2 class="section-title" id="research-bridge-title">Research, studies, and writing.</h2>
+        </div>
+        <p>{config.profile.research_summary}</p>
+      </div>
+      <ResearchBridge
+        workView={workView}
+        researchView={researchView}
+        study={currentEducation}
+        role={currentExperience.role}
+        company={currentExperience.company}
+        workProjectCount={workRepositories.length}
+        researchProjectCount={researchRepositories.length}
+        latestPost={latestPost
+          ? { title: latestPost.title, url: latestPost.url, published: latestPost.published }
+          : undefined}
+        postCount={posts.length}
+      />
     </div>
   </section>
 </BaseLayout>
 
+<script>
+  /*
+   * Reading progress: each link's bar fills as its section scrolls past a line 40% down the
+   * viewport, and the section under that line is marked current. Without JavaScript the
+   * links still jump to their sections.
+   */
+  const nav = document.querySelector<HTMLElement>('[data-about-nav]');
+  const links = [...(nav?.querySelectorAll<HTMLAnchorElement>('[data-section-link]') ?? [])];
+  const pairs = links
+    .map((link) => ({ link, section: document.getElementById(link.dataset.sectionLink ?? '') }))
+    .filter((pair): pair is { link: HTMLAnchorElement; section: HTMLElement } =>
+      Boolean(pair.section)
+    );
+
+  if (nav && pairs.length > 0) {
+    let current = '';
+    let frame = 0;
+    const update = (): void => {
+      frame = 0;
+      const line = window.innerHeight * 0.4;
+      /* The last section can be too short to pass the line: at the page end, it is read. */
+      const atEnd =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      let active = '';
+      for (const { link, section } of pairs) {
+        const rect = section.getBoundingClientRect();
+        const progress = atEnd ? 1 : Math.min(1, Math.max(0, (line - rect.top) / rect.height));
+        link.style.setProperty('--progress', progress.toFixed(3));
+        if (rect.top <= line && rect.bottom > line) active = link.dataset.sectionLink ?? '';
+      }
+      if (atEnd) active = pairs.at(-1)?.link.dataset.sectionLink ?? active;
+      if (active === current) return;
+      current = active;
+      for (const { link } of pairs) {
+        if (link.dataset.sectionLink === active) {
+          link.setAttribute('aria-current', 'location');
+          /* Keep the current link in view when the list scrolls sideways on narrow screens. */
+          const list = link.closest('ol');
+          if (list && list.scrollWidth > list.clientWidth) {
+            list.scrollTo({ left: link.offsetLeft - 16, behavior: 'auto' });
+          }
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      }
+    };
+    const schedule = (): void => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    update();
+  }
+</script>
+
 <style>
   .about-hero {
-    padding-top: clamp(3rem, 8vw, 7rem);
+    padding-block: clamp(2.6rem, 6vw, 5rem) clamp(2.2rem, 4vw, 3.5rem);
   }
 
   .about-hero__grid {
     display: grid;
-    grid-template-columns: minmax(17rem, 0.7fr) minmax(0, 1.3fr);
+    grid-template-columns: minmax(15rem, 0.55fr) minmax(0, 1.45fr);
     align-items: center;
-    gap: clamp(2.5rem, 8vw, 7rem);
+    gap: clamp(2rem, 6vw, 5rem);
   }
 
   .about-photo {
     position: relative;
+  }
+
+  .about-intro {
+    min-width: 0;
   }
 
   .about-photo :global(.media-frame) {
@@ -368,17 +316,6 @@ const emailHref = config.social.email ? `mailto:${config.social.email}` : '';
         transparent 58%
       ),
       linear-gradient(145deg, var(--surface-raised), var(--accent-soft));
-  }
-
-  .about-photo::before {
-    position: absolute;
-    z-index: -1;
-    top: -1rem;
-    right: 1.5rem;
-    width: 55%;
-    height: 1rem;
-    border-top: 1px solid var(--accent);
-    content: '';
   }
 
   .about-photo__caption {
@@ -394,35 +331,68 @@ const emailHref = config.social.email ? `mailto:${config.social.email}` : '';
     font-size: 0.64rem;
   }
 
-  .identity-role,
-  .identity-study {
-    margin: 0.75rem 0 0;
+  .about-role {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0.9rem 0 0;
     font-weight: 750;
   }
 
-  .identity-study {
-    margin-top: 0.15rem;
-    color: var(--accent-text);
-    font-size: 0.86rem;
+  /* A pulsing status light, as on the Work home: the role is current. */
+  .about-role__status {
+    position: relative;
+    width: 0.5rem;
+    height: 0.5rem;
+    flex: none;
+    border-radius: 50%;
+    background: var(--success);
   }
 
-  .about-lede,
-  .about-summary {
+  .about-role__status::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--success);
+    content: '';
+    animation: about-role-pulse 2.4s ease-out infinite;
+  }
+
+  @keyframes about-role-pulse {
+    from {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+
+    70%,
+    to {
+      opacity: 0;
+      transform: scale(2.6);
+    }
+  }
+
+  .about-roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+    margin: 0.3rem 0 0;
+    color: var(--accent-text);
+    font-size: 0.82rem;
+  }
+
+  .about-lede {
     max-width: 44rem;
-    margin: 1.25rem 0 0;
+    margin: 1.1rem 0 0;
     color: var(--text);
     font-size: 1.05rem;
-    line-height: 1.7;
-  }
-
-  .about-summary {
-    margin-top: 0.8rem;
-    color: var(--text-soft);
-    font-size: 0.92rem;
+    line-height: 1.65;
   }
 
   .about-actions {
-    margin-top: 1.6rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.5rem;
   }
 
   .contact-links {
@@ -430,7 +400,7 @@ const emailHref = config.social.email ? `mailto:${config.social.email}` : '';
     align-items: center;
     flex-wrap: wrap;
     gap: 0.65rem 1rem;
-    margin-top: 1.25rem;
+    margin-top: 1.1rem;
   }
 
   .contact-links a {
@@ -448,391 +418,151 @@ const emailHref = config.social.email ? `mailto:${config.social.email}` : '';
     text-decoration: underline;
   }
 
-  .current-work {
+  /* On-page navigation: a reading-progress stepper that sticks under the site header. */
+  .about-nav {
+    position: sticky;
+    z-index: 40;
+    top: var(--nav-height);
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--page) 92%, transparent);
+    backdrop-filter: blur(12px) saturate(1.2);
+  }
+
+  .about-nav ol {
+    display: grid;
+    grid-auto-columns: minmax(7.5rem, 1fr);
+    grid-auto-flow: column;
+    gap: clamp(0.5rem, 2vw, 1.5rem);
+    overflow-x: auto;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    scrollbar-width: none;
+  }
+
+  .about-nav a {
+    --progress: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.15rem 0.5rem;
+    padding: 0.75rem 0 0;
+    color: var(--text-soft);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .about-nav__index {
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    transition: color var(--duration-fast) ease;
+  }
+
+  .about-nav__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color var(--duration-fast) ease;
+  }
+
+  /* The bar sits on the nav's bottom border, so the five read as one progress line. */
+  .about-nav__track {
+    position: relative;
+    height: 2px;
+    margin-top: 0.65rem;
+    margin-bottom: -1px;
+    grid-column: 1 / -1;
+    overflow: hidden;
+    background: var(--border);
+  }
+
+  .about-nav__fill {
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: scaleX(var(--progress));
+    transform-origin: left;
+  }
+
+  .about-nav a:hover .about-nav__label {
+    color: var(--text);
+  }
+
+  .about-nav a:focus-visible {
+    border-radius: var(--radius-sm);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .about-nav a[aria-current='location'] .about-nav__label {
+    color: var(--text);
+  }
+
+  .about-nav a[aria-current='location'] .about-nav__index {
+    color: var(--accent-text);
+  }
+
+  .about-nav a[aria-current='location'] .about-nav__track {
+    height: 3px;
+  }
+
+  @media (forced-colors: active) {
+    .about-nav__fill {
+      background: Highlight;
+    }
+  }
+
+  .about-section {
+    scroll-margin-top: calc(var(--nav-height) + 3.5rem);
+  }
+
+  .about-section--soft {
     border-block: 1px solid var(--border);
     background: var(--page-soft);
   }
 
-  .current-grid {
+  .about-heading {
     display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(20rem, 1.1fr);
-    align-items: center;
-    gap: clamp(2rem, 7vw, 6rem);
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    align-items: end;
+    gap: 1rem clamp(2rem, 6vw, 5rem);
+    margin-bottom: clamp(1.6rem, 4vw, 2.4rem);
   }
 
-  .current-grid > div > p:last-child {
-    max-width: 42rem;
-    color: var(--text-soft);
-    line-height: 1.7;
-  }
-
-  .current-card {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 1rem;
-    padding: 1.2rem;
-  }
-
-  .current-card__icon {
-    display: grid;
-    width: 3.25rem;
-    height: 3.25rem;
-    place-items: center;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
-
-  .current-card p {
+  .about-heading > p {
+    max-width: 36rem;
     margin: 0;
-    color: var(--accent-text);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .current-card h3 {
-    margin: 0.35rem 0;
-    font-size: 1rem;
-  }
-
-  .current-card span {
-    color: var(--text-faint);
-    font-size: 0.7rem;
-  }
-
-  .experience-list {
-    display: grid;
-    gap: 1.2rem;
-  }
-
-  .experience-card {
-    display: grid;
-    grid-template-columns: 4.2rem minmax(0, 1fr);
-    padding: 0;
-    overflow: hidden;
-  }
-
-  .timeline-marker {
-    display: flex;
-    justify-content: center;
-    padding-top: 1.45rem;
-    border-right: 1px solid var(--border);
-    background: var(--page-soft);
-  }
-
-  .timeline-marker span {
-    color: var(--accent-text);
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-  }
-
-  .experience-card__content {
-    min-width: 0;
-    padding: clamp(1.2rem, 4vw, 2rem);
-  }
-
-  .entry-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 1.5rem;
-  }
-
-  .entry-heading p {
-    margin: 0;
-    color: var(--accent-text);
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .entry-heading h3 {
-    margin: 0.35rem 0;
-    font-size: clamp(1.05rem, 2.5vw, 1.3rem);
-  }
-
-  .entry-heading div > span {
-    display: block;
-    color: var(--text-soft);
-    font-size: 0.78rem;
-  }
-
-  .entry-period {
-    display: flex;
-    align-items: start;
-    flex-wrap: wrap;
-    justify-content: end;
-    gap: 0.3rem;
-    margin: 0;
-    color: var(--text-faint);
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    white-space: nowrap;
-  }
-
-  .entry-summary {
-    max-width: 72rem;
-    margin: 1.5rem 0 0;
-    color: var(--text-soft);
-    line-height: 1.75;
-  }
-
-  abbr {
-    text-decoration-color: var(--accent);
-    text-underline-offset: 0.18em;
-  }
-
-  .entry-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 1.2rem;
-  }
-
-  .entry-meta span {
-    padding: 0.3rem 0.5rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--text-soft);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-  }
-
-  .experience-card h4 {
-    margin: 1.8rem 0 0.8rem;
-    font-size: 0.78rem;
-  }
-
-  .responsibility-list {
-    display: grid;
-    gap: 0.7rem;
-    padding: 0;
-    margin: 0;
-    list-style: none;
-  }
-
-  .responsibility-list li {
-    position: relative;
-    padding-left: 1.2rem;
-    color: var(--text-soft);
-    font-size: 0.84rem;
-    line-height: 1.68;
-  }
-
-  .responsibility-list li::before {
-    position: absolute;
-    top: 0.72em;
-    left: 0;
-    width: 0.35rem;
-    height: 1px;
-    background: var(--accent);
-    content: '';
-  }
-
-  .terminology {
-    padding-top: 1.1rem;
-    margin-top: 1.8rem;
-    border-top: 1px solid var(--border);
-  }
-
-  .terminology h4 {
-    margin-top: 0;
-  }
-
-  .terminology dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem 1.5rem;
-    margin: 0;
-  }
-
-  .terminology dl div {
-    display: grid;
-    grid-template-columns: 4rem minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-
-  .terminology dt {
-    color: var(--text);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-  }
-
-  .terminology dd {
-    margin: 0;
-    color: var(--text-faint);
-    font-size: 0.7rem;
-  }
-
-  .highlights-section,
-  .about-cta {
-    border-top: 1px solid var(--border);
-    background: var(--page-soft);
-  }
-
-  .personal-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(13rem, 0.8fr));
-    gap: 1rem;
-  }
-
-  .personal-grid > div {
-    padding-right: clamp(1rem, 5vw, 4rem);
-  }
-
-  .personal-grid > div > p:last-child {
     color: var(--text-soft);
     line-height: 1.65;
   }
 
-  .personal-card {
-    padding: 1.2rem;
-    border-left: 1px solid var(--border);
-  }
-
-  .personal-card__heading {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    color: var(--accent-text);
-  }
-
-  .personal-card h3 {
-    margin: 0;
-    color: var(--text);
-    font-size: 0.9rem;
-  }
-
-  .personal-card dl {
-    display: grid;
-    gap: 0.55rem;
-    padding: 0;
-    margin: 1.2rem 0 0;
-    list-style: none;
-  }
-
-  .personal-card dl div {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-bottom: 0.45rem;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .personal-card dt,
-  .personal-card dd {
-    margin: 0;
-    color: var(--text-soft);
-    font-size: 0.74rem;
-  }
-
-  .personal-card dd {
-    color: var(--text-faint);
-    font-family: var(--font-mono);
-  }
-
-  .personal-card--research p {
-    margin: 1.2rem 0 0.9rem;
-    color: var(--text-soft);
-    font-size: 0.78rem;
-    line-height: 1.6;
-  }
-
-  .personal-card--research .text-link {
-    font-size: 0.74rem;
-  }
-
-  .about-cta__inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2rem;
-  }
-
-  .about-cta h2 {
-    margin-bottom: 0.6rem;
-  }
-
-  .about-cta p:last-child {
-    margin: 0;
-    color: var(--text-soft);
-  }
-
-  @media (max-width: 64rem) {
+  @media (max-width: 56rem) {
     .about-hero__grid {
-      gap: 3rem;
-    }
-
-    .personal-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .personal-grid > div {
-      grid-column: 1 / -1;
-    }
-  }
-
-  @media (max-width: 48rem) {
-    .about-hero__grid,
-    .current-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .about-photo {
-      width: min(100%, 25rem);
+      width: min(100%, 15rem);
     }
 
-    .about-photo__caption {
-      right: 0.6rem;
-    }
-
-    .experience-card {
-      grid-template-columns: 2.8rem minmax(0, 1fr);
-    }
-
-    .entry-heading {
-      grid-template-columns: 1fr;
-    }
-
-    .entry-period {
-      justify-content: start;
-      white-space: normal;
-    }
-
-    .terminology dl {
-      grid-template-columns: 1fr;
+    .about-heading {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
     }
   }
 
   @media (max-width: 38rem) {
-    .personal-grid {
-      grid-template-columns: 1fr;
+    .about-photo__caption {
+      right: 0.6rem;
     }
+  }
 
-    .experience-card {
-      grid-template-columns: 1fr;
-    }
-
-    .timeline-marker {
-      justify-content: start;
-      padding: 0.75rem 1rem;
-      border-right: 0;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .personal-card {
-      border-top: 1px solid var(--border);
-      border-left: 0;
-    }
-
-    .about-cta__inner {
-      align-items: start;
-      flex-direction: column;
+  @media (prefers-reduced-motion: reduce) {
+    .about-role__status::after {
+      animation: none;
+      opacity: 0;
     }
   }
 </style>

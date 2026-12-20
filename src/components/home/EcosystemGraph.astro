@@ -1,7 +1,7 @@
 ---
 import { ExternalLink } from '@lucide/astro';
 import TechIcon from '@/components/common/TechIcon.astro';
-import type { Highlight } from '@/config/schema';
+import type { EcosystemTool, Highlight } from '@/config/schema';
 import { resolveBrandMark } from '@/lib/tech-icons';
 import type { Repository } from '@/types/repository';
 
@@ -16,9 +16,16 @@ const githubUrl = (fullName: string): string => `https://github.com/${fullName}`
 const byName = new Map(
   repositories.map((repository) => [repository.fullName.toLocaleLowerCase(), repository])
 );
+/* Synchronized repositories resolve to their live data; authored tools have no repository yet. */
+type ToolEntry =
+  { kind: 'repository'; repository: Repository } | { kind: 'authored'; tool: EcosystemTool };
 const tools = highlight.ecosystem
-  .map((fullName) => byName.get(fullName.toLocaleLowerCase()))
-  .filter((repository): repository is Repository => Boolean(repository));
+  .map((entry): ToolEntry | null => {
+    if (typeof entry !== 'string') return { kind: 'authored', tool: entry };
+    const repository = byName.get(entry.toLocaleLowerCase());
+    return repository ? { kind: 'repository', repository } : null;
+  })
+  .filter((entry): entry is ToolEntry => entry !== null);
 
 /** GitHub descriptions often open with an emoji or :shortcode:; the graph reads cleaner without. */
 const cleanDescription = (description: string | null): string =>
@@ -100,32 +107,59 @@ const stackTitle = (label: string): string => resolveBrandMark(label)?.title ?? 
         )
       }
       {
-        tools.map((repository) => (
-          <li class="ecosystem__commit ecosystem__commit--tool">
-            <span class="ecosystem__fork-line" aria-hidden="true" />
-            <span class="ecosystem__dot" aria-hidden="true" />
-            <p class="ecosystem__ref">
-              <a href={repository.githubUrl} target="_blank" rel="noreferrer">
-                {repository.title}
-                <ExternalLink aria-hidden="true" size={12} />
-              </a>
-              <span class="ecosystem__decoration">
-                (<span class="ecosystem__branch">tool</span>)
-              </span>
-            </p>
-            <p class="ecosystem__message">{cleanDescription(repository.description)}</p>
-            {toolStack(repository).length > 0 && (
-              <ul class="ecosystem__icons" aria-label={`${repository.title} built with`}>
-                {toolStack(repository).map((label) => (
-                  <li class="tech-chip" title={stackTitle(label)}>
-                    <TechIcon label={label} size={13} />
-                    <span class="sr-only">{stackTitle(label)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))
+        tools.map((entry) =>
+          entry.kind === 'repository' ? (
+            <li class="ecosystem__commit ecosystem__commit--tool">
+              <span class="ecosystem__fork-line" aria-hidden="true" />
+              <span class="ecosystem__dot" aria-hidden="true" />
+              <p class="ecosystem__ref">
+                <a href={entry.repository.githubUrl} target="_blank" rel="noreferrer">
+                  {entry.repository.title}
+                  <ExternalLink aria-hidden="true" size={12} />
+                </a>
+                <span class="ecosystem__decoration">
+                  (<span class="ecosystem__branch">tool</span>)
+                </span>
+              </p>
+              <p class="ecosystem__message">{cleanDescription(entry.repository.description)}</p>
+              {toolStack(entry.repository).length > 0 && (
+                <ul class="ecosystem__icons" aria-label={`${entry.repository.title} built with`}>
+                  {toolStack(entry.repository).map((label) => (
+                    <li class="tech-chip" title={stackTitle(label)}>
+                      <TechIcon label={label} size={13} />
+                      <span class="sr-only">{stackTitle(label)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ) : (
+            <li
+              class="ecosystem__commit ecosystem__commit--tool ecosystem__commit--pending"
+              data-tool-status={entry.tool.status}
+            >
+              <span class="ecosystem__fork-line" aria-hidden="true" />
+              <span class="ecosystem__dot" aria-hidden="true" />
+              <p class="ecosystem__ref">
+                {entry.tool.status === 'secret' ? (
+                  <span class="ecosystem__redacted">
+                    <span class="sr-only">{entry.tool.title}</span>
+                  </span>
+                ) : (
+                  <span class="ecosystem__title">{entry.tool.title}</span>
+                )}
+                <span class="ecosystem__decoration">
+                  (<span class="ecosystem__branch">tool</span>,{' '}
+                  <span class="ecosystem__status">
+                    {entry.tool.status === 'secret' ? 'coming soon' : entry.tool.status}
+                  </span>
+                  )
+                </span>
+              </p>
+              <p class="ecosystem__message">{entry.tool.description}</p>
+            </li>
+          )
+        )
       }
       {
         highlight.details.map((detail) => (
@@ -354,6 +388,59 @@ const stackTitle = (label: string): string => resolveBrandMark(label)?.title ?? 
     text-underline-offset: 0.2em;
   }
 
+  .ecosystem__title {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .ecosystem__status {
+    color: var(--term-violet);
+    font-weight: 700;
+  }
+
+  /* An unannounced tool: its name stays blacked out, with a slow shimmer. */
+  .ecosystem__redacted {
+    display: inline-block;
+    width: 7.5rem;
+    height: 0.85em;
+    border-radius: 0.15rem;
+    background:
+      linear-gradient(
+          100deg,
+          transparent 30%,
+          color-mix(in srgb, var(--term-violet) 55%, transparent) 50%,
+          transparent 70%
+        ) -150%
+        0 / 60% 100% no-repeat,
+      var(--border-strong);
+    vertical-align: -0.08em;
+    animation: ecosystem-redacted 3.2s ease-in-out infinite;
+  }
+
+  @keyframes ecosystem-redacted {
+    to {
+      background-position:
+        250% 0,
+        0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ecosystem__redacted {
+      animation: none;
+    }
+  }
+
+  /* A tool without a public repository yet: a dashed branch and a hollow commit. */
+  .ecosystem__commit--pending .ecosystem__fork-line {
+    border-style: dashed;
+  }
+
+  .ecosystem__commit--pending .ecosystem__dot {
+    border-style: dashed;
+    border-color: var(--term-violet);
+  }
+
   .ecosystem__ref a svg {
     color: var(--text-faint);
   }
@@ -429,6 +516,10 @@ const stackTitle = (label: string): string => resolveBrandMark(label)?.title ?? 
   }
 
   @media (forced-colors: active) {
+    .ecosystem__redacted {
+      background: CanvasText;
+    }
+
     .ecosystem__commit::before,
     .ecosystem__dot,
     .ecosystem__fork-line {

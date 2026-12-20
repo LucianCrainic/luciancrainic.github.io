@@ -1,0 +1,204 @@
+---
+import { Bike, Building2, Camera, Footprints, Mountain, Sparkles, TreePine } from '@lucide/astro';
+import type { SiteConfig } from '@/config/schema';
+
+interface Props {
+  languages: SiteConfig['languages'];
+  interests: SiteConfig['interests'];
+}
+
+const { languages, interests } = Astro.props;
+const CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
+
+/** How many CEFR steps a proficiency fills: native fills the scale. */
+const filledSteps = (proficiency: string): number => {
+  if (/native/i.test(proficiency)) return CEFR_LEVELS.length;
+  const index = CEFR_LEVELS.indexOf(
+    proficiency.trim().toUpperCase() as (typeof CEFR_LEVELS)[number]
+  );
+  return index + 1;
+};
+
+const describe = (proficiency: string): string =>
+  /native/i.test(proficiency) ? 'Native speaker' : `${proficiency} on the CEFR scale`;
+
+/** Interests map to a glyph by keyword; anything unmatched gets a neutral one. */
+const interestIcon = (interest: string) => {
+  const value = interest.toLocaleLowerCase();
+  if (value.includes('urban')) return Building2;
+  if (value.includes('nature')) return TreePine;
+  if (value.includes('photo')) return Camera;
+  if (value.includes('run')) return Footprints;
+  if (value.includes('cycl') || value.includes('bike')) return Bike;
+  if (value.includes('trek') || value.includes('hik')) return Mountain;
+  return Sparkles;
+};
+---
+
+<div class="life">
+  <article class="life__card" aria-labelledby="languages-title">
+    <h3 id="languages-title">Languages</h3>
+    <p class="life__lede">Documentation, reviews, and teamwork in three languages.</p>
+    <ul class="life__languages">
+      {
+        languages.map((language) => {
+          const filled = filledSteps(language.proficiency);
+          return (
+            <li>
+              <span class="life__language">{language.name}</span>
+              <span class="life__scale" aria-hidden="true">
+                {CEFR_LEVELS.map((level, index) => (
+                  <span data-filled={index < filled ? 'true' : undefined} title={level} />
+                ))}
+              </span>
+              <span class="life__level">
+                {language.proficiency}
+                <span class="sr-only"> ({describe(language.proficiency)})</span>
+              </span>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </article>
+
+  <article class="life__card" aria-labelledby="interests-title">
+    <h3 id="interests-title">Away from the terminal</h3>
+    <p class="life__lede">What resets the focus between test runs and thesis benchmarks.</p>
+    <ul class="life__interests">
+      {
+        interests.map((interest) => {
+          const Icon = interestIcon(interest);
+          return (
+            <li>
+              <Icon aria-hidden="true" size={20} stroke-width={1.6} />
+              <span>{interest}</span>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </article>
+</div>
+
+<style>
+  .life {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .life__card {
+    padding: clamp(1.1rem, 3vw, 1.6rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .life__card h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .life__lede {
+    margin: 0.35rem 0 1.15rem;
+    color: var(--text-soft);
+    font-size: 0.8rem;
+  }
+
+  .life__languages {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .life__languages li {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr) 4rem;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .life__language {
+    font-size: 0.86rem;
+    font-weight: 650;
+  }
+
+  .life__scale {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.2rem;
+  }
+
+  .life__scale span {
+    height: 0.55rem;
+    border-radius: 0.15rem;
+    background: var(--surface-inset);
+  }
+
+  .life__scale span[data-filled] {
+    background: var(--accent);
+  }
+
+  .life__level {
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-align: right;
+  }
+
+  .life__interests {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.55rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .life__interests li {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.85rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--page-soft);
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 600;
+    transition:
+      border-color var(--duration-fast) ease,
+      transform var(--duration-fast) ease;
+  }
+
+  .life__interests li :global(svg) {
+    color: var(--accent-text);
+  }
+
+  .life__interests li:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-2px);
+  }
+
+  @media (max-width: 52rem) {
+    .life {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .life__interests li,
+    .life__interests li:hover {
+      transition: none;
+      transform: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .life__scale span[data-filled] {
+      background: CanvasText;
+    }
+  }
+</style>

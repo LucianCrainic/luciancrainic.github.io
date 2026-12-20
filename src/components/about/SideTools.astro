@@ -1,0 +1,665 @@
+---
+import { Check, ExternalLink, Hammer } from '@lucide/astro';
+import TechIcon from '@/components/common/TechIcon.astro';
+import type { Highlight } from '@/config/schema';
+import { resolveBrandMark } from '@/lib/tech-icons';
+import type { Repository } from '@/types/repository';
+
+interface Props {
+  /** Work-view highlights, in display order. */
+  highlights: Highlight[];
+  /** Synchronized repositories, used for live descriptions and activity. */
+  repositories: Repository[];
+}
+
+type Status = 'active' | 'shipped';
+/**
+ * The illustrative miniature each card draws, chosen by tool id. Previews are decoration
+ * (hidden from assistive technology) that show what the tool does.
+ */
+type Preview = 'runner' | 'json' | null;
+
+interface ToolItem {
+  id: string;
+  title: string;
+  status: Status;
+  description: string;
+  stack: string[];
+  roadmap: Highlight['roadmap'];
+  links: { label: string; href: string }[];
+  preview: Preview;
+}
+
+const PREVIEWS: Record<string, Preview> = {
+  robotrun: 'runner',
+  jsonbro: 'json'
+};
+
+const { highlights, repositories } = Astro.props;
+const byName = new Map(
+  repositories.map((repository) => [repository.fullName.toLocaleLowerCase(), repository])
+);
+const githubUrl = (fullName: string): string => `https://github.com/${fullName}`;
+
+/** GitHub descriptions often open with an emoji or :shortcode:; strip it for prose. */
+const cleanDescription = (description: string | null): string =>
+  (description ?? '')
+    .replace(/^(?::[a-z0-9_+-]+:|[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F]+)\s*/u, '')
+    .trim();
+
+/** A repository's language and branded topics, deduplicated by mark. */
+const repositoryStack = (repository: Repository, fallback: string[]): string[] => {
+  const labels = [repository.language, ...repository.topics].filter((label): label is string =>
+    Boolean(label)
+  );
+  const seen = new Set<string>();
+  const stack = labels
+    .map((label) => resolveBrandMark(label)?.title ?? (label === repository.language ? label : ''))
+    .filter((label) => {
+      if (!label || seen.has(label)) return false;
+      seen.add(label);
+      return true;
+    });
+  return stack.length > 0 ? stack : fallback;
+};
+
+/*
+ * Only tools built and published: synchronized ecosystem repositories, then project
+ * highlights. Upstream contributions and unannounced tools live on the Work home's graph.
+ */
+const tools: ToolItem[] = [];
+for (const highlight of highlights) {
+  if (highlight.kind === 'open-source') {
+    for (const entry of highlight.ecosystem) {
+      if (typeof entry !== 'string') continue;
+      const repository = byName.get(entry.toLocaleLowerCase());
+      if (!repository) continue;
+      const id = repository.name.toLocaleLowerCase();
+      tools.push({
+        id,
+        title: repository.title,
+        status: 'active',
+        description: cleanDescription(repository.description),
+        stack: repositoryStack(repository, highlight.technologies),
+        roadmap: [],
+        links: [{ label: 'Repository', href: repository.githubUrl }],
+        preview: PREVIEWS[id] ?? null
+      });
+    }
+  } else {
+    const repository = byName.get(highlight.repository.toLocaleLowerCase());
+    tools.push({
+      id: highlight.id,
+      title: highlight.title,
+      status: highlight.roadmap.some((step) => step.status === 'shipped') ? 'shipped' : 'active',
+      description: highlight.summary,
+      stack: highlight.technologies,
+      roadmap: highlight.roadmap,
+      links: [
+        ...highlight.links,
+        { label: 'Repository', href: repository?.githubUrl ?? githubUrl(highlight.repository) }
+      ],
+      preview: PREVIEWS[highlight.id] ?? null
+    });
+  }
+}
+
+const STATUS_LABELS: Record<Status, string> = {
+  active: 'In development',
+  shipped: 'Shipped'
+};
+const STATUS_ICONS = { active: Hammer, shipped: Check } as const;
+---
+
+<ul class="showcase" data-side-tools aria-label="Tools I build">
+  {
+    tools.map((item) => {
+      const Icon = STATUS_ICONS[item.status];
+      return (
+        <li class="showcase__card" data-tool={item.id} data-status={item.status}>
+          <div class="showcase__head">
+            <h3>{item.title}</h3>
+            <p class="showcase__status">
+              <Icon aria-hidden="true" size={12} />
+              {STATUS_LABELS[item.status]}
+            </p>
+          </div>
+          <p class="showcase__description">{item.description}</p>
+
+          {item.preview === 'runner' && (
+            <div class="preview preview--runner" aria-hidden="true">
+              <p class="preview__bar">
+                <span class="preview__dots" />
+                robotrun · sensor-suite
+              </p>
+              <ol class="preview__tree">
+                <li class="preview__suite">▾ Sensor Suite</li>
+                <li data-result="pass">T01 Power-On BIT Reports Healthy</li>
+                <li data-result="pass">T02 CBIT Detects Injected Fault</li>
+                <li data-result="pass">T03 Emitter Table Updates</li>
+                <li data-result="run">T04 Release Smoke</li>
+              </ol>
+              <p class="preview__keys">
+                <kbd>↵</kbd> run <kbd>/</kbd> filter <kbd>t</kbd> tags <kbd>q</kbd> quit
+              </p>
+            </div>
+          )}
+
+          {item.preview === 'json' && (
+            <div class="preview preview--json" aria-hidden="true">
+              <div class="preview__pane">
+                <p class="preview__label">input</p>
+                <pre>{"{'sensor': 'ESM-01',\n 'bit': {'status': PASS,},\n 'ok': True}"}</pre>
+              </div>
+              <div class="preview__pane">
+                <p class="preview__label">
+                  tree <span class="preview__badge">repaired</span>
+                </p>
+                <ul class="preview__json-tree">
+                  <li>
+                    ▾ <b>root</b>
+                  </li>
+                  <li class="preview__indent">
+                    sensor: <span class="preview__string">"ESM-01"</span>
+                  </li>
+                  <li class="preview__indent">
+                    ▾ <b>bit</b>
+                  </li>
+                  <li class="preview__indent preview__indent--2">
+                    status: <span class="preview__string">"PASS"</span>
+                  </li>
+                  <li class="preview__indent">
+                    ok: <span class="preview__bool">true</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          )}
+
+          {item.roadmap.length > 0 && (
+            <ol class="showcase__roadmap" aria-label={`${item.title} roadmap`}>
+              {item.roadmap.map((step) => (
+                <li data-status={step.status}>
+                  {step.label}
+                  <span class="sr-only"> ({step.status})</span>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <div class="showcase__foot">
+            {item.stack.length > 0 && (
+              <ul class="showcase__stack" aria-label={`${item.title} built with`}>
+                {item.stack.map((technology) => (
+                  <li class="tech-chip">
+                    <TechIcon label={technology} size={12} />
+                    {technology}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p class="showcase__links">
+              {item.links.map((link) => (
+                <a href={link.href} target="_blank" rel="noreferrer">
+                  {link.label}
+                  <ExternalLink aria-hidden="true" size={12} />
+                  <span class="sr-only">: {item.title}</span>
+                </a>
+              ))}
+            </p>
+          </div>
+        </li>
+      );
+    })
+  }
+</ul>
+
+<script>
+  /* Previews play once as the showcase scrolls into view; without JavaScript they rest finished. */
+  for (const root of document.querySelectorAll<HTMLElement>('[data-side-tools]')) {
+    if (!('IntersectionObserver' in window)) continue;
+    root.dataset.armed = 'true';
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          root.dataset.visible = 'true';
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 }
+    );
+    observer.observe(root);
+  }
+</script>
+
+<style is:global>
+  .showcase {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .showcase__card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: clamp(1.1rem, 2.5vw, 1.5rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    transition:
+      border-color var(--duration) ease,
+      transform var(--duration) ease,
+      box-shadow var(--duration) ease;
+  }
+
+  .showcase__card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-3px);
+  }
+
+  /* Each status tints its card's accent line. */
+  .showcase__card {
+    --tone: var(--term-amber);
+  }
+
+  .showcase__card[data-status='shipped'] {
+    --tone: var(--success);
+  }
+
+  .showcase__card::before {
+    position: absolute;
+    top: -1px;
+    left: 1.5rem;
+    width: 3rem;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--tone);
+    content: '';
+  }
+
+  .showcase__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+  }
+
+  .showcase__status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.5rem;
+    margin: 0;
+    border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--border));
+    border-radius: 999px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+  }
+
+  .showcase__status svg {
+    color: var(--tone);
+  }
+
+  .showcase__card h3 {
+    margin: 0;
+    font-size: clamp(1.3rem, 2.6vw, 1.65rem);
+    letter-spacing: -0.04em;
+  }
+
+  .showcase__description {
+    margin: 0.45rem 0 0;
+    color: var(--text-soft);
+    font-size: 0.86rem;
+    line-height: 1.6;
+  }
+
+  .showcase__roadmap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 0.9rem 0 0;
+    list-style: none;
+  }
+
+  .showcase__roadmap li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+  }
+
+  .showcase__roadmap li::before {
+    width: 0.55rem;
+    height: 0.55rem;
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
+    content: '';
+  }
+
+  .showcase__roadmap li + li::before {
+    margin-left: 0.2rem;
+  }
+
+  .showcase__roadmap li + li {
+    padding-left: 1.1rem;
+    background: linear-gradient(var(--border-strong), var(--border-strong)) left center / 0.8rem 1px
+      no-repeat;
+  }
+
+  .showcase__roadmap [data-status='shipped'] {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .showcase__roadmap [data-status='shipped']::before {
+    border-color: var(--success);
+    background: var(--success);
+  }
+
+  .showcase__roadmap [data-status='next']::before {
+    border-color: var(--accent);
+  }
+
+  .showcase__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding-top: 1rem;
+    margin-top: auto;
+  }
+
+  .showcase__stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .showcase__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.9rem;
+    margin: 0;
+  }
+
+  .showcase__links a {
+    display: inline-flex;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--accent-text);
+    font-size: 0.76rem;
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent-text) 35%, transparent);
+    text-underline-offset: 0.2em;
+  }
+
+  .showcase__links a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Previews: small, illustrative windows drawn from tokens so both themes match. */
+  .preview {
+    margin-top: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-inset);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+  }
+
+  .preview p,
+  .preview ol,
+  .preview ul,
+  .preview pre {
+    margin: 0;
+  }
+
+  .preview__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.45rem 0.7rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-soft);
+  }
+
+  .preview__dots,
+  .preview__dots::before,
+  .preview__dots::after {
+    display: inline-block;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--border-strong);
+  }
+
+  .preview__dots {
+    position: relative;
+    margin-right: 1.1rem;
+  }
+
+  .preview__dots::before,
+  .preview__dots::after {
+    position: absolute;
+    content: '';
+  }
+
+  .preview__dots::before {
+    left: 0.6rem;
+  }
+
+  .preview__dots::after {
+    left: 1.2rem;
+  }
+
+  .preview__tree {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.7rem 0.8rem;
+    list-style: none;
+    color: var(--text);
+  }
+
+  .preview__suite {
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  .preview__tree [data-result] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-left: 0.9rem;
+  }
+
+  .preview__tree [data-result]::before {
+    width: 1.1rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .preview__tree [data-result='pass']::before {
+    color: var(--success);
+    content: '✓';
+  }
+
+  .preview__tree [data-result='run'] {
+    border-radius: 0.25rem;
+    background: var(--accent-soft);
+  }
+
+  .preview__tree [data-result='run']::before {
+    color: var(--term-amber);
+    content: '▶';
+  }
+
+  .preview__keys {
+    padding: 0.45rem 0.8rem;
+    border-top: 1px solid var(--border);
+    color: var(--text-soft);
+  }
+
+  .preview kbd {
+    padding: 0 0.25rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.2rem;
+    color: var(--text);
+    font: inherit;
+  }
+
+  .preview--json {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .preview__pane {
+    min-width: 0;
+    padding: 0.65rem 0.8rem;
+  }
+
+  .preview__pane + .preview__pane {
+    border-left: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .preview .preview__label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.45rem;
+    color: var(--text-soft);
+    text-transform: uppercase;
+  }
+
+  .preview__badge {
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: var(--success-soft);
+    color: var(--success);
+    font-weight: 700;
+    text-transform: none;
+  }
+
+  .preview pre {
+    overflow: hidden;
+    color: var(--danger);
+    font: inherit;
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+
+  .preview__json-tree {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0;
+    list-style: none;
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .preview__indent {
+    padding-left: 0.9rem;
+  }
+
+  .preview__indent--2 {
+    padding-left: 1.8rem;
+  }
+
+  .preview__string {
+    color: var(--success);
+  }
+
+  .preview__bool {
+    color: var(--term-violet);
+  }
+
+  /*
+   * Play once in view: tests tick to pass one after another, the JSON tree unfolds. Rows are
+   * hidden with visibility, not opacity, so no half-faded text is ever on screen.
+   */
+  .showcase[data-armed]:not([data-visible]) .preview__tree [data-result],
+  .showcase[data-armed]:not([data-visible]) .preview__json-tree li {
+    visibility: hidden;
+    transform: translateX(-0.4rem);
+  }
+
+  .showcase[data-armed] .preview__tree [data-result],
+  .showcase[data-armed] .preview__json-tree li {
+    transition:
+      visibility 0s linear var(--delay, 0ms),
+      transform 250ms ease var(--delay, 0ms);
+  }
+
+  .preview__tree [data-result]:nth-child(3),
+  .preview__json-tree li:nth-child(2) {
+    --delay: 250ms;
+  }
+
+  .preview__tree [data-result]:nth-child(4),
+  .preview__json-tree li:nth-child(3) {
+    --delay: 500ms;
+  }
+
+  .preview__tree [data-result]:nth-child(5),
+  .preview__json-tree li:nth-child(4) {
+    --delay: 750ms;
+  }
+
+  .preview__json-tree li:nth-child(5) {
+    --delay: 1000ms;
+  }
+
+  .showcase[data-visible] .preview__tree [data-result='run'] {
+    animation: showcase-run 1.4s ease-in-out 1s infinite alternate;
+  }
+
+  @keyframes showcase-run {
+    to {
+      background: transparent;
+    }
+  }
+
+  @media (max-width: 60rem) {
+    .showcase {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .showcase__card,
+    .showcase__card:hover {
+      transition: none;
+      transform: none;
+    }
+
+    .showcase[data-armed]:not([data-visible]) .preview__tree [data-result],
+    .showcase[data-armed]:not([data-visible]) .preview__json-tree li {
+      visibility: visible;
+      transform: none;
+    }
+
+    .showcase[data-visible] .preview__tree [data-result='run'] {
+      animation: none;
+    }
+  }
+</style>

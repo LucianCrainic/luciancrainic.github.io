@@ -1,14 +1,13 @@
 ---
 import { ArrowRight, BriefcaseBusiness, ShieldCheck } from '@lucide/astro';
-import SectionHeading from '@/components/common/SectionHeading.astro';
 import TechIcon from '@/components/common/TechIcon.astro';
 import ViewCrosslink from '@/components/common/ViewCrosslink.astro';
 import EcosystemGraph from '@/components/home/EcosystemGraph.astro';
 import FocusSession from '@/components/home/FocusSession.astro';
 import RoleFetch from '@/components/home/RoleFetch.astro';
 import WorkspaceScene from '@/components/home/WorkspaceScene.astro';
-import ProjectCard from '@/components/projects/ProjectCard.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { shortRole } from '@/lib/career';
 import { loadSiteConfig } from '@/lib/config';
 import { getViewRepositories } from '@/lib/github/view-repositories';
 import { getSiteView } from '@/lib/views';
@@ -16,16 +15,15 @@ import { WORKSPACE_PROMPT } from '@/lib/workspace-scene/timeline';
 
 const config = loadSiteConfig();
 const workRepositories = getViewRepositories(config, 'work');
-const engineeringRepositories = workRepositories
-  .filter((repository) => repository.featured)
-  .slice(0, 6);
 const currentExperience = config.experience.find((item) => item.current) ?? config.experience[0];
 const currentStudy = config.education.find((item) => item.current);
 const openSourceHighlight = config.highlights.find(
   (highlight) => highlight.view === 'work' && highlight.kind === 'open-source'
 );
 const researchView = getSiteView(config.views, 'research');
-const roleLabel = currentExperience ? `SDET · ${currentExperience.company}` : 'SDET';
+const roleLabel = currentExperience
+  ? `${shortRole(currentExperience.role)} · ${currentExperience.company}`
+  : 'SDET';
 const heroHeadlineLines = config.profile.homepage_headline.split(/(?<=\.)\s+/);
 /*
  * The intro names the current stack; each named technology gets its mark inline. Longer names
@@ -83,7 +81,7 @@ const profileStructuredData = {
         </p>
 
         <div class="cluster hero-actions">
-          <a class="button" href="#engineering-work">
+          <a class="button" href="/projects">
             Explore engineering work
             <ArrowRight aria-hidden="true" size={16} stroke-width={1.8} />
           </a>
@@ -143,32 +141,6 @@ const profileStructuredData = {
     )
   }
 
-  <section class="section" id="engineering-work" aria-label="Selected engineering work">
-    <div class="shell">
-      <SectionHeading
-        eyebrow="Selected Engineering Work"
-        title="Tools for observable, repeatable verification."
-        description="Selected work across test automation, model-driven test generation, and developer tooling. Repository metadata comes from synchronized GitHub data."
-        linkHref="/projects?featured=1"
-        linkLabel="View all featured projects"
-      />
-      <div class="home-project-grid">
-        {
-          engineeringRepositories.length > 0 ? (
-            engineeringRepositories.map((repository) => (
-              <ProjectCard repository={repository} featuredLayout />
-            ))
-          ) : (
-            <div class="empty-state">
-              <h3>Engineering project data is being prepared.</h3>
-              <p>Featured repositories will appear after synchronization.</p>
-            </div>
-          )
-        }
-      </div>
-    </div>
-  </section>
-
   <section class="about-preview section--compact" aria-labelledby="about-preview-title">
     <div class="shell about-preview__inner">
       <div>
@@ -206,7 +178,6 @@ const profileStructuredData = {
     eyebrow="Outside work"
     title="Studies, HPC research, and writing live in the research view."
     description="My MSc and BSc work at Sapienza, the LLM inference thesis on High-Bandwidth Memory CPUs, side projects, and the blog are collected on their own side of the site."
-    bridge="Different systems. The same discipline: control the input, observe the execution, measure the result."
   />
 </BaseLayout>
 
@@ -294,12 +265,6 @@ const profileStructuredData = {
     display: inline;
     margin-right: 0.3em;
     vertical-align: -0.14em;
-  }
-
-  .home-project-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
   }
 
   .current-role {
@@ -390,18 +355,6 @@ const profileStructuredData = {
 
     .about-preview__inner {
       grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 40rem) {
-    .home-project-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (min-width: 40.01rem) and (max-width: 64rem) {
-    .home-project-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 

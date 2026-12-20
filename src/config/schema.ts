@@ -137,11 +137,54 @@ const abbreviationSchema = z
   })
   .strict();
 
+/** A headline number for one role, such as "4" test engineers led. */
+const experienceMetricSchema = z
+  .object({
+    value: nonEmptyString,
+    label: nonEmptyString
+  })
+  .strict();
+
+/**
+ * A measured before-and-after change a role delivered. Improvements that share an `id` across
+ * roles form a trajectory on About; `before_hours` and `after_hours` scale its bars, so set them
+ * only for wall-clock durations that can be compared honestly.
+ */
+const experienceImprovementSchema = z
+  .object({
+    id: contentId,
+    subject: nonEmptyString,
+    before: nonEmptyString,
+    after: nonEmptyString,
+    before_hours: z.number().positive().optional(),
+    after_hours: z.number().positive().optional()
+  })
+  .strict()
+  .superRefine((improvement, context) => {
+    const { before_hours: before, after_hours: after } = improvement;
+    if ((before === undefined) !== (after === undefined)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['after_hours'],
+        message: 'before_hours and after_hours must be set together'
+      });
+    }
+    if (before !== undefined && after !== undefined && after >= before) {
+      context.addIssue({
+        code: 'custom',
+        path: ['after_hours'],
+        message: 'An improvement must take less time after than before'
+      });
+    }
+  });
+
 const experienceItemSchema = z
   .object({
     id: contentId,
     company: nonEmptyString,
     role: nonEmptyString,
+    /** The team or product line, such as "Radar ESM & RWR Systems". */
+    team: optionalPublicValue.default(''),
     location: nonEmptyString,
     start_date: monthDateSchema,
     end_date: monthDateSchema.nullable(),
@@ -149,8 +192,12 @@ const experienceItemSchema = z
     summary: nonEmptyString,
     responsibilities: z.array(nonEmptyString).min(1),
     technologies: z.array(nonEmptyString).min(1),
+    /** Ways of working that are not tools, such as "Team leadership". */
+    practices: z.array(nonEmptyString).default([]),
     standards: z.array(nonEmptyString),
     abbreviations: z.array(abbreviationSchema),
+    metrics: z.array(experienceMetricSchema).max(4).default([]),
+    improvements: z.array(experienceImprovementSchema).default([]),
     featured: z.boolean()
   })
   .strict()
@@ -255,6 +302,35 @@ const languageSchema = z
   })
   .strict();
 
+/** `secret` draws the title redacted: the tool is announced as coming, not described. */
+export const ECOSYSTEM_TOOL_STATUSES = ['planned', 'restarting', 'secret'] as const;
+export const ROADMAP_STATUSES = ['shipped', 'next', 'later'] as const;
+
+/** An ecosystem tool without a public repository: shown with its status and no link. */
+const ecosystemToolSchema = z
+  .object({
+    id: contentId,
+    title: nonEmptyString,
+    description: nonEmptyString,
+    status: z.enum(ECOSYSTEM_TOOL_STATUSES),
+    technologies: z.array(nonEmptyString).default([])
+  })
+  .strict();
+
+const roadmapStepSchema = z
+  .object({
+    label: nonEmptyString,
+    status: z.enum(ROADMAP_STATUSES)
+  })
+  .strict();
+
+const highlightLinkSchema = z
+  .object({
+    label: nonEmptyString,
+    href: z.url()
+  })
+  .strict();
+
 const highlightSchema = z
   .object({
     id: contentId,
@@ -272,8 +348,15 @@ const highlightSchema = z
       })
       .strict()
       .optional(),
-    /** Synchronized repositories that extend the same ecosystem, in display order. */
-    ecosystem: z.array(repositoryFullName).default([]),
+    /**
+     * Tools that extend the same ecosystem, in display order: a synchronized repository, or an
+     * authored entry for a tool whose repository is not public yet.
+     */
+    ecosystem: z.array(z.union([repositoryFullName, ecosystemToolSchema])).default([]),
+    /** Where the work is heading, in order. */
+    roadmap: z.array(roadmapStepSchema).default([]),
+    /** Links beyond the repository, such as a marketplace listing. */
+    links: z.array(highlightLinkSchema).default([]),
     view: siteViewId,
     featured: z.boolean()
   })
@@ -610,3 +693,7 @@ export type RepositoryOverride = RepositoryConfig['overrides'][string];
 export type FocusArea = SiteConfig['focus_areas'][number];
 export type FocusDemo = FocusArea['demo'];
 export type Highlight = SiteConfig['highlights'][number];
+export type EcosystemEntry = Highlight['ecosystem'][number];
+export type EcosystemTool = Exclude<EcosystemEntry, string>;
+export type Experience = SiteConfig['experience'][number];
+export type ExperienceImprovement = Experience['improvements'][number];
