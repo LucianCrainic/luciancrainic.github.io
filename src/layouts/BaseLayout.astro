@@ -3,6 +3,8 @@ import Footer from '@/components/layout/Footer.astro';
 import Header from '@/components/layout/Header.astro';
 import InteractionShell from '@/components/interactions/InteractionShell.astro';
 import { loadSiteConfig } from '@/lib/config';
+import { getSiteView, resolveSiteView } from '@/lib/views';
+import type { SiteViewId } from '@/types/view';
 import '@/styles/global.css';
 
 interface ArticleMeta {
@@ -21,6 +23,8 @@ interface Props {
   article?: ArticleMeta;
   structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
   bodyClass?: string;
+  /** Overrides the view resolved from the page path. */
+  view?: SiteViewId;
 }
 
 const config = loadSiteConfig();
@@ -35,8 +39,12 @@ const {
   noindex = false,
   article,
   structuredData,
-  bodyClass
+  bodyClass,
+  view
 } = Astro.props;
+const currentView = view
+  ? getSiteView(config.views, view)
+  : resolveSiteView(Astro.url.pathname, config.views);
 
 const pageTitle = title ? `${title} · ${displayName}` : `${displayName} · ${config.site.title}`;
 const canonical = new URL(Astro.url.pathname, config.site.site_url).toString();
@@ -69,7 +77,7 @@ const jsonLd = structuredData
 ---
 
 <!doctype html>
-<html lang={config.site.language} data-motion={config.theme.motion}>
+<html lang={config.site.language} data-motion={config.theme.motion} data-view={currentView.id}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -150,20 +158,21 @@ const jsonLd = structuredData
   </head>
   <body class={bodyClass}>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <Header siteName={displayName} navigation={config.navigation} social={config.social} />
+    <Header
+      siteName={displayName}
+      views={config.views.items}
+      currentView={currentView}
+      social={config.social}
+    />
     <main id="main-content">
       <slot />
     </main>
     <Footer
       siteName={displayName}
-      navigation={config.navigation}
+      views={config.views.items}
       location={config.contact.show_location ? config.identity.location : undefined}
       social={config.social}
     />
-    <InteractionShell
-      displayName={displayName}
-      navigation={config.navigation}
-      social={config.social}
-    />
+    <InteractionShell displayName={displayName} views={config.views.items} social={config.social} />
   </body>
 </html>

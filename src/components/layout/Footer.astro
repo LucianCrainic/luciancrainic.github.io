@@ -1,15 +1,11 @@
 ---
 import { ArrowUpRight, ContactRound, GitBranch, Mail } from '@lucide/astro';
 import BrandLockup from '@/components/brand/BrandLockup.astro';
-
-interface NavigationItem {
-  label: string;
-  href: string;
-}
+import type { SiteView } from '@/types/view';
 
 interface Props {
   siteName: string;
-  navigation: NavigationItem[];
+  views: SiteView[];
   location?: string;
   social?: {
     github?: string;
@@ -18,7 +14,7 @@ interface Props {
   };
 }
 
-const { siteName, navigation, location, social = {} } = Astro.props;
+const { siteName, views, location, social = {} } = Astro.props;
 const year = new Date().getFullYear();
 const releaseTag = import.meta.env.PUBLIC_RELEASE_TAG?.trim();
 const releaseLabel = releaseTag ? `Release ${releaseTag}` : 'Development build';
@@ -36,18 +32,20 @@ const emailHref = social.email
       <p>Software quality, systems performance, and careful technical experimentation.</p>
     </div>
 
-    <nav aria-label="Footer navigation">
-      <p class="footer-label">Explore</p>
-      <ul>
-        {
-          navigation.map((item) => (
-            <li>
-              <a href={item.href}>{item.label}</a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
+    {
+      views.map((view) => (
+        <nav aria-label={`${view.label} footer navigation`} data-footer-view={view.id}>
+          <p class="footer-label">{view.label}</p>
+          <ul>
+            {view.navigation.map((item) => (
+              <li>
+                <a href={item.href}>{item.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))
+    }
 
     <div>
       <p class="footer-label">Elsewhere</p>
@@ -108,7 +106,7 @@ const emailHref = social.email
 
   .footer-grid {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(8rem, 0.7fr));
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(8rem, 0.7fr));
     gap: 2rem;
     padding-bottom: 3rem;
   }
@@ -183,6 +181,16 @@ const emailHref = social.email
   .footer-release {
     padding-left: 0.75rem;
     border-left: 1px solid var(--border);
+  }
+
+  @media (max-width: 52rem) {
+    .footer-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .footer-intro {
+      grid-column: 1 / -1;
+    }
   }
 
   @media (max-width: 42rem) {

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('homepage redesign', () => {
-  test('keeps the workspace scene and research story available without JavaScript', async ({
+  test('keeps the workspace scene and professional story available without JavaScript', async ({
     browser,
     baseURL
   }) => {
@@ -23,12 +23,16 @@ test.describe('homepage redesign', () => {
         /writing and running software tests/
       );
       await expect(staticPage.locator('[data-robot-test-execution]')).toHaveCount(0);
-      await expect(staticPage.locator('#current-research')).toContainText(
-        'Slurm workloads · CPU inference · HBM'
+      await expect(staticPage.locator('#current-research')).toHaveCount(0);
+      await expect(staticPage.locator('#current-role')).toContainText('MIL-STD-498 · DO-178C');
+      await expect(staticPage.locator('#current-role')).toContainText(
+        'Python · C++ · Robot Framework · GitLab · Docker · Kubernetes'
       );
-      await expect(staticPage.locator('#current-research')).toContainText(
-        'Correctness · Latency · Throughput · Memory bandwidth'
-      );
+      await expect(
+        staticPage.getByRole('navigation', { name: 'Site view' }).getByRole('link', {
+          name: 'Research'
+        })
+      ).toHaveAttribute('href', '/research');
     } finally {
       await context.close();
     }
@@ -47,12 +51,20 @@ test.describe('homepage redesign', () => {
       }))
     );
     expect(mainSections[0]).toEqual({ className: 'hero', id: '' });
-    expect(mainSections.findIndex((section) => section.id === 'current-research')).toBe(1);
-    expect(mainSections.findIndex((section) => section.className.includes('focus-areas'))).toBe(2);
+    expect(mainSections.findIndex((section) => section.className.includes('focus-areas'))).toBe(1);
+    expect(mainSections.findIndex((section) => section.id === 'current-role')).toBe(2);
     expect(mainSections.findIndex((section) => section.id === 'engineering-work')).toBe(3);
-    expect(mainSections.at(-1)?.className).toContain('about-preview');
-    await expect(page.locator('.research-bridge')).toHaveText(
+    expect(mainSections.findIndex((section) => section.className.includes('about-preview'))).toBe(
+      4
+    );
+    expect(mainSections.at(-1)?.className).toContain('view-crosslink');
+    expect(mainSections.some((section) => section.id === 'current-research')).toBe(false);
+    await expect(page.locator('.view-crosslink__bridge')).toHaveText(
       'Different systems. The same discipline: control the input, observe the execution, measure the result.'
+    );
+    await expect(page.locator('[data-view-crosslink="research"] a.button')).toHaveAttribute(
+      'href',
+      '/research'
     );
 
     const focusAreas = page.locator('[data-focus-area]');
@@ -63,8 +75,8 @@ test.describe('homepage redesign', () => {
     await expect(page.locator('[data-focus-area="simulate"]')).toContainText(
       'Python and C++ tools that reproduce system interactions and operational states.'
     );
-    await expect(page.locator('[data-focus-area="measure"]')).toContainText(
-      'Performance research for LLM inference across CPU and memory architectures.'
+    await expect(page.locator('[data-focus-area="automate"]')).toContainText(
+      'CI/CD pipelines that run test suites in parallel and keep delivery repeatable.'
     );
     const focusTechnologies = await focusAreas.evaluateAll((areas) =>
       areas.map((area) =>
@@ -76,7 +88,7 @@ test.describe('homepage redesign', () => {
     expect(focusTechnologies).toEqual([
       ['Robot Framework', 'Test plans', 'Test cases'],
       ['Python', 'C++', 'System simulators'],
-      ['HPC', 'CPU inference', 'HBM']
+      ['GitLab CI/CD', 'Docker', 'Kubernetes']
     ]);
 
     const columnCount = await page

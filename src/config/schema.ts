@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { REPOSITORY_CATEGORY_IDS } from '../types/repository';
+import { SITE_VIEW_IDS } from '../types/view';
 
 const repositoryFullNamePattern = /^[^/\s]+\/[^/\s]+$/;
 const contentIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -13,6 +14,7 @@ const repositoryFullName = z
   .string()
   .trim()
   .regex(repositoryFullNamePattern, 'Expected an owner/repository value');
+const siteViewId = z.enum(SITE_VIEW_IDS);
 const localAssetPath = z
   .string()
   .trim()
@@ -56,7 +58,8 @@ const repositoryOverrideSchema = z
     image: localAssetPath.optional(),
     image_alt: z.string().trim().optional(),
     demo_url: emptyOrUrl.optional(),
-    hidden: z.boolean().optional()
+    hidden: z.boolean().optional(),
+    view: siteViewId.optional()
   })
   .strict()
   .superRefine((override, context) => {
@@ -82,7 +85,8 @@ const githubAccountSchema = z
     login: nonEmptyString,
     type: z.enum(['user', 'organization']),
     label: nonEmptyString,
-    enabled: z.boolean()
+    enabled: z.boolean(),
+    view: siteViewId.optional()
   })
   .strict();
 
@@ -260,9 +264,42 @@ const highlightSchema = z
     details: z.array(nonEmptyString),
     technologies: z.array(nonEmptyString).min(1),
     repository: repositoryFullName,
+    view: siteViewId,
     featured: z.boolean()
   })
   .strict();
+
+const navigationItemSchema = z
+  .object({
+    label: nonEmptyString,
+    href: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value.startsWith('/') || URL.canParse(value),
+        'Expected a root-relative path or absolute URL'
+      )
+  })
+  .strict();
+
+const siteViewSchema = z
+  .object({
+    id: siteViewId,
+    label: nonEmptyString,
+    description: nonEmptyString,
+    home: z.string().trim().regex(localPathPattern, 'Expected a root-relative path'),
+    navigation: z.array(navigationItemSchema).min(1)
+  })
+  .strict()
+  .superRefine((view, context) => {
+    if (!view.navigation.some((item) => item.href === view.home)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['navigation'],
+        message: `The ${view.id} view navigation must link to its home "${view.home}"`
+      });
+    }
+  });
 
 export const siteConfigSchema = z
   .object({
@@ -285,6 +322,8 @@ export const siteConfigSchema = z
         short_bio: nonEmptyString,
         long_bio: z.array(nonEmptyString).min(1),
         professional_summary: nonEmptyString,
+        research_headline: nonEmptyString,
+        research_intro: nonEmptyString,
         research_summary: nonEmptyString
       })
       .strict(),
@@ -294,22 +333,12 @@ export const siteConfigSchema = z
     highlights: z.array(highlightSchema).min(1),
     languages: z.array(languageSchema).min(1),
     interests: z.array(nonEmptyString).min(1),
-    navigation: z
-      .array(
-        z
-          .object({
-            label: nonEmptyString,
-            href: z
-              .string()
-              .trim()
-              .refine(
-                (value) => value.startsWith('/') || URL.canParse(value),
-                'Expected a root-relative path or absolute URL'
-              )
-          })
-          .strict()
-      )
-      .min(1),
+    views: z
+      .object({
+        default: siteViewId,
+        items: z.array(siteViewSchema).length(SITE_VIEW_IDS.length)
+      })
+      .strict(),
     github: z
       .object({
         accounts: z.array(githubAccountSchema).min(1),
@@ -424,10 +453,32 @@ export const siteConfigSchema = z
       'Blog category ids'
     );
     assertUnique(
-      config.navigation.map((item) => item.href),
-      ['navigation'],
-      'Navigation destinations'
+      config.views.items.map((view) => view.id),
+      ['views', 'items'],
+      'View ids'
     );
+    config.views.items.forEach((view, index) => {
+      assertUnique(
+        view.navigation.map((item) => item.href),
+        ['views', 'items', index, 'navigation'],
+        'Navigation destinations'
+      );
+    });
+    assertUnique(
+      config.views.items.flatMap((view) =>
+        view.navigation.filter((item) => item.href.startsWith('/')).map((item) => item.href)
+      ),
+      ['views', 'items'],
+      'Navigation destinations across views'
+    );
+    const defaultView = config.views.items.find((view) => view.id === config.views.default);
+    if (defaultView?.home !== '/') {
+      context.addIssue({
+        code: 'custom',
+        path: ['views', 'default'],
+        message: 'The default view must exist and use "/" as its home'
+      });
+    }
     assertUnique(
       config.experience.map((item) => item.id),
       ['experience'],

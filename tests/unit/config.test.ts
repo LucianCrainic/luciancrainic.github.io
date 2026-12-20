@@ -14,9 +14,8 @@ describe('site configuration', () => {
     expect(config.identity.initials).toBe('LDC');
     expect(config.profile.homepage_headline).toBe('Engineering confidence. Measuring performance.');
     expect(config.profile.homepage_intro).toContain('Robot Framework, Python, and C++ simulators');
-    expect(config.profile.homepage_intro).toContain(
-      'LLM inference performance on CPU architectures with High-Bandwidth Memory'
-    );
+    expect(config.profile.homepage_intro).not.toContain('LLM inference');
+    expect(config.profile.research_headline).toBe('Studying systems. Measuring inference.');
     expect(config.media.profile).toEqual({
       src: '/images/profile/lucian-crainic.webp',
       alt: 'Portrait of Lucian Dorin Crainic wearing a dark suit and tie'
@@ -30,7 +29,66 @@ describe('site configuration', () => {
       'LucianCrainic/BSc-Thesis',
       'struggling-student/kathara-hw'
     ]);
-    expect(config.navigation.map((item) => item.href)).toContain('/projects');
+    expect(config.views.default).toBe('work');
+    expect(config.views.items.map((view) => [view.id, view.home])).toEqual([
+      ['work', '/'],
+      ['research', '/research']
+    ]);
+    expect(config.views.items.map((view) => view.navigation.map((item) => item.href))).toEqual([
+      ['/', '/projects', '/about', '/cv'],
+      ['/research', '/research/projects', '/blog']
+    ]);
+  });
+
+  it('assigns highlights and GitHub accounts to site views', () => {
+    const config = loadSiteConfig({ fresh: true });
+
+    expect(config.highlights.map((highlight) => [highlight.id, highlight.view])).toEqual([
+      ['robot-framework', 'work'],
+      ['jarvis', 'research'],
+      ['tiny-vit', 'research']
+    ]);
+    expect(config.github.accounts.map((account) => [account.login, account.view])).toEqual([
+      ['LucianCrainic', 'work'],
+      ['struggling-student', 'research']
+    ]);
+    expect(config.github.repositories.overrides['LucianCrainic/MSc-Thesis']?.view).toBe('research');
+  });
+
+  it('requires the default view to own the root path', () => {
+    const config = structuredClone(loadSiteConfig());
+    config.views.default = 'research';
+
+    expect(() => parseSiteConfig(config, 'test.yml')).toThrow(
+      'views.default: The default view must exist and use "/" as its home'
+    );
+  });
+
+  it('requires every view navigation to link to its home', () => {
+    const config = structuredClone(loadSiteConfig());
+    config.views.items[1]!.navigation = config.views.items[1]!.navigation.filter(
+      (item) => item.href !== '/research'
+    );
+
+    expect(() => parseSiteConfig(config, 'test.yml')).toThrow(
+      'The research view navigation must link to its home "/research"'
+    );
+  });
+
+  it('rejects a destination claimed by both views', () => {
+    const config = structuredClone(loadSiteConfig());
+    config.views.items[1]!.navigation.push({ label: 'CV', href: '/cv' });
+
+    expect(() => parseSiteConfig(config, 'test.yml')).toThrow(
+      'Navigation destinations across views must be unique'
+    );
+  });
+
+  it('rejects duplicate or missing views', () => {
+    const config = structuredClone(loadSiteConfig());
+    config.views.items[1]!.id = 'work';
+
+    expect(() => parseSiteConfig(config, 'test.yml')).toThrow('View ids must be unique');
   });
 
   it('validates the authorized CV-derived public content', () => {

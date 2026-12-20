@@ -1,31 +1,32 @@
 ---
-import { ArrowRight, Braces, Cpu, Gauge, GraduationCap, Radar, ShieldCheck } from '@lucide/astro';
-import BlogCard from '@/components/blog/BlogCard.astro';
+import {
+  ArrowRight,
+  Braces,
+  BriefcaseBusiness,
+  ExternalLink,
+  GitBranch,
+  ShieldCheck,
+  Workflow
+} from '@lucide/astro';
 import SectionHeading from '@/components/common/SectionHeading.astro';
+import ViewCrosslink from '@/components/common/ViewCrosslink.astro';
 import WorkspaceScene from '@/components/home/WorkspaceScene.astro';
-import ComputeTopology from '@/components/illustrations/ComputeTopology.astro';
 import ProjectCard from '@/components/projects/ProjectCard.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { getBlogPosts } from '@/lib/blog';
 import { loadSiteConfig } from '@/lib/config';
-import { applyRepositoryConfig } from '@/lib/github';
-import repositoriesData from '@/generated/repositories.json';
-import type { Repository } from '@/types/repository';
+import { getViewRepositories } from '@/lib/github/view-repositories';
+import { getSiteView } from '@/lib/views';
 
 const config = loadSiteConfig();
-const repositories = applyRepositoryConfig(
-  repositoriesData as Repository[],
-  config.github.repositories
-);
-const engineeringRepositories = repositories
-  .filter((repository) => repository.featured && !repository.hidden)
+const engineeringRepositories = getViewRepositories(config, 'work')
+  .filter((repository) => repository.featured)
   .slice(0, 6);
-const thesisRepository = repositories.find(
-  (repository) => repository.fullName === 'LucianCrainic/MSc-Thesis'
+const currentExperience = config.experience.find((item) => item.current) ?? config.experience[0];
+const openSourceHighlight = config.highlights.find(
+  (highlight) => highlight.view === 'work' && highlight.kind === 'open-source'
 );
-const posts = await getBlogPosts({ includeDrafts: false });
-const latestPosts = posts.slice(0, 3);
-const roleLabel = 'SDET · Computer Science MSc Student';
+const researchView = getSiteView(config.views, 'research');
+const roleLabel = currentExperience ? `SDET · ${currentExperience.company}` : 'SDET';
 const heroHeadlineLines = config.profile.homepage_headline.split(/(?<=\.)\s+/);
 const focusAreas = [
   {
@@ -33,7 +34,7 @@ const focusAreas = [
     title: 'Verify',
     description: 'Requirements-driven verification for embedded software and radar systems.',
     technologies: ['Robot Framework', 'Test plans', 'Test cases'],
-    href: '#engineering-work',
+    href: '#current-role',
     icon: ShieldCheck
   },
   {
@@ -45,12 +46,12 @@ const focusAreas = [
     icon: Braces
   },
   {
-    id: 'measure',
-    title: 'Measure',
-    description: 'Performance research for LLM inference across CPU and memory architectures.',
-    technologies: ['HPC', 'CPU inference', 'HBM'],
-    href: '#current-research',
-    icon: Gauge
+    id: 'automate',
+    title: 'Automate',
+    description: 'CI/CD pipelines that run test suites in parallel and keep delivery repeatable.',
+    technologies: ['GitLab CI/CD', 'Docker', 'Kubernetes'],
+    href: '/about#experience',
+    icon: Workflow
   }
 ];
 const profileStructuredData = {
@@ -83,7 +84,7 @@ const profileStructuredData = {
             Explore engineering work
             <ArrowRight aria-hidden="true" size={16} stroke-width={1.8} />
           </a>
-          <a class="button button--secondary" href="#current-research"> View HPC research </a>
+          <a class="button button--secondary" href="/about#experience">Read my experience</a>
         </div>
 
         <a class="hero-about-link text-link" href="/about">
@@ -98,77 +99,9 @@ const profileStructuredData = {
     </div>
   </section>
 
-  <section
-    class="research-section section"
-    id="current-research"
-    aria-labelledby="current-research-title"
-  >
-    <div class="shell">
-      <p class="research-bridge">
-        Different systems. The same discipline: control the input, observe the execution, measure
-        the result.
-      </p>
-    </div>
-    <div class="shell research-grid">
-      <div class="research-copy">
-        <p class="eyebrow">Current Research</p>
-        <h2 class="section-title" id="current-research-title">
-          LLM inference across CPU and memory architectures.
-        </h2>
-        <p>
-          As a Computer Science MSc student at Sapienza University of Rome, I investigate how CPU
-          architecture and High-Bandwidth Memory shape LLM inference performance through
-          reproducible Slurm workloads, benchmarking, and memory-bandwidth analysis.
-        </p>
-
-        <dl class="research-ledger">
-          <div>
-            <dt>Program</dt>
-            <dd>Computer Science MSc</dd>
-          </div>
-          <div>
-            <dt>Method</dt>
-            <dd>Slurm workloads · CPU inference · HBM</dd>
-          </div>
-          <div>
-            <dt>Evidence</dt>
-            <dd>Correctness · Latency · Throughput · Memory bandwidth</dd>
-          </div>
-        </dl>
-
-        <div class="cluster research-actions">
-          {
-            thesisRepository && (
-              <a class="button" href={thesisRepository.githubUrl} target="_blank" rel="noreferrer">
-                Open MSc thesis repository
-                <ArrowRight aria-hidden="true" size={16} />
-              </a>
-            )
-          }
-          <a class="text-link" href="/blog?tag=hpc">
-            Read research notes
-            <ArrowRight aria-hidden="true" size={16} />
-          </a>
-        </div>
-      </div>
-
-      <div class="research-visual">
-        <ComputeTopology
-          decorative={false}
-          description="Abstract CPU tiles exchange LLM workload data with adjacent High-Bandwidth Memory stacks for correctness, latency, throughput, and memory-bandwidth analysis."
-        />
-        <div class="research-visual__legend">
-          <span><Cpu aria-hidden="true" size={14} /> CPU compute</span>
-          <span><Radar aria-hidden="true" size={14} /> Slurm workload flow</span>
-          <span><Gauge aria-hidden="true" size={14} /> Performance evidence</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <section class="focus-areas section--compact" aria-labelledby="focus-areas-title">
     <div class="shell">
-      <h2 class="sr-only" id="focus-areas-title">Verify, simulate, and measure</h2>
+      <h2 class="sr-only" id="focus-areas-title">Verify, simulate, and automate</h2>
       <div class="focus-area-grid">
         {
           focusAreas.map(({ id, title, description, technologies, href, icon: Icon }) => (
@@ -193,12 +126,80 @@ const profileStructuredData = {
     </div>
   </section>
 
-  <section class="section" id="engineering-work" aria-labelledby="selected-engineering-work">
+  {
+    currentExperience && (
+      <section class="current-role section" id="current-role" aria-labelledby="current-role-title">
+        <div class="shell current-role__grid">
+          <div class="current-role__copy">
+            <p class="eyebrow">Current role</p>
+            <h2 class="section-title" id="current-role-title">
+              Verification for mission-critical embedded software.
+            </h2>
+            <p>{config.profile.professional_summary}</p>
+            <dl class="ledger">
+              <div>
+                <dt>Company</dt>
+                <dd>
+                  {currentExperience.company} · {currentExperience.location}
+                </dd>
+              </div>
+              <div>
+                <dt>Role</dt>
+                <dd>{currentExperience.role}</dd>
+              </div>
+              <div>
+                <dt>Standards</dt>
+                <dd>{currentExperience.standards.join(' · ')}</dd>
+              </div>
+              <div>
+                <dt>Stack</dt>
+                <dd>{currentExperience.technologies.join(' · ')}</dd>
+              </div>
+            </dl>
+            <a class="text-link" href="/about#experience">
+              Read the full experience
+              <ArrowRight aria-hidden="true" size={16} />
+            </a>
+          </div>
+
+          {openSourceHighlight && (
+            <article class="open-source-card surface" data-highlight={openSourceHighlight.id}>
+              <p class="open-source-card__type">
+                <GitBranch aria-hidden="true" size={16} />
+                Open source
+              </p>
+              <h3>{openSourceHighlight.title}</h3>
+              <p>{openSourceHighlight.summary}</p>
+              {openSourceHighlight.details.map((detail) => (
+                <p>{detail}</p>
+              ))}
+              <ul aria-label={`${openSourceHighlight.title} technologies`}>
+                {openSourceHighlight.technologies.map((technology) => (
+                  <li>{technology}</li>
+                ))}
+              </ul>
+              <a
+                class="text-link"
+                href={`https://github.com/${openSourceHighlight.repository}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open repository
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>
+            </article>
+          )}
+        </div>
+      </section>
+    )
+  }
+
+  <section class="section" id="engineering-work" aria-label="Selected engineering work">
     <div class="shell">
       <SectionHeading
         eyebrow="Selected Engineering Work"
         title="Tools for observable, repeatable verification."
-        description="Selected work across test automation, model-driven workflows, HPC research, machine learning, data tooling, and network systems. Repository metadata comes from synchronized GitHub data."
+        description="Selected work across test automation, model-driven test generation, and developer tooling. Repository metadata comes from synchronized GitHub data."
         linkHref="/projects?featured=1"
         linkLabel="View all featured projects"
       />
@@ -219,38 +220,6 @@ const profileStructuredData = {
     </div>
   </section>
 
-  <section class="section" aria-labelledby="latest-writing">
-    <div class="shell">
-      <SectionHeading
-        eyebrow="Latest Notes"
-        title="Evidence, experiments, and engineering notes."
-        description="Writing on test automation, systems, High Performance Computing, and the assumptions behind technical results."
-        linkHref="/blog"
-        linkLabel="Browse all notes"
-      />
-      <div class="home-blog-grid">
-        {
-          latestPosts.length > 0 ? (
-            latestPosts.map((post) => (
-              <BlogCard
-                post={post}
-                featured={post.featured}
-                categoryLabel={
-                  config.blog.categories.find((category) => category.id === post.category)?.label
-                }
-              />
-            ))
-          ) : (
-            <div class="empty-state">
-              <h3>Writing is coming soon.</h3>
-              <p>Posts written as repository README files will appear here automatically.</p>
-            </div>
-          )
-        }
-      </div>
-    </div>
-  </section>
-
   <section class="about-preview section--compact" aria-labelledby="about-preview-title">
     <div class="shell about-preview__inner">
       <div>
@@ -261,12 +230,18 @@ const profileStructuredData = {
       </div>
       <div>
         <p>
-          I move between requirements, automated tests, simulators, performance experiments, and
-          technical writing. The common thread is collecting enough evidence to explain whether a
-          system is correct, efficient, and understood.
+          I move between requirements, automated tests, simulators, CI pipelines, and the teams that
+          build the hardware. The common thread is collecting enough evidence to explain whether a
+          system is correct, reliable, and understood.
         </p>
         <div class="about-preview__meta">
-          <span><GraduationCap aria-hidden="true" size={15} /> Sapienza University of Rome</span>
+          {
+            currentExperience && (
+              <span>
+                <BriefcaseBusiness aria-hidden="true" size={15} /> {currentExperience.company}
+              </span>
+            )
+          }
           <span><ShieldCheck aria-hidden="true" size={15} /> Embedded software verification</span>
         </div>
         <a class="text-link" href="/about">
@@ -276,6 +251,14 @@ const profileStructuredData = {
       </div>
     </div>
   </section>
+
+  <ViewCrosslink
+    target={researchView}
+    eyebrow="Outside work"
+    title="Studies, HPC research, and writing live in the research view."
+    description="My MSc and BSc work at Sapienza, the LLM inference thesis on High-Bandwidth Memory CPUs, side projects, and the blog are collected on their own side of the site."
+    bridge="Different systems. The same discipline: control the input, observe the execution, measure the result."
+  />
 </BaseLayout>
 
 <style>
@@ -295,45 +278,7 @@ const profileStructuredData = {
   }
 
   .hero-role {
-    margin: 0 0 1.1rem;
-    color: var(--accent-text);
-    font-family: var(--font-mono);
-    font-size: clamp(0.58rem, 1vw, 0.76rem);
-    font-weight: 680;
-    letter-spacing: 0.035em;
-    line-height: 1.55;
     white-space: nowrap;
-  }
-
-  .hero-title {
-    margin: 0;
-    color: var(--text);
-    font-size: clamp(2.2rem, 2.8vw, 2.5rem);
-    font-weight: 620;
-    letter-spacing: -0.052em;
-    line-height: 0.98;
-    text-wrap: balance;
-  }
-
-  .hero-title span {
-    display: block;
-  }
-
-  .hero-title span + span {
-    margin-top: 0.14em;
-  }
-
-  .hero-lede {
-    max-width: 38rem;
-    margin: 1.35rem 0 0;
-    color: var(--text-soft);
-    font-size: clamp(0.98rem, 1.5vw, 1.11rem);
-    line-height: 1.7;
-    text-wrap: pretty;
-  }
-
-  .hero-actions {
-    margin-top: 1.55rem;
   }
 
   .hero-about-link {
@@ -441,111 +386,79 @@ const profileStructuredData = {
     gap: 1rem;
   }
 
-  .research-section {
-    border-block: 1px solid var(--border);
-    background: var(--surface);
+  .current-role {
+    border-bottom: 1px solid var(--border);
   }
 
-  .research-bridge {
-    max-width: 60rem;
-    padding-left: 0.85rem;
-    border-left: 2px solid var(--accent);
-    margin: 0 0 clamp(2rem, 4vw, 3.5rem);
-    color: var(--text-soft);
-    font-family: var(--font-mono);
-    font-size: clamp(0.72rem, 1vw, 0.84rem);
-    line-height: 1.65;
-  }
-
-  .research-grid {
+  .current-role__grid {
     display: grid;
-    grid-template-columns: minmax(18rem, 0.88fr) minmax(0, 1.12fr);
-    align-items: center;
-    gap: clamp(2.25rem, 7vw, 6.5rem);
+    grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
+    align-items: start;
+    gap: clamp(2rem, 6vw, 5rem);
   }
 
-  .research-copy > p:not(.eyebrow) {
-    max-width: 39rem;
+  .current-role__copy > p:not(.eyebrow) {
+    max-width: 42rem;
     margin: 1.15rem 0 0;
     color: var(--text-soft);
     line-height: 1.72;
   }
 
-  .research-ledger {
-    display: grid;
-    margin: 1.5rem 0 0;
-    border-top: 1px solid var(--border);
+  .current-role__copy .text-link {
+    margin-top: 1.4rem;
   }
 
-  .research-ledger > div {
-    display: grid;
-    grid-template-columns: 6rem 1fr;
-    gap: 0.8rem;
-    padding: 0.65rem 0;
-    border-bottom: 1px solid var(--border);
+  .open-source-card {
+    display: flex;
+    flex-direction: column;
+    padding: clamp(1.2rem, 3vw, 1.6rem);
+    background:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px), var(--surface);
+    background-size: 2rem 2rem;
   }
 
-  .research-ledger dt {
-    color: var(--text-faint);
+  .open-source-card__type {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    color: var(--accent-text);
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
 
-  .research-ledger dd {
-    margin: 0;
-    color: var(--text);
-    font-size: 0.76rem;
-    font-weight: 650;
+  .open-source-card h3 {
+    margin: 1rem 0 0.6rem;
+    font-size: 1.15rem;
   }
 
-  .research-actions {
-    margin-top: 1.5rem;
+  .open-source-card p:not(.open-source-card__type) {
+    margin: 0 0 0.75rem;
+    color: var(--text-soft);
+    font-size: 0.82rem;
+    line-height: 1.65;
   }
 
-  .research-visual {
-    min-width: 0;
-    overflow: hidden;
+  .open-source-card ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 0.3rem 0 1.1rem;
+    list-style: none;
+  }
+
+  .open-source-card li {
+    padding: 0.22rem 0.42rem;
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--page);
-  }
-
-  .research-visual :global(svg) {
-    border-bottom: 1px solid var(--border);
-  }
-
-  .research-visual__legend {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .research-visual__legend span {
-    display: inline-flex;
-    min-height: 3.2rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.38rem;
-    padding: 0.55rem;
-    border-right: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
     color: var(--text-faint);
-    font-size: 0.64rem;
-    text-align: center;
-  }
-
-  .research-visual__legend span:last-child {
-    border-right: 0;
-  }
-
-  .research-visual__legend svg {
-    flex: none;
-    color: var(--accent-text);
-  }
-
-  .home-blog-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-    gap: 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
   }
 
   .about-preview {
@@ -586,31 +499,16 @@ const profileStructuredData = {
       grid-template-columns: minmax(22rem, 0.86fr) minmax(0, 1.14fr);
       gap: 2rem;
     }
-
-    .hero-title {
-      font-size: clamp(2.2rem, 3.4vw, 2.5rem);
-    }
-
-    .research-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .research-visual {
-      width: min(100%, 48rem);
-    }
   }
 
   @media (max-width: 60rem) {
-    .hero-grid {
+    .hero-grid,
+    .current-role__grid {
       grid-template-columns: 1fr;
     }
 
     .hero-copy {
       max-width: 44rem;
-    }
-
-    .hero-title {
-      font-size: clamp(2.7rem, 7vw, 4.1rem);
     }
 
     .hero-visual {
@@ -635,10 +533,6 @@ const profileStructuredData = {
       padding-top: 2.3rem;
     }
 
-    .hero-title {
-      font-size: clamp(1.55rem, 7.7vw, 3.55rem);
-    }
-
     .about-preview__inner {
       grid-template-columns: 1fr;
     }
@@ -648,43 +542,11 @@ const profileStructuredData = {
     .home-project-grid {
       grid-template-columns: 1fr;
     }
-
-    .research-visual__legend {
-      grid-template-columns: 1fr;
-    }
-
-    .research-visual__legend span {
-      min-height: 2.75rem;
-      justify-content: start;
-      border-right: 0;
-      border-bottom: 1px solid var(--border);
-      padding-inline: 0.85rem;
-    }
-
-    .research-visual__legend span:last-child {
-      border-bottom: 0;
-    }
   }
 
   @media (min-width: 40.01rem) and (max-width: 64rem) {
     .home-project-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 25rem) {
-    .hero-actions {
-      align-items: stretch;
-      flex-direction: column;
-    }
-
-    .hero-actions .button {
-      width: 100%;
-    }
-
-    .research-ledger > div {
-      grid-template-columns: 1fr;
-      gap: 0.18rem;
     }
   }
 

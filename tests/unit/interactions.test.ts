@@ -1,8 +1,10 @@
 import {
   buildPaletteCommands,
+  commandIdForHref,
   filterCommands,
   matchesCommandQuery
 } from '@/lib/interactions/commands';
+import type { SiteView } from '@/types/view';
 import {
   advanceKonamiSequence,
   isKonamiSequenceComplete,
@@ -11,25 +13,66 @@ import {
 import { parseLabModeValue, serializeLabModeValue } from '@/lib/interactions/lab-mode';
 
 describe('command palette commands', () => {
+  const views: SiteView[] = [
+    {
+      id: 'work',
+      label: 'Work',
+      description: 'Professional work.',
+      home: '/',
+      navigation: [
+        { label: 'Home', href: '/' },
+        { label: 'Projects', href: '/projects' },
+        { label: 'Resume', href: '/resume' }
+      ]
+    },
+    {
+      id: 'research',
+      label: 'Research',
+      description: 'Studies and research.',
+      home: '/research',
+      navigation: [
+        { label: 'Overview', href: '/research' },
+        { label: 'Projects', href: '/research/projects' },
+        { label: 'Blog', href: '/blog' }
+      ]
+    }
+  ];
   const commands = buildPaletteCommands({
-    navigation: [
-      { label: 'Home', href: '/' },
-      { label: 'Projects', href: '/work' },
-      { label: 'Blog', href: '/notes' },
-      { label: 'About', href: '/profile' },
-      { label: 'CV', href: '/resume' }
-    ],
+    views,
     social: {
       github: 'https://github.com/LucianCrainic',
       linkedin: 'https://www.linkedin.com/in/lucian-dorin-crainic'
     }
   });
 
-  it('uses configured navigation and social destinations', () => {
+  it('uses configured view navigation and social destinations', () => {
+    expect(commands.find((command) => command.id === 'view-work')).toMatchObject({
+      kind: 'link',
+      label: 'Switch to Work view',
+      href: '/'
+    });
+    expect(commands.find((command) => command.id === 'view-research')).toMatchObject({
+      kind: 'link',
+      label: 'Switch to Research view',
+      href: '/research'
+    });
     expect(commands.find((command) => command.id === 'projects')).toMatchObject({
       kind: 'link',
-      href: '/work'
+      label: 'Open Projects',
+      href: '/projects'
     });
+    expect(commands.find((command) => command.id === 'research-projects')).toMatchObject({
+      kind: 'link',
+      label: 'Open Research projects',
+      href: '/research/projects'
+    });
+    expect(commands.find((command) => command.id === 'resume')).toMatchObject({
+      kind: 'link',
+      label: 'Open Resume',
+      description: 'Open Resume in the Work view.',
+      href: '/resume'
+    });
+    expect(commands.filter((command) => command.id === 'home')).toHaveLength(0);
     expect(commands.find((command) => command.id === 'github')).toMatchObject({
       kind: 'link',
       href: 'https://github.com/LucianCrainic',
@@ -39,6 +82,18 @@ describe('command palette commands', () => {
       kind: 'link',
       href: 'https://www.linkedin.com/in/lucian-dorin-crainic',
       external: true
+    });
+  });
+
+  it('derives stable command ids from destinations', () => {
+    expect(commandIdForHref('/')).toBe('home');
+    expect(commandIdForHref('/research/projects')).toBe('research-projects');
+    expect(commandIdForHref('/blog?tag=hpc')).toBe('blog');
+  });
+
+  it('points the thesis command at the research view', () => {
+    expect(commands.find((command) => command.id === 'thesis')).toMatchObject({
+      href: '/research#current-research'
     });
   });
 
@@ -60,7 +115,7 @@ describe('command palette commands', () => {
 
   it('omits unconfigured optional social commands', () => {
     const withoutSocial = buildPaletteCommands({
-      navigation: [],
+      views: [],
       social: {}
     });
 

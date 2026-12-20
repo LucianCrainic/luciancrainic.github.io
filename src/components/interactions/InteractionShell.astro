@@ -2,20 +2,17 @@
 import CommandPalette from './CommandPalette.astro';
 import LabModeStatus from './LabModeStatus.astro';
 import PortfolioDiagnostics from './PortfolioDiagnostics.astro';
-import {
-  buildPaletteCommands,
-  type CommandSocialLinks,
-  type NavigationItem
-} from '@/lib/interactions/commands';
+import { buildPaletteCommands, type CommandSocialLinks } from '@/lib/interactions/commands';
+import type { SiteView } from '@/types/view';
 
 interface Props {
   displayName: string;
-  navigation: NavigationItem[];
+  views: SiteView[];
   social: CommandSocialLinks;
 }
 
-const { displayName, navigation, social } = Astro.props;
-const commands = buildPaletteCommands({ navigation, social });
+const { displayName, views, social } = Astro.props;
+const commands = buildPaletteCommands({ views, social });
 ---
 
 <div data-interaction-shell data-display-name={displayName}>

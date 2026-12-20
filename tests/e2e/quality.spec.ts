@@ -5,6 +5,8 @@ import { expectNoAxeViolations, expectNoHorizontalOverflow } from './helpers';
 const routes = [
   { name: 'home', path: '/', status: 200 },
   { name: 'projects', path: '/projects', status: 200 },
+  { name: 'research overview', path: '/research', status: 200 },
+  { name: 'research projects', path: '/research/projects', status: 200 },
   { name: 'blog index', path: '/blog', status: 200 },
   {
     name: 'published blog article',
@@ -36,7 +38,7 @@ test.describe('responsive layout containment', () => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(route.path);
         await expect(page.locator('main')).toBeVisible();
-        if (route.path === '/projects') {
+        if (route.path.endsWith('/projects')) {
           const details = page.locator('[data-filter-details]');
           if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
             await details.locator('summary').click();

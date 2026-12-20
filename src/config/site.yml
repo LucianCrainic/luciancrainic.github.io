@@ -21,9 +21,8 @@ profile:
   homepage_headline: Engineering confidence. Measuring performance.
   homepage_intro: >
     I build automated verification systems for embedded radar software using
-    Robot Framework, Python, and C++ simulators. Alongside my professional
-    work, I research LLM inference performance on CPU architectures with
-    High-Bandwidth Memory.
+    Robot Framework, Python, and C++ simulators, turning requirements into
+    traceable, repeatable evidence for mission-critical products.
   identity_line: Testing systems. Measuring performance. Learning at scale.
   short_bio: >
     Software Development Engineer in Test specializing in embedded systems
@@ -43,6 +42,12 @@ profile:
     I design and maintain automated test systems for embedded software, turn
     requirements into traceable verification work, and collaborate across
     software, firmware, quality, and system engineering.
+  research_headline: Studying systems. Measuring inference.
+  research_intro: >
+    Outside my professional work, I am completing an MSc in Computer Science
+    at Sapienza University of Rome. This side of the site collects my
+    university work, High Performance Computing research, side projects, and
+    writing.
   research_summary: >
     My current academic work investigates how CPU architecture and memory
     bandwidth shape LLM inference performance, with a focus on CPUs equipped
@@ -230,6 +235,7 @@ highlights:
       - Robot Framework
       - Python
     repository: LucianCrainic/robotframework
+    view: work
     featured: true
   - id: jarvis
     kind: project
@@ -245,6 +251,7 @@ highlights:
       - Scikit-learn
       - Pillow
     repository: struggling-student/Jarvis
+    view: research
     featured: true
   - id: tiny-vit
     kind: project
@@ -258,6 +265,7 @@ highlights:
       - TensorFlow
       - Scikit-learn
     repository: struggling-student/Tiny-ViT
+    view: research
     featured: true
 
 languages:
@@ -275,17 +283,33 @@ interests:
   - Nature photography
   - Urban photography
 
-navigation:
-  - label: Home
-    href: /
-  - label: Projects
-    href: /projects
-  - label: Blog
-    href: /blog
-  - label: About
-    href: /about
-  - label: CV
-    href: /cv
+views:
+  default: work
+  items:
+    - id: work
+      label: Work
+      description: Professional software testing, test automation, and engineering.
+      home: /
+      navigation:
+        - label: Home
+          href: /
+        - label: Projects
+          href: /projects
+        - label: About
+          href: /about
+        - label: CV
+          href: /cv
+    - id: research
+      label: Research
+      description: University studies, HPC research, side projects, and writing.
+      home: /research
+      navigation:
+        - label: Overview
+          href: /research
+        - label: Projects
+          href: /research/projects
+        - label: Blog
+          href: /blog
 
 github:
   accounts:
@@ -293,10 +317,12 @@ github:
       type: user
       label: Personal
       enabled: true
+      view: work
     - login: struggling-student
       type: organization
       label: Academic
       enabled: true
+      view: research
   repositories:
     visibility: public
     include_forks: false
@@ -317,6 +343,7 @@ github:
         icon: test-dashboard
       struggling-student/FSM2Suites:
         icon: workflow
+        view: work
       LucianCrainic/MSc-Thesis:
         title: MSc Thesis
         description: >
@@ -331,10 +358,18 @@ github:
         accent: violet
         demo_url: ''
         hidden: false
+        view: research
       LucianCrainic/JSONBro:
         icon: json
       LucianCrainic/BSc-Thesis:
         icon: machine-learning
+        view: research
+      LucianCrainic/blogs:
+        view: research
+      LucianCrainic/dotfiles:
+        view: research
+      LucianCrainic/keyboard:
+        view: research
       struggling-student/kathara-hw:
         icon: network
 

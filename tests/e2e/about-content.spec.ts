@@ -12,7 +12,7 @@ test.describe('About identity and CV-derived content', () => {
     ).toBeVisible();
     await expect(page.getByText('Software Development Engineer in Test').first()).toBeVisible();
     await expect(page.getByText('Computer Science MSc Student')).toBeVisible();
-    await expect(page.locator('#research-focus')).toBeVisible();
+    await expect(page.locator('#research-focus')).toHaveCount(0);
     await expect(page.locator('.about-photo img')).toHaveAttribute(
       'src',
       '/images/profile/lucian-crainic.webp'
@@ -62,48 +62,40 @@ test.describe('About identity and CV-derived content', () => {
     );
   });
 
-  test('renders education dates, grouped skills, languages, interests, and highlights', async ({
+  test('keeps professional skills, open source, and languages on the work-side page', async ({
     page
   }) => {
-    await expect(page.getByRole('heading', { name: 'M.Sc. in Computer Science' })).toBeVisible();
-    await expect(page.getByText('Curriculum: Systems and Networking')).toBeVisible();
-    await expect(page.locator('time[datetime="2024-10"]')).toHaveText('October 2024');
-    await expect(page.getByRole('heading', { name: 'B.Sc. in Computer Science' })).toBeVisible();
-    await expect(page.locator('time[datetime="2020-10"]')).toHaveText('October 2020');
-    await expect(page.locator('time[datetime="2024-03"]')).toHaveText('March 2024');
-
-    const thesisGaps = await page.locator('.education-card').evaluateAll((cards) =>
-      cards.map((card) => {
-        const focus = card.querySelector<HTMLElement>('.education-focus');
-        const thesis = card.querySelector<HTMLElement>('.thesis-detail');
-        if (!focus || !thesis) return 0;
-        return thesis.getBoundingClientRect().top - focus.getBoundingClientRect().bottom;
-      })
-    );
-    expect(thesisGaps.every((gap) => gap >= 19.5)).toBe(true);
+    await expect(page.locator('#experience')).toBeVisible();
 
     for (const group of [
       'Programming languages',
       'Frameworks and libraries',
       'DevOps and automation',
       'Requirements and project tools',
-      'Testing',
-      'Current HPC and thesis tools'
+      'Testing'
     ]) {
       await expect(page.getByRole('heading', { level: 3, name: group })).toBeVisible();
     }
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Current HPC and thesis tools' })
+    ).toHaveCount(0);
 
     await expect(page.getByRole('heading', { name: 'Robot Framework', level: 3 })).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Jarvis: Personal Moodle Exam Assistant' })
-    ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Tiny-ViT' })).toBeVisible();
+    ).toHaveCount(0);
 
-    await expect(page.getByText('Italian')).toBeVisible();
-    await expect(page.getByText('Romanian')).toBeVisible();
-    await expect(page.getByText('English')).toBeVisible();
-    await expect(page.getByText('Nature photography')).toBeVisible();
-    await expect(page.getByText('Urban photography')).toBeVisible();
+    await expect(page.getByText('Italian', { exact: true })).toBeVisible();
+    await expect(page.getByText('Romanian', { exact: true })).toBeVisible();
+    await expect(page.getByText('English', { exact: true })).toBeVisible();
+
+    await expect(page.getByRole('heading', { name: 'M.Sc. in Computer Science' })).toHaveCount(0);
+    await expect(page.getByText('Nature photography')).toHaveCount(0);
+    await expect(
+      page.locator('[data-view-crosslink="research"]').getByRole('link', {
+        name: 'Open the research view'
+      })
+    ).toHaveAttribute('href', '/research#education');
   });
 
   test('does not expose a telephone contact in public HTML', async ({ page }) => {

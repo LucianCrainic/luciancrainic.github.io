@@ -12,9 +12,13 @@ backend is shipped to the browser.
 
 The project keeps authored content, external data, and presentation separate:
 
-- `src/config/site.yml` is the source of truth for public profile data, navigation, GitHub
-  accounts, repository presentation, blog categories, CV source, social links, media, and
-  theme preferences.
+- `src/config/site.yml` is the source of truth for public profile data, the Work and
+  Research views and their navigation, GitHub accounts, repository presentation, blog
+  categories, CV source, social links, media, and theme preferences.
+- The site is split into two views. **Work** (the default, at `/`) presents professional
+  software testing and engineering; **Research** (at `/research`) collects university work,
+  HPC research, side projects, and the blog. Views are ordinary static routes; see
+  [Work and research views](#work-and-research-views).
 - `src/config/schema.ts` and `src/lib/config/` validate the complete YAML document with Zod.
   Invalid configuration stops validation and the production build with a useful error.
 - `scripts/sync-github.ts` retrieves public repository metadata at build time, applies YAML
@@ -91,15 +95,23 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 ├── src/
 │   ├── components/
 │   │   ├── brand/                 # LDC mark and lockups
+│   │   ├── common/                # Section headings and the cross-view link band
 │   │   ├── home/                  # Homepage workspace scene shell
 │   │   ├── illustrations/         # Theme-aware inline SVG system
-│   │   └── interactions/          # Palette, diagnostics, and Lab Mode
+│   │   ├── interactions/          # Palette, diagnostics, and Lab Mode
+│   │   ├── profile/               # Education, skills, and highlight blocks
+│   │   └── projects/              # Project cards, filters, and the shared directory
 │   ├── config/
 │   ├── content.config.ts
 │   ├── generated/
 │   ├── layouts/
 │   ├── lib/
 │   ├── pages/
+│   │   ├── index.astro            # Work view home
+│   │   ├── projects.astro         # Work repositories
+│   │   ├── about.astro, cv.astro  # Professional profile and CV
+│   │   ├── research/              # Research view home and research repositories
+│   │   └── blog/                  # Blog index and articles (Research view)
 │   ├── styles/
 │   └── types/
 ├── tests/
@@ -263,7 +275,8 @@ The YAML file controls:
 - Site title, description, canonical URL, and language
 - Formal name, display name, initials, role, location, and public profile copy
 - Structured experience, education, skills, highlights, languages, and interests
-- Primary navigation and social/contact links
+- The Work and Research views, their home pages, and their navigation
+- Social/contact links
 - GitHub accounts, repository visibility, exclusions, featured repositories, and overrides
 - Blog category labels
 - CV repository, branch, source path, and output filename
@@ -273,6 +286,88 @@ The YAML file controls:
 Only add professional claims, profile links, or contact details that have been reviewed for
 public release. The schema validates shape and consistency, not whether a claim is suitable
 to publish.
+
+### Work and research views
+
+The site has two views. Each owns a home page and its own primary navigation:
+
+| View     | Home        | Pages                                        | Content                                                             |
+| -------- | ----------- | -------------------------------------------- | ------------------------------------------------------------------- |
+| Work     | `/`         | `/`, `/projects`, `/about`, `/cv`            | Current role, engineering projects, experience, CV skills, CV       |
+| Research | `/research` | `/research`, `/research/projects`, `/blog/*` | Current research, education, research projects, side projects, blog |
+
+Work is the default view, so the site opens on it. The header shows a Work/Research switch
+next to the wordmark (icon-only on narrow phones, hidden below 23rem, where the mobile menu's
+view cards take over). The footer lists both views, the command palette offers
+"Switch to … view" commands, and each view's home ends with a band linking to the other
+view.
+
+Views are configured under `views` in `site.yml`:
+
+```yaml
+views:
+  default: work
+  items:
+    - id: work
+      label: Work
+      description: Professional software testing, test automation, and engineering.
+      home: /
+      navigation:
+        - label: Home
+          href: /
+        - label: Projects
+          href: /projects
+    - id: research
+      label: Research
+      description: University studies, HPC research, side projects, and writing.
+      home: /research
+      navigation:
+        - label: Overview
+          href: /research
+        - label: Blog
+          href: /blog
+```
+
+The schema requires exactly the `work` and `research` views, requires the default view to
+use `/` as its home, requires every view's navigation to include its home, and rejects a
+destination claimed by both views.
+
+**How a page finds its view.** `BaseLayout` calls `resolveSiteView` from `src/lib/views.ts`.
+The page belongs to the view whose navigation link most specifically matches its path, so
+`/blog/<slug>` belongs to Research through `/blog`, and `/research/projects` beats
+`/research`. `/` matches only itself. Unclaimed pages, such as the 404 page, use the default
+view. A page can force a view with `<BaseLayout view="research">`. The resolved view is
+exposed as `html[data-view]` and `[data-site-header][data-current-view]`.
+
+**Add a page to a view.** Create the route, then add a navigation item for it to the view
+that should own it. Nested pages under that path follow automatically.
+
+**Assign repositories.** A repository's view comes from its override's `view`, then its
+GitHub account's `view`, then `views.default`. `LucianCrainic` defaults to Work and
+`struggling-student` to Research; overrides move individual repositories across:
+
+```yaml
+github:
+  accounts:
+    - login: LucianCrainic
+      view: work
+  repositories:
+    overrides:
+      LucianCrainic/MSc-Thesis:
+        view: research
+```
+
+The assignment happens at render time in `src/lib/github/view-repositories.ts`, so changing
+a view does not require `pnpm sync:github`. Each view's home shows its featured repositories
+in the configured featured order, and `/projects` and `/research/projects` list only their
+own view's repositories.
+
+**Assign profile content.** Each `highlights` entry needs `view: work` or `view: research`.
+Skill groups with `context: cv` appear on About, and `context: academic` groups appear in
+Research's current-research card. Education, interests, and the research copy
+(`profile.research_headline`, `profile.research_intro`, `profile.research_summary`) appear
+only on the Research home. `profile.homepage_headline` and `profile.homepage_intro` stay
+professional.
 
 ### Add or remove a GitHub account
 
@@ -377,10 +472,10 @@ description unless a precise, reviewed description is available.
 
 Project images are optional. Compact cards and metadata-first layouts remain complete
 without one. The synchronizer never scrapes README images or GitHub social previews.
-The homepage's Selected Engineering Work section intentionally renders the first six configured
-featured repositories as compact icon-led cards; it does not render repository screenshots or the
-shared fallback artwork. The configured featured list is therefore also the deterministic homepage
-order.
+The Work home's Selected Engineering Work section and the Research home's Selected Research Work
+section each render up to six featured repositories from their own view as compact icon-led cards;
+they do not render repository screenshots or the shared fallback artwork. The configured featured
+list is therefore also the deterministic order on both homes.
 
 To change the branded large-preview fallback, update
 `public/images/artwork/project-category.svg` or point `media.default_project.src` and
@@ -603,7 +698,8 @@ three.js diorama of Lucian writing and running software tests at a standing desk
 switch between the home room (with the two cats) and the office. Four static posters,
 `workspace-{home,office}-{light,dark}.webp` in `public/images/artwork/`, are captured from
 the real renderer, and `media.hero` points at the light home poster for non-interactive
-contexts. The professional hero is followed by the separate CPU/HBM research section and its
+contexts. The CPU/HBM research story, with its `ComputeTopology` illustration, now opens the
+Research home at `/research`; the Work home ends with a band that links to it and carries the
 “Different systems. The same discipline…” bridge.
 
 After changing a model, palette, camera, or still pose, regenerate the posters (the script
@@ -721,7 +817,7 @@ WorkspaceScene.astro           static shell, poster, location switch, lifecycle 
   skyline windows, and a stronger monitor glow. A `MutationObserver` on `data-theme` and the
   colour-scheme media query keep the scene in sync with the site theme.
 
-`ComputeTopology` remains the dedicated CPU/HBM visualization in Current Research.
+`ComputeTopology` remains the dedicated CPU/HBM visualization in the Research home's hero.
 
 Illustrations use shared theme tokens, unique SVG IDs, semantic titles/descriptions when
 informative, and `aria-hidden` when decorative. To add one, create a typed Astro component
@@ -737,7 +833,7 @@ Motion communicates state rather than decorating every element:
   visible; its `requestAnimationFrame` loop stops otherwise and is disposed on navigation.
 - A one-pixel progress line beneath the sticky homepage navigation follows native page
   scrolling through a passive, requestAnimationFrame-throttled update.
-- Verify, Simulate, and Measure cards reveal a short trace on hover or keyboard focus.
+- Verify, Simulate, and Automate cards reveal a short trace on hover or keyboard focus.
 - Project cards expose a compact verification trace; blog cards move from note to published.
 - Article pages show reading progress using a requestAnimationFrame-gated scroll update.
 - Portfolio Diagnostics runs a short, fictional five-stage verification sequence.
@@ -751,9 +847,10 @@ while keeping the switch, status, and accessible description fully available.
 ### Command palette and easter eggs
 
 Press <kbd>⌘ K</kbd> or <kbd>Ctrl K</kbd> to open the command palette. It supports filtering,
-arrow-key navigation, Enter, Escape, focus restoration, and commands for Home, Projects,
-Blog, About, CV, GitHub, LinkedIn, theme switching, MSc research, Robot Framework work,
-Portfolio Diagnostics, and Lab Mode.
+arrow-key navigation, Enter, Escape, focus restoration, and commands built from both views'
+navigation (Projects, About, CV, Research overview, Research projects, Blog), a "Switch to …
+view" command for each view, GitHub, LinkedIn, theme switching, MSc research, Robot Framework
+work, Portfolio Diagnostics, and Lab Mode.
 
 Portfolio Diagnostics can be opened from the palette or by entering the Konami sequence
 with the keyboard: ↑ ↑ ↓ ↓ ← → ← → B A. It is a local simulation and performs no network

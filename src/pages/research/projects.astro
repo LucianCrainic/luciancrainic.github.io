@@ -1,0 +1,38 @@
+---
+import ProjectDirectory from '@/components/projects/ProjectDirectory.astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { loadSiteConfig } from '@/lib/config';
+import { getViewRepositories } from '@/lib/github/view-repositories';
+
+const config = loadSiteConfig();
+const repositories = getViewRepositories(config, 'research');
+const projectStructuredData = repositories
+  .filter((repository) => repository.featured)
+  .map((repository) => ({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: repository.title,
+    description: repository.description,
+    codeRepository: repository.githubUrl,
+    programmingLanguage: repository.language,
+    dateModified: repository.updatedAt,
+    author: {
+      '@type': 'Person',
+      name: config.identity.full_name
+    }
+  }));
+---
+
+<BaseLayout
+  title="Research projects"
+  description="University, research, and side-project repositories across High Performance Computing, machine learning, systems, and coursework."
+  structuredData={projectStructuredData}
+>
+  <ProjectDirectory
+    repositories={repositories}
+    archivedDefaultVisible={config.github.repositories.archived_default_visible}
+    eyebrow="Research workbench"
+    title="Research and side projects."
+    lede="A synchronized view of university work, thesis repositories, research experiments, coursework, and personal side projects."
+  />
+</BaseLayout>

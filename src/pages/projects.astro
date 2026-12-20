@@ -1,28 +1,11 @@
 ---
-import { Database, GitBranch, Languages, RefreshCw } from '@lucide/astro';
-import ProjectFilters from '@/components/projects/ProjectFilters.astro';
-import ProjectCard from '@/components/projects/ProjectCard.astro';
-import repositoriesData from '@/generated/repositories.json';
+import ProjectDirectory from '@/components/projects/ProjectDirectory.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { loadSiteConfig } from '@/lib/config';
-import { applyRepositoryConfig } from '@/lib/github';
-import type { Repository } from '@/types/repository';
+import { getViewRepositories } from '@/lib/github/view-repositories';
 
 const config = loadSiteConfig();
-const repositories = applyRepositoryConfig(
-  repositoriesData as Repository[],
-  config.github.repositories
-).filter((repository) => !repository.hidden);
-const accountCount = new Set(repositories.map((repository) => repository.accountLogin)).size;
-const languageCount = new Set(repositories.map((repository) => repository.language).filter(Boolean))
-  .size;
-const lastUpdated = repositories.reduce(
-  (latest, repository) =>
-    new Date(repository.updatedAt).getTime() > new Date(latest).getTime()
-      ? repository.updatedAt
-      : latest,
-  '1970-01-01T00:00:00.000Z'
-);
+const repositories = getViewRepositories(config, 'work');
 const projectStructuredData = repositories
   .filter((repository) => repository.featured)
   .map((repository) => ({
@@ -42,175 +25,14 @@ const projectStructuredData = repositories
 
 <BaseLayout
   title="Projects"
-  description="GitHub repositories and selected projects across testing, automation, systems, HPC, AI, and academic work."
+  description="Professional GitHub repositories and tooling across software testing, test automation, and developer tools."
   structuredData={projectStructuredData}
 >
-  <header class="page-hero section--compact">
-    <div class="shell page-hero__grid">
-      <div>
-        <p class="eyebrow">Open workbench</p>
-        <h1 class="page-title">Projects and repositories.</h1>
-        <p class="lede">
-          A synchronized view of public work across software testing, academic projects, developer
-          tools, systems, and performance experiments.
-        </p>
-      </div>
-      <dl class="repository-readout surface">
-        <div>
-          <dt><Database aria-hidden="true" size={15} /> Repositories</dt>
-          <dd>{repositories.length}</dd>
-        </div>
-        <div>
-          <dt><GitBranch aria-hidden="true" size={15} /> Accounts</dt>
-          <dd>{accountCount}</dd>
-        </div>
-        <div>
-          <dt><Languages aria-hidden="true" size={15} /> Languages</dt>
-          <dd>{languageCount}</dd>
-        </div>
-        <div>
-          <dt><RefreshCw aria-hidden="true" size={15} /> Data updated</dt>
-          <dd>
-            <time datetime={lastUpdated}>
-              {
-                new Intl.DateTimeFormat('en', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric'
-                }).format(new Date(lastUpdated))
-              }
-            </time>
-          </dd>
-        </div>
-      </dl>
-    </div>
-  </header>
-
-  <section class="projects-section section--compact" aria-label="Repository explorer">
-    <div class="shell">
-      <ProjectFilters
-        repositories={repositories}
-        archivedDefaultVisible={config.github.repositories.archived_default_visible}
-      />
-
-      <div class="projects-grid" data-project-grid>
-        {repositories.map((repository) => <ProjectCard repository={repository} headingLevel={2} />)}
-      </div>
-
-      <div class="empty-state projects-empty" data-project-empty hidden>
-        <h2>No repositories match these filters.</h2>
-        <p>Try a broader search or clear one of the selected filters.</p>
-      </div>
-    </div>
-  </section>
+  <ProjectDirectory
+    repositories={repositories}
+    archivedDefaultVisible={config.github.repositories.archived_default_visible}
+    eyebrow="Open workbench"
+    title="Projects and repositories."
+    lede="A synchronized view of public engineering work: test automation, verification tooling, and developer utilities."
+  />
 </BaseLayout>
-
-<style>
-  .page-hero {
-    padding-top: clamp(3rem, 7vw, 6rem);
-    border-bottom: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface) 68%, transparent);
-  }
-
-  .page-hero__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, 0.62fr);
-    align-items: end;
-    gap: clamp(2rem, 6vw, 5rem);
-  }
-
-  .repository-readout {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 0;
-    margin: 0;
-    overflow: hidden;
-  }
-
-  .repository-readout > div {
-    min-height: 5.3rem;
-    padding: 0.9rem 1rem;
-    border-right: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .repository-readout > div:nth-child(2n) {
-    border-right: 0;
-  }
-
-  .repository-readout > div:nth-last-child(-n + 2) {
-    border-bottom: 0;
-  }
-
-  .repository-readout dt {
-    display: flex;
-    align-items: center;
-    gap: 0.38rem;
-    color: var(--text-faint);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    text-transform: uppercase;
-  }
-
-  .repository-readout dd {
-    margin: 0.45rem 0 0;
-    font-size: 1.15rem;
-    font-weight: 700;
-  }
-
-  .repository-readout dd time {
-    font-size: 0.74rem;
-  }
-
-  .projects-section {
-    min-height: 55vh;
-  }
-
-  .projects-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-    margin-top: 1.25rem;
-  }
-
-  .projects-empty {
-    margin-top: 1.25rem;
-  }
-
-  @media (max-width: 66rem) {
-    .projects-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 48rem) {
-    .page-hero__grid {
-      grid-template-columns: 1fr;
-    }
-
-    .repository-readout {
-      width: 100%;
-    }
-  }
-
-  @media (max-width: 38rem) {
-    .projects-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 22rem) {
-    .repository-readout {
-      grid-template-columns: 1fr;
-    }
-
-    .repository-readout > div {
-      border-right: 0;
-      border-bottom: 1px solid var(--border) !important;
-    }
-
-    .repository-readout > div:last-child {
-      border-bottom: 0 !important;
-    }
-  }
-</style>

@@ -1,11 +1,20 @@
 ---
-import { ContactRound, GitBranch, Mail, Menu, Monitor, Moon, Search, Sun, X } from '@lucide/astro';
+import {
+  BriefcaseBusiness,
+  ContactRound,
+  FlaskConical,
+  GitBranch,
+  Mail,
+  Menu,
+  Monitor,
+  Moon,
+  Search,
+  Sun,
+  X
+} from '@lucide/astro';
 import BrandLockup from '@/components/brand/BrandLockup.astro';
-
-interface NavigationItem {
-  label: string;
-  href: string;
-}
+import { getActiveNavigationHref, pathMatchLength } from '@/lib/views';
+import type { SiteView } from '@/types/view';
 
 interface SocialLinks {
   github?: string;
@@ -15,15 +24,22 @@ interface SocialLinks {
 
 interface Props {
   siteName: string;
-  navigation: NavigationItem[];
+  views: SiteView[];
+  currentView: SiteView;
   social?: SocialLinks;
 }
 
-const { siteName, navigation, social = {} } = Astro.props;
+const { siteName, views, currentView, social = {} } = Astro.props;
 const pathname = Astro.url.pathname;
-const isHome = pathname === '/';
-const isActive = (href: string) =>
-  href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+const navigation = currentView.navigation;
+const activeHref = getActiveNavigationHref(pathname, navigation);
+const isActive = (href: string) => href === activeHref;
+const isViewHome =
+  pathMatchLength(pathname, currentView.home) > 0 && activeHref === currentView.home;
+const viewIcons = { work: BriefcaseBusiness, research: FlaskConical };
+// The current view is "page" on its own home and "true" on its other pages.
+const viewCurrent = (view: SiteView) =>
+  view.id === currentView.id ? (isViewHome ? 'page' : 'true') : undefined;
 const emailHref = social.email
   ? social.email.startsWith('mailto:')
     ? social.email
@@ -31,9 +47,36 @@ const emailHref = social.email
   : '';
 ---
 
-<header class="site-header" data-site-header>
+<header class="site-header" data-site-header data-current-view={currentView.id}>
   <div class="shell header-inner">
-    <BrandLockup displayName={siteName} href="/" mode="compact" class="header-brand" />
+    <div class="header-start">
+      <BrandLockup displayName={siteName} href="/" mode="compact" class="header-brand" />
+
+      <nav
+        class="view-switch"
+        aria-label="Site view"
+        data-view-switch
+        data-active-view={currentView.id}
+      >
+        <span class="view-switch__indicator" aria-hidden="true"></span>
+        {
+          views.map((view) => {
+            const Icon = viewIcons[view.id];
+            return (
+              <a
+                href={view.home}
+                data-view-link={view.id}
+                aria-current={viewCurrent(view)}
+                title={view.description}
+              >
+                <Icon aria-hidden="true" size={14} stroke-width={1.9} />
+                <span>{view.label}</span>
+              </a>
+            );
+          })
+        }
+      </nav>
+    </div>
 
     <nav class="desktop-nav" aria-label="Primary navigation">
       <ul>
@@ -125,7 +168,7 @@ const emailHref = social.email
   </div>
 
   {
-    isHome && (
+    isViewHome && (
       <div class="page-progress" data-page-progress aria-hidden="true">
         <span />
       </div>
@@ -141,7 +184,35 @@ const emailHref = social.email
         </button>
       </div>
 
+      <nav class="mobile-views" aria-label="Mobile site view">
+        <p class="control-label">View</p>
+        <ul>
+          {
+            views.map((view) => {
+              const Icon = viewIcons[view.id];
+              return (
+                <li>
+                  <a
+                    href={view.home}
+                    data-menu-link
+                    data-view-link={view.id}
+                    aria-current={viewCurrent(view)}
+                  >
+                    <Icon aria-hidden="true" size={18} stroke-width={1.8} />
+                    <span>
+                      <strong>{view.label}</strong>
+                      <small>{view.description}</small>
+                    </span>
+                  </a>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </nav>
+
       <nav aria-label="Mobile navigation">
+        <p class="control-label mobile-nav-label">{currentView.label}</p>
         <ul>
           {
             navigation.map((item, index) => (
@@ -403,8 +474,70 @@ const emailHref = social.email
     gap: 1.2rem;
   }
 
+  .header-start {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: clamp(0.6rem, 1.6vw, 1.1rem);
+  }
+
   .header-inner :global(.header-brand) {
     min-width: max-content;
+  }
+
+  .view-switch {
+    position: relative;
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.18rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    isolation: isolate;
+  }
+
+  .view-switch__indicator {
+    position: absolute;
+    z-index: -1;
+    top: 0.18rem;
+    bottom: 0.18rem;
+    left: 0.18rem;
+    width: calc((100% - 0.36rem) / 2);
+    border-radius: 999px;
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+
+  .view-switch[data-active-view='research'] .view-switch__indicator {
+    transform: translateX(100%);
+  }
+
+  .view-switch a {
+    display: inline-flex;
+    min-height: 2rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0 0.7rem;
+    border-radius: 999px;
+    color: var(--text-faint);
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: color var(--duration-fast);
+  }
+
+  .view-switch a:hover {
+    color: var(--text);
+  }
+
+  .view-switch a[aria-current] {
+    color: var(--accent-text);
+  }
+
+  .view-switch a:focus-visible {
+    outline-offset: 1px;
   }
 
   .desktop-nav {
@@ -605,9 +738,56 @@ const emailHref = social.email
   }
 
   .mobile-menu nav ul {
-    padding: 1rem;
+    padding: 0 1rem 1rem;
     margin: 0;
     list-style: none;
+  }
+
+  .mobile-menu nav > .control-label {
+    padding: 1rem 1.65rem 0.1rem;
+    margin: 0;
+  }
+
+  .mobile-views {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mobile-views ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .mobile-menu .mobile-views a {
+    min-height: 0;
+    align-items: start;
+    gap: 0.55rem;
+    padding: 0.7rem;
+    border: 1px solid var(--border);
+    font-size: 0.86rem;
+  }
+
+  .mobile-menu .mobile-views a[aria-current] {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    background: var(--accent-soft);
+  }
+
+  .mobile-views a svg {
+    flex: none;
+    margin-top: 0.1rem;
+    color: var(--accent-text);
+  }
+
+  .mobile-views a span {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .mobile-views small {
+    color: var(--text-soft);
+    font-size: 0.66rem;
+    font-weight: 500;
+    line-height: 1.4;
   }
 
   .mobile-menu nav a {
@@ -705,6 +885,45 @@ const emailHref = social.email
     }
 
     .command-button kbd {
+      display: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .view-switch__indicator {
+      display: none;
+    }
+
+    .view-switch a[aria-current] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  /* Narrow headers keep an icon-only switch; the labels stay available to assistive tech. */
+  @media (max-width: 30rem) {
+    .header-start {
+      gap: 0.5rem;
+    }
+
+    .view-switch a {
+      width: 2.1rem;
+      min-height: 2.1rem;
+      padding: 0;
+    }
+
+    .view-switch a span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  @media (max-width: 23rem) {
+    .view-switch {
       display: none;
     }
   }

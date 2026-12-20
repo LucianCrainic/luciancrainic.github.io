@@ -1,9 +1,6 @@
-export type CommandAction = 'toggle-theme' | 'run-diagnostics' | 'toggle-lab-mode';
+import type { SiteView } from '../../types/view';
 
-export interface NavigationItem {
-  label: string;
-  href: string;
-}
+export type CommandAction = 'toggle-theme' | 'run-diagnostics' | 'toggle-lab-mode';
 
 export interface CommandSocialLinks {
   github?: string;
@@ -31,52 +28,63 @@ export interface ActionCommand extends BaseCommand {
 export type PaletteCommand = LinkCommand | ActionCommand;
 
 interface BuildCommandsOptions {
-  navigation: NavigationItem[];
+  views: readonly SiteView[];
   social: CommandSocialLinks;
 }
 
-const navigationDefaults = [
-  {
-    id: 'home',
-    navigationLabel: 'home',
+interface DestinationCopy {
+  label: string;
+  description: string;
+  keywords: string[];
+}
+
+/** Friendlier copy for the destinations the site ships with, keyed by path. */
+const destinationCopy: Readonly<Record<string, DestinationCopy>> = {
+  '/': {
     label: 'Go to Home',
-    description: 'Return to the portfolio overview.',
-    href: '/',
-    keywords: ['start', 'landing']
+    description: 'Return to the professional overview.',
+    keywords: ['home', 'start', 'landing']
   },
-  {
-    id: 'projects',
-    navigationLabel: 'projects',
+  '/projects': {
     label: 'Open Projects',
-    description: 'Browse synchronized repositories and selected work.',
-    href: '/projects',
+    description: 'Browse professional repositories and test tooling.',
     keywords: ['repositories', 'github', 'work']
   },
-  {
-    id: 'blog',
-    navigationLabel: 'blog',
-    label: 'Open Blog',
-    description: 'Read technical articles and working notes.',
-    href: '/blog',
-    keywords: ['writing', 'articles', 'notes']
-  },
-  {
-    id: 'about',
-    navigationLabel: 'about',
+  '/about': {
     label: 'Open About',
-    description: 'Read about experience, education, and interests.',
-    href: '/about',
-    keywords: ['profile', 'experience', 'education']
+    description: 'Read about experience, skills, and open-source work.',
+    keywords: ['profile', 'experience', 'skills']
   },
-  {
-    id: 'cv',
-    navigationLabel: 'cv',
+  '/cv': {
     label: 'Open CV',
     description: 'View or download the current curriculum vitae.',
-    href: '/cv',
     keywords: ['resume', 'curriculum vitae']
+  },
+  '/research': {
+    label: 'Open Research overview',
+    description: 'See university studies, HPC research, and side projects.',
+    keywords: ['university', 'education', 'msc', 'bsc', 'studies']
+  },
+  '/research/projects': {
+    label: 'Open Research projects',
+    description: 'Browse university, research, and side-project repositories.',
+    keywords: ['repositories', 'github', 'academic', 'coursework']
+  },
+  '/blog': {
+    label: 'Open Blog',
+    description: 'Read technical articles and working notes.',
+    keywords: ['writing', 'articles', 'notes']
   }
-] as const;
+};
+
+/** Turns a path into a stable command id: `/` is `home`, `/research/projects` is `research-projects`. */
+export const commandIdForHref = (href: string): string =>
+  href
+    .replace(/^https?:\/\//, '')
+    .split(/[?#]/, 1)[0]!
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLocaleLowerCase() || 'home';
 
 export function normalizeCommandQuery(value: string): string {
   return value
@@ -102,22 +110,37 @@ export function filterCommands(
   return commands.filter((command) => matchesCommandQuery(command, query));
 }
 
-export function buildPaletteCommands({
-  navigation,
-  social
-}: BuildCommandsOptions): PaletteCommand[] {
-  const navigationByLabel = new Map(
-    navigation.map((item) => [item.label.toLocaleLowerCase(), item.href])
-  );
+export function buildPaletteCommands({ views, social }: BuildCommandsOptions): PaletteCommand[] {
+  const commands: PaletteCommand[] = [];
 
-  const commands: PaletteCommand[] = navigationDefaults.map((item) => ({
-    id: item.id,
-    kind: 'link',
-    label: item.label,
-    description: item.description,
-    href: navigationByLabel.get(item.navigationLabel) ?? item.href,
-    keywords: [...item.keywords]
-  }));
+  for (const view of views) {
+    for (const item of view.navigation) {
+      if (item.href === view.home) continue;
+      const copy = destinationCopy[item.href];
+      const external = !item.href.startsWith('/');
+      commands.push({
+        id: commandIdForHref(item.href),
+        kind: 'link',
+        label: copy?.label ?? `Open ${item.label}`,
+        description: copy?.description ?? `Open ${item.label} in the ${view.label} view.`,
+        href: item.href,
+        keywords: [view.id, item.label.toLocaleLowerCase(), ...(copy?.keywords ?? [])],
+        ...(external ? { external } : {})
+      });
+    }
+  }
+
+  // View switches follow the page links so a page name stays the first match for its query.
+  for (const view of views) {
+    commands.push({
+      id: `view-${view.id}`,
+      kind: 'link',
+      label: `Switch to ${view.label} view`,
+      description: view.description,
+      href: view.home,
+      keywords: ['view', 'mode', view.id, ...(destinationCopy[view.home]?.keywords ?? [])]
+    });
+  }
 
   if (social.github) {
     commands.push({
@@ -157,7 +180,7 @@ export function buildPaletteCommands({
       kind: 'link',
       label: 'Show MSc thesis',
       description: 'Jump to the current research focus.',
-      href: '/about#research-focus',
+      href: '/research#current-research',
       keywords: ['hpc', 'high performance', 'llm', 'cpu', 'hbm', 'research']
     },
     {

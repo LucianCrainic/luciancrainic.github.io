@@ -1,0 +1,128 @@
+---
+import { BookOpen, ExternalLink, GitBranch } from '@lucide/astro';
+import type { SiteConfig } from '@/config/schema';
+
+interface Props {
+  highlights: SiteConfig['highlights'];
+}
+
+const { highlights } = Astro.props;
+const repositoryUrl = (repository: string): string => `https://github.com/${repository}`;
+---
+
+<div class="highlights-grid" data-highlight-count={highlights.length}>
+  {
+    highlights.map((highlight) => (
+      <article class="highlight-card surface" data-highlight={highlight.id}>
+        <div class="highlight-card__type">
+          {highlight.kind === 'open-source' ? (
+            <GitBranch aria-hidden="true" size={17} />
+          ) : (
+            <BookOpen aria-hidden="true" size={17} />
+          )}
+          {highlight.kind === 'open-source' ? 'Open source' : 'Selected project'}
+        </div>
+        <h3>{highlight.title}</h3>
+        <p>{highlight.summary}</p>
+        {highlight.details.map((detail) => (
+          <p>{detail}</p>
+        ))}
+        <ul aria-label={`${highlight.title} technologies`}>
+          {highlight.technologies.map((technology) => (
+            <li>{technology}</li>
+          ))}
+        </ul>
+        <a
+          class="text-link"
+          href={repositoryUrl(highlight.repository)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open repository
+          <ExternalLink aria-hidden="true" size={14} />
+        </a>
+      </article>
+    ))
+  }
+</div>
+
+<style>
+  .highlights-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .highlight-card {
+    display: flex;
+    min-width: 0;
+    min-height: 19rem;
+    align-items: start;
+    flex-direction: column;
+    padding: 1.2rem;
+  }
+
+  .highlight-card__type {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .highlight-card h3 {
+    margin: 1rem 0 0.7rem;
+    font-size: 1rem;
+  }
+
+  .highlight-card p {
+    margin: 0 0 0.8rem;
+    color: var(--text-soft);
+    font-size: 0.8rem;
+    line-height: 1.65;
+  }
+
+  .highlight-card ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0;
+    margin: auto 0 1.2rem;
+    list-style: none;
+  }
+
+  .highlight-card li {
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+  }
+
+  .highlight-card li:not(:last-child)::after {
+    margin-left: 0.35rem;
+    color: var(--border-strong);
+    content: '·';
+  }
+
+  @media (max-width: 64rem) {
+    .highlights-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 38rem) {
+    .highlights-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .highlight-card {
+      min-height: auto;
+    }
+
+    .highlight-card ul {
+      margin-top: 1rem;
+    }
+  }
+</style>
