@@ -24,10 +24,18 @@ test.describe('homepage redesign', () => {
       );
       await expect(staticPage.locator('[data-robot-test-execution]')).toHaveCount(0);
       await expect(staticPage.locator('#current-research')).toHaveCount(0);
+      // Without JavaScript the focus-area demos show their finished runs and no replay controls.
+      await expect(staticPage.locator('[data-demo="robot"]')).toContainText('| PASS |');
+      await expect(staticPage.locator('[data-demo="log"]')).toContainText('CBIT reported fault');
+      await expect(
+        staticPage.locator('[data-demo="pipeline"] .job-icon--passed:visible')
+      ).toHaveCount(5);
+      await expect(staticPage.locator('[data-demo-replay]:visible')).toHaveCount(0);
+      await expect(staticPage.locator('[data-focus-area] a')).toHaveCount(0);
       await expect(staticPage.locator('#current-role')).toContainText('MIL-STD-498 · DO-178C');
-      await expect(staticPage.locator('#current-role')).toContainText(
-        'Python · C++ · Robot Framework · GitLab · Docker · Kubernetes'
-      );
+      await expect(
+        staticPage.getByRole('list', { name: 'Technology stack' }).getByRole('listitem')
+      ).toHaveText(['Python', 'C++', 'Robot Framework', 'GitLab', 'Docker', 'Kubernetes']);
       // The view menu is a native <details> disclosure, so it opens without JavaScript.
       const viewSwitch = staticPage.getByRole('navigation', { name: 'Site view' });
       await viewSwitch.locator('summary').click();
@@ -82,7 +90,7 @@ test.describe('homepage redesign', () => {
     );
     const focusTechnologies = await focusAreas.evaluateAll((areas) =>
       areas.map((area) =>
-        [...area.querySelectorAll('.focus-area__technologies > span')].map(
+        [...area.querySelectorAll('.focus-area__technologies > li')].map(
           (technology) => technology.textContent?.trim() ?? ''
         )
       )
@@ -92,6 +100,13 @@ test.describe('homepage redesign', () => {
       ['Python', 'C++', 'System simulators'],
       ['GitLab CI/CD', 'Docker', 'Kubernetes']
     ]);
+
+    await expect(page.locator('[data-focus-area] focus-demo')).toHaveCount(3);
+    // Power On Sensor, Run Power-On BIT, and Should Be Equal are highlighted as keyword calls.
+    await expect(page.locator('[data-demo="robot"] .rf-keyword')).toHaveCount(3);
+    await expect(page.locator('[data-demo="pipeline"] .pipeline-demo__job')).toHaveCount(5);
+    // Every role technology with a brand or practice glyph carries an icon.
+    await expect(page.locator('.focus-area__technologies [data-tech-icon]')).toHaveCount(9);
 
     const columnCount = await page
       .locator('.focus-area-grid')
@@ -107,6 +122,87 @@ test.describe('homepage redesign', () => {
       expect(visualBox).not.toBeNull();
       expect(visualBox!.y).toBeGreaterThan(copyBox!.y + copyBox!.height);
     }
+  });
+
+  test('plays the log and pipeline in view and runs the Robot test on Play', async ({ page }) => {
+    await page.goto('/');
+
+    // Panes stack on narrow screens, so bring each demo into view in turn.
+    for (const kind of ['log', 'pipeline']) {
+      const demo = page.locator(`focus-demo[data-demo="${kind}"]`);
+      await demo.scrollIntoViewIfNeeded();
+      await expect(demo).toHaveAttribute('data-state', 'playing');
+    }
+    await expect(page.locator('[data-demo-replay]:visible')).toHaveCount(3);
+
+    const lastJob = page.locator('[data-demo="pipeline"] .job-icon--passed').last();
+    await expect(lastJob).toHaveCSS('opacity', '1', { timeout: 10_000 });
+    await page.getByRole('button', { name: 'Retry the pipeline' }).click();
+    await expect(lastJob).toHaveCSS('opacity', '0');
+    await expect(lastJob).toHaveCSS('opacity', '1', { timeout: 10_000 });
+
+    // The Robot file is always shown in full; only Play runs the test in the terminal panel.
+    const robot = page.locator('focus-demo[data-demo="robot"]');
+    const pass = robot.locator('.robot-demo__status--pass');
+    await robot.scrollIntoViewIfNeeded();
+    await expect(robot).toHaveAttribute('data-state', 'ready');
+    await expect(robot.locator('.rf-keyword').first()).toHaveCSS('opacity', '1');
+    await expect(pass).toHaveCSS('opacity', '0');
+    await robot.getByRole('button', { name: 'Run T01.robot' }).click();
+    await expect(robot).toHaveAttribute('data-state', 'playing');
+    await expect(pass).toHaveCSS('opacity', '1', { timeout: 5_000 });
+  });
+
+  test('shows finished demos without replay controls under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.locator('.focus-areas').scrollIntoViewIfNeeded();
+
+    await expect(page.locator('focus-demo[data-animate]')).toHaveCount(0);
+    await expect(page.locator('[data-demo-replay]:visible')).toHaveCount(0);
+    await expect(page.locator('[data-demo="pipeline"] .job-icon--passed').last()).toHaveCSS(
+      'opacity',
+      '1'
+    );
+    await expect(page.locator('[data-demo="robot"] .robot-demo__status--pass')).toHaveCSS(
+      'opacity',
+      '1'
+    );
+  });
+
+  test('shows the current role as a fetch panel and the Robot Framework ecosystem as a graph', async ({
+    page
+  }) => {
+    await page.goto('/');
+
+    const fetch = page.locator('[data-role-fetch]');
+    await expect(fetch).toContainText('lucian@elt-group');
+    await expect(fetch.locator('dt')).toContainText(['Role', 'Host', 'Uptime', 'Standards']);
+    await expect(fetch.locator('time')).toHaveAttribute('datetime', '2024-01');
+    await expect(fetch.getByRole('link', { name: /Sapienza/ })).toHaveAttribute(
+      'href',
+      '/research'
+    );
+
+    const ecosystem = page.locator('[data-highlight="robot-framework"]');
+    await expect(ecosystem.getByRole('heading', { level: 3 })).toHaveText(
+      'Robot Framework ecosystem'
+    );
+    await expect(ecosystem.locator('.ecosystem__commit')).toHaveCount(4);
+    await expect(
+      ecosystem.getByRole('link', { name: 'robotframework/robotframework' })
+    ).toHaveAttribute('href', 'https://github.com/robotframework/robotframework');
+    await expect(ecosystem.getByRole('link', { name: 'robot-visual' })).toHaveAttribute(
+      'href',
+      'https://github.com/LucianCrainic/robot-visual'
+    );
+    await expect(ecosystem.getByRole('link', { name: 'FSM2Suites' })).toHaveAttribute(
+      'href',
+      'https://github.com/struggling-student/FSM2Suites'
+    );
+    await expect(
+      ecosystem.getByRole('link', { name: /Fork with my contributions/ })
+    ).toHaveAttribute('href', 'https://github.com/LucianCrainic/robotframework');
   });
 
   test('uses a two-column engineering-work grid at tablet width', async ({ page, isMobile }) => {

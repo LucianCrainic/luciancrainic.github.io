@@ -122,6 +122,83 @@ experience:
         expansion: Power-On Built-In Test
     featured: true
 
+# What the current role involves, shown on the Work home as three panes. Each pane plays a
+# short demo when it scrolls into view: `robot` (a Robot Framework file in an editor),
+# `log` (a simulator writing logs), or `pipeline` (CI/CD stages and jobs). The demos are
+# illustrative; without JavaScript or with reduced motion they show their finished state.
+focus_areas:
+  - id: verify
+    title: Verify
+    tagline: Requirements in, evidence out.
+    description: Requirements-driven verification for embedded software and radar systems.
+    demo:
+      kind: robot
+      file: T01.robot
+      source: |
+        *** Settings ***
+        Library    SensorLibrary.py
+
+        *** Test Cases ***
+        T01 Power-On BIT Reports Healthy
+            [Documentation]    Traces REQ-BIT-001.
+            [Tags]    bit    smoke
+            Power On Sensor
+            ${status}=    Run Power-On BIT
+            Should Be Equal    ${status}    PASS
+    technologies:
+      - Robot Framework
+      - Test plans
+      - Test cases
+  - id: simulate
+    title: Simulate
+    tagline: Every operational state, on demand.
+    description: Python and C++ tools that reproduce system interactions and operational states.
+    demo:
+      kind: log
+      command: python -m simulator --scenario pbit
+      lines:
+        - level: info
+          message: power-on sequence started
+        - level: info
+          message: PBIT running
+        - level: debug
+          message: rf-chain loopback 12/12 ok
+        - level: info
+          message: PBIT passed
+        - level: info
+          message: state -> OPERATIONAL
+        - level: warn
+          message: 'injected fault: over-temp'
+        - level: info
+          message: CBIT reported fault
+    technologies:
+      - Python
+      - C++
+      - System simulators
+  - id: automate
+    title: Automate
+    tagline: Every change, verified in parallel.
+    description: CI/CD pipelines that run test suites in parallel and keep delivery repeatable.
+    demo:
+      kind: pipeline
+      ref: develop
+      stages:
+        - name: build
+          jobs:
+            - image
+        - name: test
+          jobs:
+            - bit
+            - esm
+            - elint
+        - name: report
+          jobs:
+            - publish
+    technologies:
+      - GitLab CI/CD
+      - Docker
+      - Kubernetes
+
 education:
   - id: computer-science-msc
     level: master
@@ -222,11 +299,11 @@ skills:
 highlights:
   - id: robot-framework
     kind: open-source
-    title: Robot Framework
+    title: Robot Framework ecosystem
     summary: >
-      Active contributor to the Robot Framework open-source project, an
-      automation framework for acceptance testing and robotic process
-      automation.
+      I contribute to the Robot Framework ecosystem: changes to the core
+      robotframework project, and open-source tools that help teams generate,
+      run, and understand their Robot Framework suites.
     details:
       - >
         Participated in Robot Framework RoboCon 2025 in Helsinki and represented
@@ -235,6 +312,14 @@ highlights:
       - Robot Framework
       - Python
     repository: LucianCrainic/robotframework
+    upstream:
+      repository: robotframework/robotframework
+      description: >
+        The core open-source automation framework for acceptance testing and
+        robotic process automation.
+    ecosystem:
+      - LucianCrainic/robot-visual
+      - struggling-student/FSM2Suites
     view: work
     featured: true
   - id: jarvis

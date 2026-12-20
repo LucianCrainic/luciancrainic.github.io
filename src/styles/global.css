@@ -52,6 +52,11 @@
   --svg-accent: var(--accent);
   --svg-success: var(--success);
   --svg-warning: var(--warning);
+  /* Terminal palette (Starship's defaults), shared by the prompt, tmux, and fetch-style panels. */
+  --term-amber: #a35a00;
+  --term-cyan: #0b7285;
+  --term-violet: #8a2fc4;
+  --term-gold: #8a6a00;
 }
 
 :root[data-theme='dark'] {
@@ -78,6 +83,10 @@
   --danger: #ff9292;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.2), 0 7px 18px rgb(0 0 0 / 0.08);
   --shadow-md: 0 2px 4px rgb(0 0 0 / 0.28), 0 18px 40px rgb(0 0 0 / 0.16);
+  --term-amber: #f7b955;
+  --term-cyan: #5fd7e8;
+  --term-violet: #cf8cff;
+  --term-gold: #f2d65a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -105,6 +114,10 @@
     --danger: #ff9292;
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.2), 0 7px 18px rgb(0 0 0 / 0.08);
     --shadow-md: 0 2px 4px rgb(0 0 0 / 0.28), 0 18px 40px rgb(0 0 0 / 0.16);
+    --term-amber: #f7b955;
+    --term-cyan: #5fd7e8;
+    --term-violet: #cf8cff;
+    --term-gold: #f2d65a;
   }
 }
 

@@ -614,30 +614,14 @@ const initialLocation = 'home';
     padding-inline: clamp(0.25rem, 4%, 2rem);
   }
 
-  /* Starship's default palette, tuned per theme for contrast on the page background. */
+  /* Starship's default palette, from the shared terminal tokens tuned per theme. */
   workspace-scene {
-    --starship-user: #a35a00;
-    --starship-directory: #0b7285;
-    --starship-branch: #8a2fc4;
-    --starship-python: #8a6a00;
+    --starship-user: var(--term-amber);
+    --starship-directory: var(--term-cyan);
+    --starship-branch: var(--term-violet);
+    --starship-python: var(--term-gold);
     --starship-ok: var(--success);
     --starship-error: var(--danger);
-  }
-
-  :root[data-theme='dark'] workspace-scene {
-    --starship-user: #f7b955;
-    --starship-directory: #5fd7e8;
-    --starship-branch: #cf8cff;
-    --starship-python: #f2d65a;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme]) workspace-scene {
-      --starship-user: #f7b955;
-      --starship-directory: #5fd7e8;
-      --starship-branch: #cf8cff;
-      --starship-python: #f2d65a;
-    }
   }
 
   .workspace-terminal {

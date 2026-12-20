@@ -1,0 +1,350 @@
+---
+import { Braces, ShieldCheck, SquareTerminal, Workflow } from '@lucide/astro';
+import TechIcon from '@/components/common/TechIcon.astro';
+import LogDemo from '@/components/home/demos/LogDemo.astro';
+import PipelineDemo from '@/components/home/demos/PipelineDemo.astro';
+import RobotDemo from '@/components/home/demos/RobotDemo.astro';
+import type { FocusArea } from '@/config/schema';
+
+interface Props {
+  areas: FocusArea[];
+}
+
+const AREA_ICONS = { verify: ShieldCheck, simulate: Braces, automate: Workflow } as const;
+const { areas } = Astro.props;
+---
+
+<div class="focus-session" style={`--pane-count: ${areas.length}`}>
+  <div class="focus-area-grid">
+    {
+      areas.map(({ id, title, tagline, description, demo, technologies }) => {
+        const Icon = AREA_ICONS[id as keyof typeof AREA_ICONS] ?? SquareTerminal;
+        return (
+          <article class="focus-area" data-focus-area={id} aria-labelledby={`focus-${id}-title`}>
+            <h3 class="focus-area__heading" id={`focus-${id}-title`}>
+              <Icon aria-hidden="true" size={17} stroke-width={1.8} />
+              {title}
+            </h3>
+            <p class="focus-area__tagline">{tagline}</p>
+            <p class="focus-area__description">{description}</p>
+
+            <focus-demo
+              class="focus-demo"
+              data-demo={demo.kind}
+              data-autoplay={demo.kind === 'robot' ? 'false' : undefined}
+            >
+              {demo.kind === 'robot' && <RobotDemo demo={demo} />}
+              {demo.kind === 'log' && <LogDemo demo={demo} />}
+              {demo.kind === 'pipeline' && <PipelineDemo demo={demo} />}
+            </focus-demo>
+
+            <ul class="focus-area__technologies" aria-label={`${title} technologies`}>
+              {technologies.map((technology) => (
+                <li class="tech-chip">
+                  <TechIcon label={technology} size={13} />
+                  {technology}
+                </li>
+              ))}
+            </ul>
+          </article>
+        );
+      })
+    }
+  </div>
+</div>
+
+<script>
+  /*
+   * A demo plays once when it is half visible (unless `data-autoplay="false"`) and again from
+   * its replay button. Without
+   * JavaScript, or with reduced motion, it is never armed and shows its finished state.
+   */
+  const COMPONENT_NAME = 'focus-demo';
+
+  if (!customElements.get(COMPONENT_NAME)) {
+    class FocusDemoElement extends HTMLElement {
+      private observer?: IntersectionObserver;
+
+      connectedCallback(): void {
+        if (this.dataset.state || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          return;
+        }
+        // Armed: animations attach paused, so every step waits in its starting state.
+        this.dataset.state = 'ready';
+        this.setAttribute('data-animate', '');
+        this.setAttribute('data-paused', '');
+
+        const replay = this.querySelector<HTMLButtonElement>('[data-demo-replay]');
+        if (replay) {
+          replay.hidden = false;
+          replay.addEventListener('click', () => this.play());
+        }
+
+        // The editor waits for its Play button; the log and pipeline start when seen.
+        if (this.dataset.autoplay === 'false') return;
+        this.observer = new IntersectionObserver(
+          ([entry]) => {
+            if (!entry?.isIntersecting) return;
+            this.observer?.disconnect();
+            this.play();
+          },
+          { threshold: 0.5 }
+        );
+        this.observer.observe(this);
+      }
+
+      disconnectedCallback(): void {
+        this.observer?.disconnect();
+      }
+
+      /** Restarts every animation from its first frame. */
+      play(): void {
+        this.removeAttribute('data-paused');
+        this.removeAttribute('data-animate');
+        void this.offsetWidth;
+        this.setAttribute('data-animate', '');
+        this.dataset.state = 'playing';
+      }
+    }
+
+    customElements.define(COMPONENT_NAME, FocusDemoElement);
+  }
+</script>
+
+<style is:global>
+  .focus-session {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .focus-area-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--pane-count, 3), minmax(0, 1fr));
+    gap: 1px;
+    background: var(--border);
+  }
+
+  .focus-area {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: 1.15rem 1.2rem 1.2rem;
+    background: var(--surface);
+  }
+
+  .focus-area__heading {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0;
+    font-size: 0.95rem;
+  }
+
+  .focus-area__heading svg {
+    color: var(--accent-text);
+  }
+
+  .focus-area__tagline {
+    margin: 0.9rem 0 0;
+    font-size: clamp(1.05rem, 1.6vw, 1.22rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+
+  .focus-area__description {
+    margin: 0.45rem 0 0;
+    color: var(--text-soft);
+    font-size: 0.8rem;
+    line-height: 1.6;
+  }
+
+  .focus-area__technologies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 1rem 0 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  /* Demo windows: an editor, a terminal, and a pipeline view sharing one chrome. */
+  .focus-demo {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    margin-top: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    /* The page colour recesses the window in both themes and keeps syntax colours at AA. */
+    background: var(--page);
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    /* Terminal text stays literal: no `***` or `->` ligatures. */
+    font-variant-ligatures: none;
+    line-height: 1.55;
+  }
+
+  .demo-bar {
+    display: flex;
+    height: 1.8rem;
+    flex: none;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0 0.3rem 0 0.65rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--page-soft);
+    color: var(--text-faint);
+  }
+
+  .demo-bar--editor {
+    padding-left: 0;
+  }
+
+  .demo-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .demo-dots {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .demo-dots span {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--border-strong);
+  }
+
+  .demo-replay {
+    display: grid;
+    width: 1.4rem;
+    height: 1.4rem;
+    place-items: center;
+    margin-left: auto;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-faint);
+    cursor: pointer;
+  }
+
+  .demo-replay[hidden] {
+    display: none;
+  }
+
+  .demo-replay:hover {
+    background: var(--surface);
+    color: var(--success);
+  }
+
+  .demo-replay:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+
+  .demo-body {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .demo-prompt {
+    color: var(--success);
+    font-weight: 700;
+  }
+
+  .demo-status {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding: 0.1rem 0.65rem;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    font-size: 0.9em;
+  }
+
+  .demo-stack {
+    display: inline-grid;
+  }
+
+  .demo-stack > * {
+    grid-area: 1 / 1;
+  }
+
+  .demo-spinner {
+    display: inline-block;
+    width: 0.75em;
+    height: 0.75em;
+    border: 1.5px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+  }
+
+  /* Steps that belong to a run in progress are hidden in the finished state. */
+  .demo-until,
+  .demo-during {
+    opacity: 0;
+  }
+
+  /* Animations attach only once a demo is armed; `--at` and `--for` are seconds. */
+  [data-animate] .demo-from {
+    animation: demo-in 0.25s ease-out calc(var(--at) * 1s) backwards;
+  }
+
+  [data-animate] .demo-until {
+    animation: demo-on calc(var(--at) * 1s);
+  }
+
+  [data-animate] .demo-during {
+    animation: demo-on calc(var(--for) * 1s) calc(var(--at) * 1s);
+  }
+
+  [data-animate] .demo-spinner {
+    animation: demo-spin 0.7s linear 8;
+  }
+
+  [data-paused] * {
+    animation-play-state: paused !important;
+  }
+
+  @keyframes demo-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes demo-on {
+    from,
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes demo-spin {
+    to {
+      rotate: 1turn;
+    }
+  }
+
+  @media (max-width: 60rem) {
+    .focus-area-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .focus-demo * {
+      animation: none !important;
+    }
+  }
+</style>

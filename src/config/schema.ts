@@ -264,8 +264,84 @@ const highlightSchema = z
     details: z.array(nonEmptyString),
     technologies: z.array(nonEmptyString).min(1),
     repository: repositoryFullName,
+    /** The upstream project an open-source highlight contributes to, when it is not `repository`. */
+    upstream: z
+      .object({
+        repository: repositoryFullName,
+        description: nonEmptyString
+      })
+      .strict()
+      .optional(),
+    /** Synchronized repositories that extend the same ecosystem, in display order. */
+    ecosystem: z.array(repositoryFullName).default([]),
     view: siteViewId,
     featured: z.boolean()
+  })
+  .strict();
+
+export const FOCUS_LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
+
+/** The short, illustrative demo each focus-area pane plays. */
+const focusDemoSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('robot'),
+      file: z
+        .string()
+        .trim()
+        .regex(/^[\w.-]+\.(robot|resource)$/, 'Expected a .robot file name'),
+      source: nonEmptyString
+    })
+    .strict()
+    .refine((demo) => /^\*\*\*\s*(Test Cases|Tasks)\s*\*\*\*/im.test(demo.source), {
+      message: 'A robot demo needs a *** Test Cases *** or *** Tasks *** section',
+      path: ['source']
+    }),
+  z
+    .object({
+      kind: z.literal('log'),
+      command: nonEmptyString,
+      lines: z
+        .array(
+          z
+            .object({
+              level: z.enum(FOCUS_LOG_LEVELS),
+              message: nonEmptyString
+            })
+            .strict()
+        )
+        .min(2)
+        .max(10)
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('pipeline'),
+      /** The branch the pipeline runs for, shown in the window title. */
+      ref: nonEmptyString,
+      stages: z
+        .array(
+          z
+            .object({
+              name: contentId,
+              jobs: z.array(contentId).min(1).max(4)
+            })
+            .strict()
+        )
+        .min(2)
+        .max(4)
+    })
+    .strict()
+]);
+
+const focusAreaSchema = z
+  .object({
+    id: contentId,
+    title: nonEmptyString,
+    tagline: nonEmptyString,
+    description: nonEmptyString,
+    demo: focusDemoSchema,
+    technologies: z.array(nonEmptyString).min(1)
   })
   .strict();
 
@@ -328,6 +404,7 @@ export const siteConfigSchema = z
       })
       .strict(),
     experience: z.array(experienceItemSchema).min(1),
+    focus_areas: z.array(focusAreaSchema).min(1).max(4),
     education: z.array(educationItemSchema).min(1),
     skills: z.array(skillGroupSchema).min(1),
     highlights: z.array(highlightSchema).min(1),
@@ -485,6 +562,11 @@ export const siteConfigSchema = z
       'Experience ids'
     );
     assertUnique(
+      config.focus_areas.map((area) => area.id),
+      ['focus_areas'],
+      'Focus area ids'
+    );
+    assertUnique(
       config.education.map((item) => item.id),
       ['education'],
       'Education ids'
@@ -525,3 +607,6 @@ export type SiteConfig = z.infer<typeof siteConfigSchema>;
 export type GitHubAccountConfig = SiteConfig['github']['accounts'][number];
 export type RepositoryConfig = SiteConfig['github']['repositories'];
 export type RepositoryOverride = RepositoryConfig['overrides'][string];
+export type FocusArea = SiteConfig['focus_areas'][number];
+export type FocusDemo = FocusArea['demo'];
+export type Highlight = SiteConfig['highlights'][number];

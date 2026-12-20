@@ -224,7 +224,7 @@ limits are deliberately conservative for a content-heavy static portfolio:
 - Initial client JavaScript: 40 KB
 - Deferred 3D workspace scene JavaScript (`workspace-scene-renderer.*.js`, mostly three.js):
   600 KB uncompressed, roughly 140 KB gzipped
-- Total emitted CSS: 150 KB
+- Total emitted CSS: 160 KB (the Work home's demo, fetch, and git-graph sections)
 - Largest generated HTML document: 180 KB
 - Largest inline client script: 32 KB
 
@@ -274,7 +274,8 @@ The YAML file controls:
 
 - Site title, description, canonical URL, and language
 - Formal name, display name, initials, role, location, and public profile copy
-- Structured experience, education, skills, highlights, languages, and interests
+- Structured experience, Work home focus areas, education, skills, highlights, languages, and
+  interests
 - The Work and Research views, their home pages, and their navigation
 - Social/contact links
 - GitHub accounts, repository visibility, exclusions, featured repositories, and overrides
@@ -365,6 +366,78 @@ The assignment happens at render time in `src/lib/github/view-repositories.ts`, 
 a view does not require `pnpm sync:github`. Each view's home shows its featured repositories
 in the configured featured order, and `/projects` and `/research/projects` list only their
 own view's repositories.
+
+**Work home sections.** Below the hero, the Work home presents the current role through
+three terminal idioms, all rendered statically:
+
+- **Focus areas** (`focus_areas`) are three panes (`FocusSession.astro`), each with a title,
+  a `tagline` (the one-line message), a `description`, a short illustrative `demo`, and
+  technology chips. Panes are not links. `demo.kind` picks the window
+  (`src/components/home/demos/`):
+  - `robot`: a VS Code-style tab showing `file` in full, with `source` highlighted at build
+    time by `src/lib/robot-highlight.ts`. Its Play button runs the first test in the terminal
+    panel through to `| PASS |`. The schema requires a `*** Test Cases ***` or `*** Tasks ***`
+    section.
+  - `log`: a terminal running `command` that streams `lines` (`level` is `debug`, `info`,
+    `warn`, or `error`) with generated timestamps.
+  - `pipeline`: a GitLab-style pipeline graph for the branch `ref`. `stages` run in order and
+    the jobs of a stage run in parallel, each moving from pending to running to passed.
+
+  Timelines come from `src/lib/focus-demo.ts` and reach CSS as `--at` and `--for` seconds.
+  The `<focus-demo>` element arms each demo paused. The log and pipeline play once when half
+  visible and replay from their title-bar button; the Robot demo (`data-autoplay="false"`)
+  waits for its Play button. Without JavaScript, or with reduced motion,
+  demos are never armed: they show the finished run and hide the replay button. Each window
+  is a `role="img"` with a generated description.
+
+  ```yaml
+  focus_areas:
+    - id: automate
+      title: Automate
+      tagline: Every change, verified in parallel.
+      description: CI/CD pipelines that run test suites in parallel …
+      demo:
+        kind: pipeline
+        ref: develop
+        stages:
+          - name: build
+            jobs: [image]
+          - name: test
+            jobs: [bit, esm, elint]
+      technologies: [GitLab CI/CD, Docker, Kubernetes]
+  ```
+
+- **Current role** renders the current `experience` entry as a fetch-tool panel
+  (`RoleFetch.astro`): role, host, start month, the first four abbreviations as systems,
+  standards, the technology stack with brand marks, and the current `education` entry linked
+  to the Research home.
+- **Open source** draws the Work view's `open-source` highlight as a `git log --graph`
+  (`EcosystemGraph.astro`). An optional `upstream` (`repository`, `description`) sits on the
+  trunk with a link to the highlight's own `repository` fork, each `ecosystem` repository is a
+  branch commit described by its synchronized GitHub metadata (so it must be visible in the
+  Work view), and each `details` entry is a tagged community commit.
+
+```yaml
+highlights:
+  - id: robot-framework
+    kind: open-source
+    repository: LucianCrainic/robotframework
+    upstream:
+      repository: robotframework/robotframework
+      description: The core open-source automation framework …
+    ecosystem:
+      - LucianCrainic/robot-visual
+      - struggling-student/FSM2Suites
+```
+
+**Technology marks.** `src/lib/tech-icons.ts` vendors the few brand marks the site uses
+(Python, C++, Robot Framework, GitLab, Docker, Kubernetes, GitHub, Next.js, TypeScript) from
+Simple Icons, which is CC0, so no icon dependency is needed. `TechIcon.astro` resolves a
+label or GitHub topic (`C++`, `GitLab CI/CD`, `nextjs`) to a mark, falls back to a Lucide
+glyph for practices such as "Test plans", and renders nothing otherwise. Marks are tinted
+with their brand colour, lifted toward the text colour in the dark theme; near-black marks
+follow the text colour. The hero intro marks each technology of the current role inline. To
+add a mark, copy its path and hex from the Simple Icons package and add its aliases.
 
 **Assign profile content.** Each `highlights` entry needs `view: work` or `view: research`.
 Skill groups with `context: cv` appear on About, and `context: academic` groups appear in
@@ -854,7 +927,9 @@ Motion communicates state rather than decorating every element:
   visible; its `requestAnimationFrame` loop stops otherwise and is disposed on navigation.
 - A one-pixel progress line beneath the sticky homepage navigation follows native page
   scrolling through a passive, requestAnimationFrame-throttled update.
-- Verify, Simulate, and Automate cards reveal a short trace on hover or keyboard focus.
+- The Simulate log and Automate pipeline play once when they scroll into view and replay from
+  their title-bar button; the Verify editor runs its test only when Play is pressed. Every animation is finite. The hero's role line has a pulsing
+  status light. Reduced motion shows the finished demos and removes the pulse.
 - Project cards expose a compact verification trace; blog cards move from note to published.
 - Article pages show reading progress using a requestAnimationFrame-gated scroll update.
 - Portfolio Diagnostics runs a short, fictional five-stage verification sequence.

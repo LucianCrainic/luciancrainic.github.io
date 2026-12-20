@@ -51,7 +51,7 @@ const budgets: Budget[] = [
   },
   {
     label: 'Total emitted CSS',
-    limitBytes: 150 * 1024,
+    limitBytes: 160 * 1024,
     files: files.filter((file) => file.endsWith('.css')),
     mode: 'total'
   },

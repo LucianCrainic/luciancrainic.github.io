@@ -1,0 +1,195 @@
+---
+import { Play } from '@lucide/astro';
+import TechIcon from '@/components/common/TechIcon.astro';
+import type { FocusDemo } from '@/config/schema';
+import { robotSchedule } from '@/lib/focus-demo';
+import { firstTestName, highlightRobot } from '@/lib/robot-highlight';
+
+interface Props {
+  demo: Extract<FocusDemo, { kind: 'robot' }>;
+}
+
+const { demo } = Astro.props;
+const lines = highlightRobot(demo.source);
+const testName = firstTestName(demo.source) ?? demo.file;
+const schedule = robotSchedule();
+---
+
+<div class="demo-bar demo-bar--editor">
+  <span class="robot-demo__tab" aria-hidden="true">
+    <TechIcon label="Robot Framework" size={12} />
+    {demo.file}
+  </span>
+  <button class="demo-replay" type="button" data-demo-replay hidden>
+    <Play aria-hidden="true" size={12} stroke-width={2.2} />
+    <span class="sr-only">Run {demo.file}</span>
+  </button>
+</div>
+
+<div
+  class="demo-body robot-demo"
+  role="img"
+  aria-label={`Robot Framework file ${demo.file} with the test "${testName}", which passes when run.`}
+>
+  <ol class="robot-demo__code">
+    {
+      lines.map((tokens) => (
+        <li>
+          {tokens.map((token) => (
+            <span class={`rf-${token.kind}`}>{token.text}</span>
+          ))}
+        </li>
+      ))
+    }
+  </ol>
+
+  <div class="robot-demo__panel">
+    <p class="demo-stack">
+      <span class="robot-demo__hint demo-until" style={`--at: ${schedule.runAt}`}>
+        Press ▶ to run {demo.file}
+      </span>
+      <span class="demo-from" style={`--at: ${schedule.runAt}`}>
+        <span class="demo-prompt">❯</span> robot {demo.file}
+      </span>
+    </p>
+    <p class="robot-demo__result demo-from" style={`--at: ${schedule.runAt}`}>
+      <span class="robot-demo__name">{testName}</span>
+      <span class="demo-stack">
+        <span
+          class="robot-demo__status demo-during"
+          style={`--at: ${schedule.runAt}; --for: ${schedule.passAt - schedule.runAt}`}
+        >
+          <span class="demo-spinner"></span>
+        </span>
+        <span
+          class="robot-demo__status robot-demo__status--pass demo-from"
+          style={`--at: ${schedule.passAt}`}
+        >
+          | PASS |
+        </span>
+      </span>
+    </p>
+    <p class="robot-demo__summary demo-from" style={`--at: ${schedule.passAt}`}>
+      1 test, 1 passed, 0 failed
+    </p>
+  </div>
+</div>
+
+<p class="demo-status demo-status--editor" aria-hidden="true">
+  <span>Robot Framework</span>
+  <span>UTF-8 · LF</span>
+</p>
+
+<style is:global>
+  .robot-demo__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    align-self: stretch;
+    padding: 0 0.7rem;
+    border-top: 1px solid var(--accent);
+    background: var(--page);
+    color: var(--text);
+  }
+
+  .robot-demo__code {
+    padding: 0.55rem 0;
+    margin: 0;
+    counter-reset: line;
+    list-style: none;
+  }
+
+  .robot-demo__code li {
+    min-height: 1.55em;
+    padding-right: 0.6rem;
+    overflow: hidden;
+    white-space: pre;
+    text-overflow: ellipsis;
+  }
+
+  .robot-demo__code li::before {
+    display: inline-block;
+    width: 2.4em;
+    padding-right: 0.9em;
+    color: var(--text-faint);
+    content: counter(line);
+    counter-increment: line;
+    opacity: 0.6;
+    text-align: right;
+  }
+
+  /* Robot Framework syntax colours, built from the theme's terminal tokens. */
+  .rf-header {
+    color: var(--term-violet);
+    font-weight: 700;
+  }
+
+  .rf-name {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .rf-setting {
+    color: var(--term-cyan);
+  }
+
+  .rf-keyword {
+    color: var(--term-gold);
+  }
+
+  .rf-variable {
+    color: var(--term-amber);
+  }
+
+  .rf-argument {
+    color: var(--text-soft);
+  }
+
+  .rf-operator,
+  .rf-comment {
+    color: var(--text-faint);
+  }
+
+  .rf-comment {
+    font-style: italic;
+  }
+
+  .robot-demo__panel {
+    padding: 0.45rem 0.7rem 0.55rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .robot-demo__panel p {
+    margin: 0;
+  }
+
+  .robot-demo__result {
+    display: flex;
+    gap: 0.6rem;
+    border-block: 1px dashed var(--border);
+    margin-block: 0.2rem !important;
+    padding-block: 0.15rem;
+  }
+
+  .robot-demo__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .robot-demo__status--pass {
+    color: var(--success);
+    font-weight: 700;
+  }
+
+  .robot-demo__hint {
+    color: var(--text-faint);
+    font-style: italic;
+  }
+
+  .robot-demo__summary {
+    color: var(--text-faint);
+  }
+</style>

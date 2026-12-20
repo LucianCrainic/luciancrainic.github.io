@@ -1,59 +1,46 @@
 ---
-import {
-  ArrowRight,
-  Braces,
-  BriefcaseBusiness,
-  ExternalLink,
-  GitBranch,
-  ShieldCheck,
-  Workflow
-} from '@lucide/astro';
+import { ArrowRight, BriefcaseBusiness, ShieldCheck } from '@lucide/astro';
 import SectionHeading from '@/components/common/SectionHeading.astro';
+import TechIcon from '@/components/common/TechIcon.astro';
 import ViewCrosslink from '@/components/common/ViewCrosslink.astro';
+import EcosystemGraph from '@/components/home/EcosystemGraph.astro';
+import FocusSession from '@/components/home/FocusSession.astro';
+import RoleFetch from '@/components/home/RoleFetch.astro';
 import WorkspaceScene from '@/components/home/WorkspaceScene.astro';
 import ProjectCard from '@/components/projects/ProjectCard.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { loadSiteConfig } from '@/lib/config';
 import { getViewRepositories } from '@/lib/github/view-repositories';
 import { getSiteView } from '@/lib/views';
+import { WORKSPACE_PROMPT } from '@/lib/workspace-scene/timeline';
 
 const config = loadSiteConfig();
-const engineeringRepositories = getViewRepositories(config, 'work')
+const workRepositories = getViewRepositories(config, 'work');
+const engineeringRepositories = workRepositories
   .filter((repository) => repository.featured)
   .slice(0, 6);
 const currentExperience = config.experience.find((item) => item.current) ?? config.experience[0];
+const currentStudy = config.education.find((item) => item.current);
 const openSourceHighlight = config.highlights.find(
   (highlight) => highlight.view === 'work' && highlight.kind === 'open-source'
 );
 const researchView = getSiteView(config.views, 'research');
 const roleLabel = currentExperience ? `SDET · ${currentExperience.company}` : 'SDET';
 const heroHeadlineLines = config.profile.homepage_headline.split(/(?<=\.)\s+/);
-const focusAreas = [
-  {
-    id: 'verify',
-    title: 'Verify',
-    description: 'Requirements-driven verification for embedded software and radar systems.',
-    technologies: ['Robot Framework', 'Test plans', 'Test cases'],
-    href: '#current-role',
-    icon: ShieldCheck
-  },
-  {
-    id: 'simulate',
-    title: 'Simulate',
-    description: 'Python and C++ tools that reproduce system interactions and operational states.',
-    technologies: ['Python', 'C++', 'System simulators'],
-    href: '#engineering-work',
-    icon: Braces
-  },
-  {
-    id: 'automate',
-    title: 'Automate',
-    description: 'CI/CD pipelines that run test suites in parallel and keep delivery repeatable.',
-    technologies: ['GitLab CI/CD', 'Docker', 'Kubernetes'],
-    href: '/about#experience',
-    icon: Workflow
-  }
-];
+/*
+ * The intro names the current stack; each named technology gets its mark inline. Longer names
+ * match first, and splitting on a capturing group leaves the matches at odd indices.
+ */
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const introTechnologies = [...(currentExperience?.technologies ?? [])].sort(
+  (a, b) => b.length - a.length
+);
+const heroIntroParts =
+  introTechnologies.length > 0
+    ? config.profile.homepage_intro.split(
+        new RegExp(`(${introTechnologies.map(escapeRegExp).join('|')})`, 'g')
+      )
+    : [config.profile.homepage_intro];
 const profileStructuredData = {
   '@context': 'https://schema.org',
   '@type': 'ProfilePage',
@@ -73,11 +60,27 @@ const profileStructuredData = {
   <section class="hero" aria-labelledby="homepage-title">
     <div class="shell hero-grid">
       <div class="hero-copy">
-        <p class="hero-role">{roleLabel}</p>
+        <p class="hero-role">
+          <span class="hero-role__status" aria-hidden="true"></span>
+          {roleLabel}
+        </p>
         <h1 class="hero-title" id="homepage-title">
           {heroHeadlineLines.map((line) => <span>{line}</span>)}
         </h1>
-        <p class="hero-lede">{config.profile.homepage_intro}</p>
+        <p class="hero-lede">
+          {
+            heroIntroParts.map((part, index) =>
+              index % 2 === 1 ? (
+                <span class="tech-mention">
+                  <TechIcon label={part} size={15} />
+                  {part}
+                </span>
+              ) : (
+                part
+              )
+            )
+          }
+        </p>
 
         <div class="cluster hero-actions">
           <a class="button" href="#engineering-work">
@@ -102,92 +105,38 @@ const profileStructuredData = {
   <section class="focus-areas section--compact" aria-labelledby="focus-areas-title">
     <div class="shell">
       <h2 class="sr-only" id="focus-areas-title">Verify, simulate, and automate</h2>
-      <div class="focus-area-grid">
-        {
-          focusAreas.map(({ id, title, description, technologies, href, icon: Icon }) => (
-            <article class="focus-area" data-focus-area={id}>
-              <a href={href}>
-                <span class="focus-area__trace" aria-hidden="true" />
-                <span class="focus-area__heading">
-                  <Icon aria-hidden="true" size={19} stroke-width={1.7} />
-                  <strong>{title}</strong>
-                </span>
-                <span class="focus-area__description">{description}</span>
-                <span class="focus-area__technologies" aria-label="Relevant technologies">
-                  {technologies.map((technology) => (
-                    <span>{technology}</span>
-                  ))}
-                </span>
-              </a>
-            </article>
-          ))
-        }
-      </div>
+      <FocusSession areas={config.focus_areas} />
     </div>
   </section>
 
   {
     currentExperience && (
       <section class="current-role section" id="current-role" aria-labelledby="current-role-title">
-        <div class="shell current-role__grid">
-          <div class="current-role__copy">
-            <p class="eyebrow">Current role</p>
-            <h2 class="section-title" id="current-role-title">
-              Verification for mission-critical embedded software.
-            </h2>
-            <p>{config.profile.professional_summary}</p>
-            <dl class="ledger">
-              <div>
-                <dt>Company</dt>
-                <dd>
-                  {currentExperience.company} · {currentExperience.location}
-                </dd>
-              </div>
-              <div>
-                <dt>Role</dt>
-                <dd>{currentExperience.role}</dd>
-              </div>
-              <div>
-                <dt>Standards</dt>
-                <dd>{currentExperience.standards.join(' · ')}</dd>
-              </div>
-              <div>
-                <dt>Stack</dt>
-                <dd>{currentExperience.technologies.join(' · ')}</dd>
-              </div>
-            </dl>
-            <a class="text-link" href="/about#experience">
-              Read the full experience
-              <ArrowRight aria-hidden="true" size={16} />
-            </a>
+        <div class="shell">
+          <div class="current-role__grid">
+            <div class="current-role__copy">
+              <p class="eyebrow">Current role</p>
+              <h2 class="section-title" id="current-role-title">
+                Verification for mission-critical embedded software.
+              </h2>
+              <p>{config.profile.professional_summary}</p>
+              <a class="text-link" href="/about#experience">
+                Read the full experience
+                <ArrowRight aria-hidden="true" size={16} />
+              </a>
+            </div>
+            <RoleFetch
+              experience={currentExperience}
+              study={currentStudy}
+              studyHref={researchView.home}
+              user={WORKSPACE_PROMPT.user}
+            />
           </div>
 
           {openSourceHighlight && (
-            <article class="open-source-card surface" data-highlight={openSourceHighlight.id}>
-              <p class="open-source-card__type">
-                <GitBranch aria-hidden="true" size={16} />
-                Open source
-              </p>
-              <h3>{openSourceHighlight.title}</h3>
-              <p>{openSourceHighlight.summary}</p>
-              {openSourceHighlight.details.map((detail) => (
-                <p>{detail}</p>
-              ))}
-              <ul aria-label={`${openSourceHighlight.title} technologies`}>
-                {openSourceHighlight.technologies.map((technology) => (
-                  <li>{technology}</li>
-                ))}
-              </ul>
-              <a
-                class="text-link"
-                href={`https://github.com/${openSourceHighlight.repository}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open repository
-                <ExternalLink aria-hidden="true" size={14} />
-              </a>
-            </article>
+            <div class="current-role__ecosystem">
+              <EcosystemGraph highlight={openSourceHighlight} repositories={workRepositories} />
+            </div>
           )}
         </div>
       </section>
@@ -295,89 +244,56 @@ const profileStructuredData = {
     background: color-mix(in srgb, var(--surface) 72%, transparent);
   }
 
-  .focus-area-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--border);
-  }
-
-  .focus-area {
-    min-width: 0;
-    background: var(--surface);
-  }
-
-  .focus-area > a {
-    position: relative;
-    display: flex;
-    min-height: 12rem;
-    flex-direction: column;
-    padding: 1.15rem;
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .focus-area > a:focus-visible {
-    outline-offset: -4px;
-  }
-
-  .focus-area__trace {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    height: 2px;
-    transform: scaleX(0);
-    transform-origin: left;
-    background: var(--accent);
-    transition: transform var(--duration);
-  }
-
-  .focus-area:hover .focus-area__trace,
-  .focus-area:focus-within .focus-area__trace {
-    transform: scaleX(1);
-  }
-
-  .focus-area__heading {
+  /* A pulsing status light: the role is current. */
+  .hero-role {
     display: flex;
     align-items: center;
     gap: 0.6rem;
+  }
+
+  .hero-role__status {
+    position: relative;
+    width: 0.5rem;
+    height: 0.5rem;
+    flex: none;
+    border-radius: 50%;
+    background: var(--success);
+  }
+
+  .hero-role__status::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--success);
+    content: '';
+    animation: hero-role-pulse 2.4s ease-out infinite;
+  }
+
+  @keyframes hero-role-pulse {
+    from {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+
+    70%,
+    to {
+      opacity: 0;
+      transform: scale(2.6);
+    }
+  }
+
+  /* Inline, not inline-flex, so punctuation after a mention never wraps away from it. */
+  .tech-mention {
     color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
   }
 
-  .focus-area__heading svg {
-    color: var(--accent-text);
-  }
-
-  .focus-area__heading strong {
-    font-size: 1rem;
-  }
-
-  .focus-area__description {
-    margin-top: 0.7rem;
-    color: var(--text-soft);
-    font-size: 0.8rem;
-    line-height: 1.6;
-  }
-
-  .focus-area__technologies {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin-top: auto;
-    padding-top: 1rem;
-  }
-
-  .focus-area__technologies > span {
-    padding: 0.22rem 0.42rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--text-faint);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
+  /* Tailwind's preflight makes SVGs blocks; mentions sit in the running text. */
+  .tech-mention :global(.tech-icon) {
+    display: inline;
+    margin-right: 0.3em;
+    vertical-align: -0.14em;
   }
 
   .home-project-grid {
@@ -392,9 +308,9 @@ const profileStructuredData = {
 
   .current-role__grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
-    align-items: start;
-    gap: clamp(2rem, 6vw, 5rem);
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    align-items: center;
+    gap: clamp(2rem, 5vw, 4rem);
   }
 
   .current-role__copy > p:not(.eyebrow) {
@@ -408,57 +324,8 @@ const profileStructuredData = {
     margin-top: 1.4rem;
   }
 
-  .open-source-card {
-    display: flex;
-    flex-direction: column;
-    padding: clamp(1.2rem, 3vw, 1.6rem);
-    background:
-      linear-gradient(var(--border) 1px, transparent 1px),
-      linear-gradient(90deg, var(--border) 1px, transparent 1px), var(--surface);
-    background-size: 2rem 2rem;
-  }
-
-  .open-source-card__type {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin: 0;
-    color: var(--accent-text);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .open-source-card h3 {
-    margin: 1rem 0 0.6rem;
-    font-size: 1.15rem;
-  }
-
-  .open-source-card p:not(.open-source-card__type) {
-    margin: 0 0 0.75rem;
-    color: var(--text-soft);
-    font-size: 0.82rem;
-    line-height: 1.65;
-  }
-
-  .open-source-card ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    padding: 0;
-    margin: 0.3rem 0 1.1rem;
-    list-style: none;
-  }
-
-  .open-source-card li {
-    padding: 0.22rem 0.42rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text-faint);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
+  .current-role__ecosystem {
+    margin-top: clamp(2.5rem, 6vw, 4rem);
   }
 
   .about-preview {
@@ -514,18 +381,6 @@ const profileStructuredData = {
     .hero-visual {
       width: min(100%, 58rem);
     }
-
-    .focus-area-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .focus-area > a {
-      min-height: 0;
-    }
-
-    .focus-area__technologies {
-      margin-top: 0;
-    }
   }
 
   @media (max-width: 47.99rem) {
@@ -551,8 +406,9 @@ const profileStructuredData = {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .focus-area__trace {
-      transition: none;
+    .hero-role__status::after {
+      animation: none;
+      opacity: 0;
     }
   }
 </style>

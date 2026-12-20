@@ -1,0 +1,101 @@
+---
+import { RotateCcw } from '@lucide/astro';
+import type { FocusDemo } from '@/config/schema';
+import { formatLogTime, logSchedule } from '@/lib/focus-demo';
+
+interface Props {
+  demo: Extract<FocusDemo, { kind: 'log' }>;
+}
+
+const { demo } = Astro.props;
+const schedule = logSchedule(demo.lines.length);
+const program =
+  demo.command.split(/\s+/).find((part) => !part.startsWith('-') && part !== 'python') ?? 'program';
+const faults = demo.lines.filter((line) => line.level === 'warn' || line.level === 'error').length;
+---
+
+<div class="demo-bar">
+  <span class="demo-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+  <span class="demo-title" aria-hidden="true">{program} — python</span>
+  <button class="demo-replay" type="button" data-demo-replay hidden>
+    <RotateCcw aria-hidden="true" size={12} stroke-width={2.2} />
+    <span class="sr-only">Restart the simulation</span>
+  </button>
+</div>
+
+<div
+  class="demo-body log-demo"
+  role="img"
+  aria-label={`Simulator log for "${demo.command}": ${demo.lines.length} events${faults ? `, including ${faults} injected fault${faults === 1 ? '' : 's'}` : ''}.`}
+>
+  <p><span class="demo-prompt">❯</span> {demo.command}</p>
+  <ol class="log-demo__lines">
+    {
+      demo.lines.map((line, index) => (
+        <li class="demo-from" style={`--at: ${schedule.lineAt(index)}`} data-level={line.level}>
+          <span class="log-demo__time">{formatLogTime(schedule.lineAt(index))}</span>
+          <span class="log-demo__level">{line.level.toUpperCase()}</span>
+          <span class="log-demo__message">{line.message}</span>
+        </li>
+      ))
+    }
+  </ol>
+</div>
+
+<style is:global>
+  .log-demo {
+    padding: 0.55rem 0.7rem 0.65rem;
+  }
+
+  .log-demo p {
+    margin: 0;
+  }
+
+  .log-demo__lines {
+    padding: 0;
+    margin: 0.3rem 0 0;
+    list-style: none;
+  }
+
+  .log-demo__lines li {
+    display: flex;
+    gap: 0.6em;
+    line-height: 1.55;
+    white-space: nowrap;
+  }
+
+  .log-demo__time {
+    color: var(--text-faint);
+  }
+
+  .log-demo__level {
+    width: 5ch;
+    flex: none;
+    color: var(--term-cyan);
+    font-weight: 700;
+  }
+
+  [data-level='debug'] .log-demo__level {
+    color: var(--text-faint);
+  }
+
+  [data-level='warn'] .log-demo__level {
+    color: var(--term-amber);
+  }
+
+  [data-level='error'] .log-demo__level {
+    color: var(--danger);
+  }
+
+  .log-demo__message {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-soft);
+    text-overflow: ellipsis;
+  }
+
+  [data-level='warn'] .log-demo__message,
+  [data-level='error'] .log-demo__message {
+    color: var(--text);
+  }
+</style>

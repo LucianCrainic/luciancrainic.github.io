@@ -4,6 +4,7 @@ import {
   parseSiteConfigYaml,
   SiteConfigError
 } from '@/lib/config';
+import { getViewRepositories } from '@/lib/github/view-repositories';
 
 describe('site configuration', () => {
   it('loads and validates the checked-in YAML configuration', () => {
@@ -53,6 +54,65 @@ describe('site configuration', () => {
       ['struggling-student', 'research']
     ]);
     expect(config.github.repositories.overrides['LucianCrainic/MSc-Thesis']?.view).toBe('research');
+  });
+
+  it('gives each focus area its own demo', () => {
+    const config = loadSiteConfig({ fresh: true });
+
+    expect(config.focus_areas.map((area) => [area.id, area.demo.kind])).toEqual([
+      ['verify', 'robot'],
+      ['simulate', 'log'],
+      ['automate', 'pipeline']
+    ]);
+    const pipeline = config.focus_areas[2]!.demo;
+    expect(
+      pipeline.kind === 'pipeline' && pipeline.stages.map((stage) => stage.jobs.length)
+    ).toEqual([1, 3, 1]);
+  });
+
+  it('rejects a robot demo without a test cases section', () => {
+    const config = structuredClone(loadSiteConfig());
+    const verify = config.focus_areas[0]!;
+    verify.demo = { kind: 'robot', file: 'T01.robot', source: '*** Keywords ***\nHelper' };
+
+    expect(() => parseSiteConfig(config)).toThrow(SiteConfigError);
+  });
+
+  it('rejects a pipeline with a single stage', () => {
+    const config = structuredClone(loadSiteConfig());
+    config.focus_areas[2]!.demo = {
+      kind: 'pipeline',
+      ref: 'develop',
+      stages: [{ name: 'test', jobs: ['suite'] }]
+    };
+
+    expect(() => parseSiteConfig(config)).toThrow(SiteConfigError);
+  });
+
+  it('rejects duplicate focus area ids', () => {
+    const config = structuredClone(loadSiteConfig());
+    config.focus_areas[1]!.id = 'verify';
+
+    expect(() => parseSiteConfig(config)).toThrow(SiteConfigError);
+  });
+
+  it('lists the Robot Framework upstream and ecosystem tools in the Work view', () => {
+    const config = loadSiteConfig({ fresh: true });
+    const robot = config.highlights.find((highlight) => highlight.id === 'robot-framework');
+    const workRepositories = new Set(
+      getViewRepositories(config, 'work').map((repository) => repository.fullName)
+    );
+
+    expect(robot?.upstream?.repository).toBe('robotframework/robotframework');
+    expect(robot?.ecosystem).toEqual([
+      'LucianCrainic/robot-visual',
+      'struggling-student/FSM2Suites'
+    ]);
+    for (const fullName of robot?.ecosystem ?? []) {
+      expect(workRepositories.has(fullName), fullName).toBe(true);
+    }
+    // Highlights without an ecosystem default to an empty list.
+    expect(config.highlights.find((highlight) => highlight.id === 'jarvis')?.ecosystem).toEqual([]);
   });
 
   it('requires the default view to own the root path', () => {
