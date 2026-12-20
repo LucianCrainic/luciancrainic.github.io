@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-labelledby="title desc">
+  <title id="title">Lucian D. Crainic — portfolio and technical blog, release 1.3.0</title>
+  <desc id="desc">The LDC logo and name beside a terminal listing the site's stack: astro 7.1.6, tailwind 4.3.3, typescript 6.0.3, three 0.187.0, vitest 4.1.10, playwright 1.62.0, node ≥22.12.0 · pnpm 11.18.0. Deployed to GitHub Pages from tag 1.3.0.</desc>
+  <defs>
+    <style>
+      .sans { font-family: Manrope, Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 15px; }
+      .key { fill: #eef0f3; }
+      .faint { fill: #858c98; }
+      .str { fill: #68d4a9; }
+      .section { fill: #cf8cff; font-weight: 700; }
+      .tag { fill: #bcc0ff; font-weight: 700; }
+    </style>
+    <clipPath id="frame"><rect width="1280" height="440" rx="28"/></clipPath>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#8d93ff" stroke-opacity="0.13"/>
+    </pattern>
+    <radialGradient id="grid-fade" cx="0.3" cy="0.45" r="0.75">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="grid-mask"><rect width="1280" height="440" fill="url(#grid-fade)"/></mask>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8d93ff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#8d93ff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="rgb(0 0 0 / 0.45)"/>
+    </filter>
+    <clipPath id="card"><rect x="716" y="40" width="512" height="360" rx="18"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="440" fill="#111316"/>
+    <rect width="1280" height="440" fill="url(#grid)" mask="url(#grid-mask)"/>
+    <ellipse cx="300" cy="230" rx="360" ry="220" fill="url(#glow)"/>
+  </g>
+  <rect x="0.5" y="0.5" width="1279" height="439" rx="27.5" fill="none" stroke="#2d3239"/>
+
+  <svg x="72" y="58" width="108" height="64" viewBox="259 369 787 467" preserveAspectRatio="xMinYMid meet">
+    <path d="M 1022 749 L 978 705 L 976 705 L 955 723 L 930 737 L 907 745 L 890 748 L 857 748 L 833 743 L 803 730 L 785 717 L 781 716 L 766 740 L 744 765 L 744 767 L 777 789 L 814 804 L 848 811 L 889 812 L 918 808 L 958 795 L 998 772 L 1022 751 Z M 398 726 L 607 727 L 618 725 L 645 714 L 661 703 L 682 682 L 692 666 L 692 664 L 463 664 L 463 457 L 601 457 L 629 462 L 659 475 L 683 493 L 702 515 L 715 539 L 719 551 L 784 551 L 782 537 L 772 509 L 754 477 L 729 448 L 703 427 L 666 407 L 634 397 L 601 393 L 399 393 Z M 283 394 L 283 812 L 606 812 L 623 810 L 662 799 L 696 782 L 719 765 L 741 743 L 752 729 L 764 710 L 778 678 L 786 646 L 787 625 L 725 625 L 721 647 L 715 664 L 707 680 L 691 702 L 678 715 L 661 728 L 645 737 L 623 745 L 608 748 L 348 748 L 347 393 Z M 745 437 L 746 441 L 770 469 L 781 488 L 799 476 L 819 466 L 837 460 L 858 456 L 888 456 L 910 460 L 935 469 L 958 483 L 976 499 L 978 499 L 1022 455 L 1022 452 L 1005 437 L 975 417 L 934 400 L 898 393 L 853 393 L 836 395 L 812 401 L 793 408 L 771 419 Z" fill="#eef0f3" fill-rule="evenodd"/>
+    <path d="M 725 569 L 727 607 L 787 607 L 787 569 Z" fill="#8d93ff" fill-rule="evenodd"/>
+  </svg>
+
+  <line x1="72" y1="171" x2="100" y2="171" stroke="#bcc0ff" stroke-width="1.5"/>
+  <text class="mono" x="112" y="176" fill="#bcc0ff" font-size="14" font-weight="700" letter-spacing="2.4">PORTFOLIO · TECHNICAL BLOG</text>
+  <text class="sans" x="70" y="242" fill="#eef0f3" font-size="58" font-weight="800" letter-spacing="-0.9">Lucian D. Crainic</text>
+  <text class="sans" fill="#b5bac3" font-size="21">
+    <tspan x="72" y="286">Software quality, systems performance,</tspan>
+    <tspan x="72" y="314">and careful technical experimentation.</tspan>
+  </text>
+
+  <rect x="72" y="352" width="181" height="40" rx="20" fill="#242851" stroke="#8d93ff" stroke-opacity="0.45"/>
+  <circle cx="94" cy="372" r="5" fill="#68d4a9"/>
+  <text class="mono" x="108" y="377.5"><tspan class="faint">release</tspan> <tspan class="tag">1.3.0</tspan></text>
+  <text class="mono" x="275" y="377.5" fill="#b5bac3">luciancrainic.github.io ↗</text>
+
+  <g filter="url(#shadow)">
+    <rect x="716" y="40" width="512" height="360" rx="18" fill="#171a1e"/>
+  </g>
+  <g clip-path="url(#card)">
+    <rect x="716" y="40" width="512" height="44" fill="#1c2025"/>
+  </g>
+  <line x1="716" y1="84.5" x2="1228" y2="84.5" stroke="#2d3239"/>
+  <rect x="716.5" y="40.5" width="511" height="359" rx="17.5" fill="none" stroke="#2d3239"/>
+  <circle cx="740" cy="62" r="5.5" fill="#8d93ff"/>
+  <circle cx="758" cy="62" r="5.5" fill="#434a54"/>
+  <circle cx="776" cy="62" r="5.5" fill="#434a54"/>
+  <text class="mono" x="972" y="67" fill="#858c98" font-size="13" text-anchor="middle">~/luciancrainic.github.io</text>
+
+  <text class="mono" x="740" y="118"><tspan fill="#68d4a9">❯</tspan> <tspan fill="#5fd7e8">cat stack.toml</tspan></text>
+  <text class="mono section" x="762" y="142">[stack]</text>
+  <circle cx="744" cy="161" r="4.5" fill="#ff5d01"/>
+    <text class="mono" y="166"><tspan x="762" class="key">framework</tspan><tspan x="866" class="faint">=</tspan><tspan x="890" class="str">"astro 7.1.6"</tspan></text>
+  <circle cx="744" cy="185" r="4.5" fill="#38bdf8"/>
+    <text class="mono" y="190"><tspan x="762" class="key">styling</tspan><tspan x="866" class="faint">=</tspan><tspan x="890" class="str">"tailwind 4.3.3"</tspan></text>
+  <circle cx="744" cy="209" r="4.5" fill="#3178c6"/>
+    <text class="mono" y="214"><tspan x="762" class="key">language</tspan><tspan x="866" class="faint">=</tspan><tspan x="890" class="str">"typescript 6.0.3"</tspan></text>
+  <circle cx="744" cy="233" r="4.5" fill="#a78bfa"/>
+    <text class="mono" y="238"><tspan x="762" class="key">graphics</tspan><tspan x="866" class="faint">=</tspan><tspan x="890" class="str">"three 0.187.0"</tspan></text>
+  <circle cx="744" cy="257" r="4.5" fill="#729b1b"/>
+    <text class="mono" y="262"><tspan x="762" class="key">testing</tspan><tspan x="866" class="faint">=</tspan><tspan x="890" class="str">"vitest 4.1.10"</tspan></text>
+  <circle cx="744" cy="281" r="4.5" fill="#2ead33"/>
+    <text class="mono" y="286"><tspan x="762" class="key">browser</tspan><tspan x="866" class="faint">=</tspan><tspan x="890" class="str">"playwright 1.62.0"</tspan></text>
+  <circle cx="744" cy="305" r="4.5" fill="#5fa04e"/>
+    <text class="mono" y="310"><tspan x="762" class="key">runtime</tspan><tspan x="866" class="faint">=</tspan><tspan x="890" class="str">"node ≥22.12.0 · pnpm 11.18.0"</tspan></text>
+  <text class="mono section" x="762" y="334">[release]</text>
+  <text class="mono" y="358"><tspan x="762" class="key">tag</tspan><tspan x="866" class="faint">=</tspan><tspan x="890" class="tag">"1.3.0"</tspan></text>
+  <text class="mono" y="382"><tspan x="762" class="key">deploy</tspan><tspan x="866" class="faint">=</tspan><tspan x="890" class="str">"github pages"</tspan></text>
+</svg>

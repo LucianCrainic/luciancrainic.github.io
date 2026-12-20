@@ -1,6 +1,9 @@
 <p align="center">
   <a href="https://luciancrainic.github.io/">
-    <img src="./public/images/artwork/social-preview.png" alt="Lucian D. Crainic portfolio preview with testing specialties and Robot Framework code" width="1200">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./.github/readme/banner-dark.svg">
+      <img src="./.github/readme/banner-light.svg" alt="Lucian D. Crainic portfolio and technical blog: the LDC logo beside a terminal listing the site's stack and current release" width="1280">
+    </picture>
   </a>
 </p>
 

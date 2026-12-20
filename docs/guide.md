@@ -66,7 +66,9 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 ```text
 .
 ├── .agents/skills/                # Repository-local AI agent workflows
-├── .github/workflows/deploy.yml
+├── .github/
+│   ├── readme/                    # Generated light and dark README banners
+│   └── workflows/deploy.yml
 ├── content/blog/                  # Pinned LucianCrainic/blogs submodule
 ├── docs/guide.md                  # Detailed project documentation
 ├── public/
@@ -88,6 +90,7 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 ├── scripts/
 │   ├── check-performance-budget.ts
 │   ├── generate-icons.ts
+│   ├── generate-readme-banner.ts
 │   ├── generate-workspace-posters.ts
 │   ├── sync-cv.ts
 │   ├── sync-github.ts
@@ -187,6 +190,7 @@ git submodule update --init --recursive
 | `pnpm validate`                   | Validate site configuration, blog content, and generated inputs        |
 | `pnpm check:budgets`              | Check built JavaScript, CSS, and HTML against performance budgets      |
 | `pnpm generate:workspace-posters` | Recapture the workspace scene's static posters                         |
+| `pnpm generate:readme-banner`     | Regenerate the README banner from `package.json` and the release tag   |
 | `pnpm format`                     | Format supported files                                                 |
 | `pnpm format:check`               | Check formatting without changing files                                |
 | `pnpm lint`                       | Run ESLint                                                             |
@@ -1013,6 +1017,28 @@ pnpm generate:icons
 `scripts/generate-icons.ts` is the deterministic source for `favicon.svg`, the 16 px and
 32 px browser icons, the 180 px Apple touch icon, and the 192 px and 512 px manifest icons.
 
+### README banner
+
+The repository README opens with a generated banner in a light and a dark variant,
+`.github/readme/banner-light.svg` and `.github/readme/banner-dark.svg`. The README's `<picture>`
+element picks the variant that matches the reader's GitHub theme. Each banner draws the LDC logo
+geometry, the name and tagline, a release pill, and a terminal card that prints `stack.toml`.
+That card lists the versions of Astro, Tailwind CSS, TypeScript, three.js, Vitest, and
+Playwright, plus the Node.js and pnpm requirements, all read from `package.json`. It uses the
+site's own colour tokens and only system font stacks, because GitHub renders README SVGs as
+images that cannot load web fonts.
+
+`scripts/generate-readme-banner.ts` is the only source for both files. Regenerate them after
+changing a listed dependency, and before each release:
+
+```bash
+pnpm generate:readme-banner                   # newest semantic-version tag
+pnpm generate:readme-banner --release 1.4.0   # the release being prepared
+```
+
+A unit test fails when the committed banners no longer match `package.json`, so a dependency
+update also needs the regenerated banners.
+
 ### Homepage visualization architecture
 
 The workspace scene is split so that nothing heavy reaches the first paint:
@@ -1211,6 +1237,8 @@ concurrency cancels an older in-progress run when a newer run starts. The workfl
 pushed tag to the static build as `PUBLIC_RELEASE_TAG`, and the footer displays that exact release
 tag.
 
+Before tagging, regenerate the README banner for the new version with
+`pnpm generate:readme-banner --release <version>` and commit the result with the release.
 Create releases from a reviewed commit on `main` with an annotated tag, then push it:
 
 ```bash
