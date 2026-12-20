@@ -19,7 +19,7 @@ describe('site configuration', () => {
     expect(config.profile.research_headline).toBe('Studying systems. Measuring inference.');
     expect(config.media.profile).toEqual({
       src: '/images/profile/lucian-crainic.webp',
-      alt: 'Portrait of Lucian Dorin Crainic wearing a dark suit and tie'
+      alt: 'Portrait of Lucian Dorin Crainic smiling, wearing a navy blazer over a light blue shirt'
     });
     expect(config.github.accounts.filter((account) => account.enabled)).toHaveLength(3);
     expect(config.github.repositories.featured).toEqual([

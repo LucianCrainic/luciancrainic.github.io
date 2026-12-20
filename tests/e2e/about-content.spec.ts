@@ -27,7 +27,7 @@ test.describe('About identity and CV-derived content', () => {
     );
     await expect(page.locator('.about-photo img')).toHaveAttribute(
       'alt',
-      'Portrait of Lucian Dorin Crainic wearing a dark suit and tie'
+      'Portrait of Lucian Dorin Crainic smiling, wearing a navy blazer over a light blue shirt'
     );
 
     await expect(page.getByRole('link', { name: /GitHub/ }).first()).toHaveAttribute(
