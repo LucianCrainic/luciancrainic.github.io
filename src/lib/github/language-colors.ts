@@ -10,6 +10,8 @@ export const GITHUB_LANGUAGE_COLORS = {
   Lua: '#000080',
   Modelica: '#de1d31',
   Python: '#3572A5',
+  Rust: '#dea584',
+  Shell: '#89e051',
   TeX: '#3D6117',
   TypeScript: '#3178c6'
 } as const satisfies Readonly<Record<string, string>>;

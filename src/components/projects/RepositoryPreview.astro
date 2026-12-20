@@ -1,0 +1,232 @@
+---
+/**
+ * One repository's summary: the explorer's preview when a repository folder is hovered, and,
+ * without JavaScript, an entry of the plain repository listing the explorer enhances.
+ */
+import { Archive, ArrowUpRight, ExternalLink, GitBranch, GitFork, Star } from '@lucide/astro';
+import { getRepositoryCategoryLabel } from '@/lib/github/labels';
+import { getLanguageColor } from '@/lib/github/language-colors';
+import { cleanDescription, repositoryTopics } from '@/lib/explorer/files';
+import { repositoryPreviewKey } from '@/lib/explorer/tree';
+import type { Repository } from '@/types/repository';
+
+interface Props {
+  repository: Repository;
+  headingLevel?: 2 | 3;
+}
+
+const { repository, headingLevel = 3 } = Astro.props;
+const Heading = headingLevel === 2 ? 'h2' : 'h3';
+const categoryLabel = getRepositoryCategoryLabel(repository.category);
+const topics = repositoryTopics(repository);
+const description =
+  cleanDescription(repository.description) || 'Repository description is not available yet.';
+const updated = repository.pushedAt ?? repository.updatedAt;
+const formattedUpdated = new Intl.DateTimeFormat('en', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric'
+}).format(new Date(updated));
+---
+
+<article
+  class="repo-preview"
+  data-project-card
+  data-preview-source={repositoryPreviewKey(repository.fullName)}
+  data-id={repository.fullName}
+  data-account={repository.accountLogin.toLocaleLowerCase()}
+  data-language={repository.language?.toLocaleLowerCase() ?? ''}
+  data-topics={topics.map((topic) => topic.toLocaleLowerCase()).join('|')}
+  data-category={repository.category}
+  data-archived={String(repository.archived)}
+  data-featured={String(repository.featured)}
+  data-title={repository.title.toLocaleLowerCase()}
+  data-component-id={`repo:${repository.fullName}`}
+>
+  <header class="repo-preview__header">
+    <p class="repo-preview__owner">
+      <GitBranch aria-hidden="true" size={13} stroke-width={1.8} />
+      {repository.accountLabel} / {repository.owner}
+    </p>
+    <Heading class="repo-preview__title">
+      <a href={repository.githubUrl} target="_blank" rel="noreferrer">
+        {repository.title}
+        <ArrowUpRight aria-hidden="true" size={17} stroke-width={1.8} />
+      </a>
+    </Heading>
+    {
+      (repository.archived || repository.fork) && (
+        <p class="repo-preview__badges">
+          {repository.archived && (
+            <span class="badge badge--warning">
+              <Archive aria-hidden="true" size={12} />
+              Archived
+            </span>
+          )}
+          {repository.fork && (
+            <span class="badge">
+              <GitFork aria-hidden="true" size={12} />
+              Fork
+            </span>
+          )}
+        </p>
+      )
+    }
+  </header>
+
+  <p class="repo-preview__description">{description}</p>
+
+  <dl class="repo-preview__facts">
+    <div>
+      <dt>Language</dt>
+      <dd>
+        <span
+          class="language-dot"
+          style={`--language-color: ${getLanguageColor(repository.language)}`}
+          aria-hidden="true"></span>
+        {repository.language ?? 'Not detected'}
+      </dd>
+    </div>
+    <div>
+      <dt>Stars</dt>
+      <dd><Star aria-hidden="true" size={13} />{repository.stars}</dd>
+    </div>
+    <div>
+      <dt>Forks</dt>
+      <dd><GitFork aria-hidden="true" size={13} />{repository.forks}</dd>
+    </div>
+    <div>
+      <dt>Category</dt>
+      <dd>{categoryLabel}</dd>
+    </div>
+    <div>
+      <dt>License</dt>
+      <dd>{repository.license ?? 'None'}</dd>
+    </div>
+    <div>
+      <dt>Updated</dt>
+      <dd><time datetime={updated}>{formattedUpdated}</time></dd>
+    </div>
+  </dl>
+
+  {
+    topics.length > 0 && (
+      <ul class="repo-preview__topics" aria-label="Repository topics">
+        {topics.map((topic) => (
+          <li class="tag">{topic}</li>
+        ))}
+      </ul>
+    )
+  }
+
+  <p class="repo-preview__actions">
+    <a class="button button--primary" href={repository.githubUrl} target="_blank" rel="noreferrer">
+      Open on GitHub <ArrowUpRight aria-hidden="true" size={15} />
+    </a>
+    {
+      repository.demoUrl && (
+        <a
+          class="button button--secondary"
+          href={repository.demoUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Demo <ExternalLink aria-hidden="true" size={14} />
+        </a>
+      )
+    }
+  </p>
+</article>
+
+<style is:global>
+  .repo-preview,
+  .repo-preview__header {
+    display: grid;
+    min-width: 0;
+    gap: 0.9rem;
+  }
+
+  .repo-preview__header {
+    gap: 0.35rem;
+  }
+
+  .repo-preview p,
+  .repo-preview dl,
+  .repo-preview dd,
+  .repo-preview__title {
+    margin: 0;
+  }
+
+  .repo-preview__owner,
+  .repo-preview__facts {
+    color: var(--text-faint);
+    font: 0.68rem var(--font-mono);
+  }
+
+  .repo-preview__owner,
+  .repo-preview__title a,
+  .repo-preview__facts dd,
+  .repo-preview__badges,
+  .repo-preview__topics,
+  .repo-preview__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .repo-preview__title {
+    font-size: clamp(1.15rem, 2.4vw, 1.4rem);
+    letter-spacing: -0.03em;
+  }
+
+  .repo-preview__title a {
+    text-decoration: none;
+  }
+
+  .repo-preview__title a:hover {
+    color: var(--accent-text);
+  }
+
+  .repo-preview__description {
+    color: var(--text-soft);
+    font-size: 0.88rem;
+    line-height: 1.65;
+  }
+
+  .repo-preview__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.7rem 0.9rem;
+    padding: 0.85rem 0;
+    border-block: 1px dashed var(--border-strong);
+  }
+
+  .repo-preview__facts dt {
+    margin-bottom: 0.2rem;
+    color: var(--accent-text);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .repo-preview__facts dd {
+    color: var(--text-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .repo-preview .language-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--language-color);
+  }
+
+  .repo-preview__topics {
+    padding: 0;
+    list-style: none;
+  }
+
+  .repo-preview__actions {
+    gap: 0.55rem;
+  }
+</style>

@@ -1,0 +1,667 @@
+---
+/**
+ * A Yazi-style file manager over one view's repositories: parent, current, and preview columns,
+ * a path header with view tabs, and a status bar. Without JavaScript the same section is a plain
+ * listing of every repository, grouped by category.
+ */
+import {
+  ArrowUpRight,
+  FileCode,
+  FileText,
+  Folder,
+  FolderArchive,
+  FolderGit2,
+  FolderHeart,
+  FolderSymlink,
+  Link2,
+  Search
+} from '@lucide/astro';
+import RepositoryPreview from '@/components/projects/RepositoryPreview.astro';
+import { getRepositoryCategoryLabel } from '@/lib/github/labels';
+import { toExplorerRepository, type ExplorerIcon } from '@/lib/explorer/tree';
+import type { Repository } from '@/types/repository';
+
+export interface ExplorerTab {
+  label: string;
+  href: string;
+  current: boolean;
+}
+
+interface Props {
+  repositories: Repository[];
+  /** The view's root directory name, shown as `~/<root>`. */
+  root: string;
+  tabs: ExplorerTab[];
+  archivedDefaultVisible: boolean;
+}
+
+const { repositories, root, tabs, archivedDefaultVisible } = Astro.props;
+const rootName = `~/${root}`;
+const payload = { root: rootName, repositories: repositories.map(toExplorerRepository) };
+const groups = [...new Set(repositories.map((repository) => repository.category))]
+  .sort((left, right) => left.localeCompare(right))
+  .map((category) => ({
+    category,
+    label: getRepositoryCategoryLabel(category),
+    repositories: repositories.filter((repository) => repository.category === category)
+  }));
+const explorerId = `yazi-${root}`;
+const icons: Array<{ name: ExplorerIcon | 'open'; component: typeof Folder }> = [
+  { name: 'folder', component: Folder },
+  { name: 'folder-featured', component: FolderHeart },
+  { name: 'folder-git', component: FolderGit2 },
+  { name: 'folder-archive', component: FolderArchive },
+  { name: 'folder-symlink', component: FolderSymlink },
+  { name: 'markdown', component: FileText },
+  { name: 'toml', component: FileCode },
+  { name: 'link', component: Link2 },
+  { name: 'open', component: ArrowUpRight }
+];
+const keys = [
+  { key: 'h', label: 'back' },
+  { key: 'j', label: 'down' },
+  { key: 'k', label: 'up' },
+  { key: 'l', label: 'open' },
+  { key: '/', label: 'search' }
+];
+---
+
+<section
+  class="yazi"
+  id={explorerId}
+  aria-labelledby={`${explorerId}-title`}
+  data-yazi
+  data-hidden-default={String(archivedDefaultVisible)}
+>
+  <script is:inline>
+    // Switch to the explorer before the first paint; without JavaScript the listing stays.
+    document.currentScript.parentElement.classList.add('yazi--js');
+  </script>
+  <h2 class="sr-only" id={`${explorerId}-title`}>Repository explorer</h2>
+
+  <div class="yazi__window">
+    <header class="yazi__header">
+      <nav class="yazi-path" aria-label="Current folder" data-yazi-path>
+        <span class="yazi-path__segment">{rootName}</span>
+      </nav>
+      <div class="yazi-search">
+        <label class="sr-only" for={`${explorerId}-search`}>Search repositories</label>
+        <Search aria-hidden="true" size={14} stroke-width={1.8} />
+        <input
+          id={`${explorerId}-search`}
+          type="search"
+          name="q"
+          placeholder="search…"
+          autocomplete="off"
+          spellcheck="false"
+          data-yazi-search
+        />
+      </div>
+      <nav class="yazi-tabs" aria-label="Project views">
+        {
+          tabs.map((tab, index) => (
+            <a
+              class="yazi-tabs__tab"
+              href={tab.href}
+              aria-current={tab.current ? 'page' : undefined}
+              data-yazi-tab={tab.label}
+            >
+              <span aria-hidden="true">{index + 1}</span> {tab.label}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+
+    <div class="yazi__panes">
+      <div class="yazi__pane yazi__pane--parent" aria-hidden="true" data-yazi-parent></div>
+      <div
+        class="yazi__pane yazi__pane--current"
+        role="listbox"
+        tabindex="0"
+        aria-label={`${rootName}/`}
+        aria-describedby={`${explorerId}-help`}
+        data-yazi-current
+      >
+      </div>
+      <section class="yazi__pane yazi__pane--preview" tabindex="0" data-yazi-preview></section>
+    </div>
+
+    <footer class="yazi__status">
+      <span class="yazi-status__mode" data-yazi-mode>NOR</span>
+      <span class="yazi-status__permissions" data-yazi-permissions></span>
+      <span data-yazi-size></span>
+      <span class="yazi-status__updated" data-yazi-updated></span>
+      <span class="yazi-status__link" data-yazi-link-target></span>
+      <span class="yazi-status__right">
+        <button type="button" class="yazi-status__toggle" data-yazi-sort>↓ natural</button>
+        <button
+          type="button"
+          class="yazi-status__toggle"
+          aria-pressed={archivedDefaultVisible ? 'true' : 'false'}
+          data-yazi-hidden
+        >
+          .hidden {archivedDefaultVisible ? 'on' : 'off'}
+        </button>
+        <span class="yazi-status__position" data-yazi-position></span>
+      </span>
+    </footer>
+
+    <div class="yazi__keys">
+      <p class="sr-only" id={`${explorerId}-help`}>
+        Use the arrow keys or j and k to move, l or Enter to open, h to go back, slash to search,
+        period to show archived repositories, and comma to change the sort order.
+      </p>
+      {
+        keys.map((item) => (
+          <button type="button" class="yazi-key" data-yazi-key={item.key} tabindex="-1">
+            <kbd>{item.key}</kbd>
+            {item.label}
+          </button>
+        ))
+      }
+      <span class="yazi-key yazi-key--static" aria-hidden="true"><kbd>.</kbd>hidden</span>
+      <span class="yazi-key yazi-key--static" aria-hidden="true"><kbd>,</kbd>sort</span>
+    </div>
+  </div>
+
+  <p class="sr-only" aria-live="polite" aria-atomic="true" data-yazi-announce></p>
+
+  <div class="yazi__library">
+    {
+      groups.map((group) => (
+        <section class="yazi-library__group" aria-labelledby={`${explorerId}-${group.category}`}>
+          <h2 class="yazi-library__heading" id={`${explorerId}-${group.category}`}>
+            {group.label}
+            <span>
+              {rootName}/{group.category}/
+            </span>
+          </h2>
+          <div class="yazi-library__grid">
+            {group.repositories.map((repository) => (
+              <div class="yazi-library__item surface">
+                <RepositoryPreview repository={repository} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ))
+    }
+  </div>
+
+  {
+    icons.map(({ name, component: Icon }) => (
+      <template data-yazi-icon={name}>
+        <Icon aria-hidden="true" size={15} stroke-width={1.8} />
+      </template>
+    ))
+  }
+  <script
+    is:inline
+    type="application/json"
+    data-yazi-tree
+    set:html={JSON.stringify(payload).replace(/</g, '\\u003c')}
+  />
+</section>
+
+<script>
+  import { enhanceExplorer } from '@/lib/explorer/client';
+
+  const enhance = () =>
+    document.querySelectorAll<HTMLElement>('[data-yazi]').forEach((root) => enhanceExplorer(root));
+
+  enhance();
+  document.addEventListener('astro:page-load', enhance);
+</script>
+
+<style is:global>
+  /* Without JavaScript the plain listing shows; the inline script switches to the explorer. */
+  .yazi:not(.yazi--js) .yazi__window,
+  .yazi--js .yazi__library {
+    display: none;
+  }
+
+  .yazi__window {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+  }
+
+  .yazi__header,
+  .yazi__status,
+  .yazi__keys,
+  .yazi-path,
+  .yazi-search,
+  .yazi-tabs,
+  .yazi-key,
+  .yazi-status__right {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  /* Header: path, search, and view tabs */
+  .yazi__header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(9rem, 14rem) auto;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--page-soft);
+  }
+
+  .yazi-path {
+    gap: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .yazi-path__segment,
+  .yazi-status__toggle,
+  .yazi-key {
+    padding: 0.15rem 0.3rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--term-cyan);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .yazi-path__segment:first-child {
+    color: var(--term-amber);
+  }
+
+  .yazi-path__segment[aria-current] {
+    color: var(--text);
+  }
+
+  .yazi-path__separator,
+  .yazi-row__meta,
+  .yazi-empty,
+  .yazi__keys {
+    color: var(--text-faint);
+  }
+
+  .yazi-path__search {
+    margin-left: 0.5rem;
+    overflow: hidden;
+    padding: 0.1rem 0.45rem;
+    border-radius: 1rem;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    text-overflow: ellipsis;
+  }
+
+  .yazi-search {
+    padding: 0 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-faint);
+  }
+
+  .yazi-search:focus-within {
+    border-color: var(--accent);
+  }
+
+  .yazi-search input {
+    width: 100%;
+    min-width: 0;
+    min-height: 1.9rem;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+  }
+
+  .yazi-tabs__tab {
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-sm);
+    color: var(--text-soft);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .yazi-path__segment:hover,
+  .yazi-tabs__tab:hover,
+  .yazi-row:hover {
+    background: var(--accent-soft);
+  }
+
+  .yazi-tabs__tab[aria-current='page'],
+  .yazi__pane--current .yazi-row[data-active],
+  .yazi-status__mode {
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+
+  /* Columns: parent, current, preview */
+  .yazi__panes {
+    display: grid;
+    height: clamp(22rem, 62vh, 34rem);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 2.2fr) minmax(0, 3fr);
+  }
+
+  .yazi__pane {
+    position: relative;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.35rem;
+    scrollbar-width: thin;
+  }
+
+  .yazi__pane + .yazi__pane {
+    border-left: 1px solid var(--border);
+  }
+
+  .yazi__pane:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .yazi__pane--preview:not([data-preview-kind='listing']) {
+    padding: 1rem 1.1rem;
+    font-family: var(--font-sans);
+  }
+
+  .yazi-row {
+    display: grid;
+    min-height: 1.85rem;
+    grid-template-columns: 1.15rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.5rem;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .yazi-row__icon {
+    display: grid;
+    color: var(--icon-color, var(--text-soft));
+  }
+
+  .yazi-row[data-kind='directory'] .yazi-row__icon,
+  .yazi-row[data-kind='symlink'] .yazi-row__name {
+    color: var(--term-cyan);
+  }
+
+  .yazi-row__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .yazi-row:not([data-kind$='ile'], [data-kind='link']) .yazi-row__name {
+    font-weight: 700;
+  }
+
+  .yazi-row[data-kind='symlink'] .yazi-row__name {
+    font-style: italic;
+  }
+
+  .yazi-row[data-hidden] .yazi-row__name {
+    color: var(--text-faint);
+    font-weight: 400;
+  }
+
+  .yazi-row__meta {
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+
+  .yazi__pane--parent .yazi-row__meta {
+    display: none;
+  }
+
+  .yazi-row[data-active] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .yazi-row[data-active] * {
+    color: inherit !important;
+  }
+
+  .yazi-empty {
+    margin: 0.75rem 0.5rem;
+  }
+
+  /* Previews */
+  .yazi-file {
+    display: grid;
+    gap: 0.8rem;
+  }
+
+  .yazi-file__title {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px dashed var(--border-strong);
+    color: var(--text-faint);
+    font: 0.66rem var(--font-mono);
+  }
+
+  .yazi-file__title span:first-child,
+  .yazi-token--heading {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .yazi-source {
+    counter-reset: line;
+    font: 0.72rem/1.7 var(--font-mono);
+  }
+
+  .yazi-source__line {
+    display: grid;
+    min-height: 1.7em;
+    grid-template-columns: 2.2rem minmax(0, 1fr);
+    color: var(--text-soft);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .yazi-source__line::before {
+    padding-right: 0.8rem;
+    color: var(--text-faint);
+    content: counter(line);
+    counter-increment: line;
+    text-align: right;
+  }
+
+  .yazi-token--marker,
+  .yazi-token--punctuation {
+    color: var(--text-faint);
+  }
+
+  .yazi-token--section {
+    color: var(--term-violet);
+  }
+
+  .yazi-token--key {
+    color: var(--accent-text);
+  }
+
+  .yazi-token--string {
+    color: var(--success);
+  }
+
+  .yazi-token--number,
+  .yazi-token--boolean,
+  .yazi-token--date {
+    color: var(--term-amber);
+  }
+
+  .yazi-token--link {
+    color: var(--term-cyan);
+    text-decoration: underline;
+  }
+
+  .yazi-file__open {
+    justify-self: start;
+    font-family: var(--font-sans);
+  }
+
+  /* Status bar and key hints */
+  .yazi__status {
+    gap: 0.85rem;
+    padding-right: 0.75rem;
+    border-top: 1px solid var(--border);
+    color: var(--text-soft);
+    white-space: nowrap;
+  }
+
+  .yazi-status__mode {
+    padding: 0.35rem 0.75rem;
+    font-weight: 800;
+  }
+
+  .yazi-status__mode[data-mode='search'] {
+    background: var(--term-amber);
+    color: var(--surface);
+  }
+
+  .yazi-status__permissions {
+    color: var(--term-gold);
+  }
+
+  .yazi-status__link {
+    overflow: hidden;
+    color: var(--term-cyan);
+    text-overflow: ellipsis;
+  }
+
+  .yazi-status__right {
+    margin-left: auto;
+  }
+
+  .yazi-status__toggle {
+    border: 1px solid var(--border);
+    color: var(--text-soft);
+    font-weight: 400;
+  }
+
+  .yazi-status__toggle[aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .yazi-status__position {
+    min-width: 3.2rem;
+    color: var(--text);
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .yazi__keys {
+    flex-wrap: wrap;
+    gap: 0.35rem 0.9rem;
+    padding: 0.45rem 0.75rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.66rem;
+  }
+
+  .yazi-key {
+    padding: 0;
+    color: inherit;
+    font-weight: 400;
+  }
+
+  .yazi-key kbd {
+    min-width: 1.2rem;
+    padding: 0 0.25rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.3rem;
+    color: var(--text);
+    font-family: inherit;
+    text-align: center;
+  }
+
+  /* Plain listing without JavaScript */
+  .yazi__library,
+  .yazi-library__grid {
+    display: grid;
+    gap: 2rem;
+  }
+
+  .yazi-library__grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 1rem;
+    margin-top: 0.85rem;
+  }
+
+  .yazi-library__heading {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .yazi-library__heading span {
+    margin-left: 0.5rem;
+    color: var(--text-faint);
+    font: 0.66rem var(--font-mono);
+  }
+
+  .yazi-library__item {
+    padding: 1.15rem;
+  }
+
+  /* Narrow screens: the current folder above its preview, the path header for going up. */
+  @media (max-width: 48rem) {
+    .yazi__header {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .yazi-path {
+      grid-column: 1 / -1;
+    }
+
+    .yazi__panes {
+      height: auto;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .yazi__pane--current {
+      min-height: 6rem;
+      max-height: clamp(12rem, 38vh, 18rem);
+    }
+
+    .yazi__pane--preview {
+      min-height: 12rem;
+    }
+
+    .yazi__pane + .yazi__pane {
+      border-top: 1px solid var(--border);
+      border-left: 0;
+    }
+
+    .yazi__pane--parent,
+    .yazi-status__updated,
+    .yazi-status__link,
+    .yazi-key--static {
+      display: none;
+    }
+
+    .yazi-key {
+      min-height: 2rem;
+      padding: 0 0.5rem;
+      border: 1px solid var(--border);
+    }
+  }
+
+  @media (max-width: 26rem) {
+    .yazi-status__permissions {
+      display: none;
+    }
+  }
+</style>

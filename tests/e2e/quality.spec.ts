@@ -39,10 +39,7 @@ test.describe('responsive layout containment', () => {
         await page.goto(route.path);
         await expect(page.locator('main')).toBeVisible();
         if (route.path.endsWith('/projects')) {
-          const details = page.locator('[data-filter-details]');
-          if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
-            await details.locator('summary').click();
-          }
+          await expect(page.locator('[data-yazi][data-yazi-ready="true"]')).toBeVisible();
         }
         await expectNoHorizontalOverflow(page);
       }

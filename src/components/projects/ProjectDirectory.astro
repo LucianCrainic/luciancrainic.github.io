@@ -1,21 +1,43 @@
 ---
-import { Database, GitBranch, Languages, RefreshCw } from '@lucide/astro';
-import ProjectFilters from '@/components/projects/ProjectFilters.astro';
-import ProjectCard from '@/components/projects/ProjectCard.astro';
+import { ArrowUpRight, Info } from '@lucide/astro';
+import RepositoryExplorer from '@/components/projects/RepositoryExplorer.astro';
+import { getLanguageColor } from '@/lib/github/language-colors';
 import type { Repository } from '@/types/repository';
+import type { SiteViewId } from '@/types/view';
 
 interface Props {
   repositories: Repository[];
   archivedDefaultVisible: boolean;
+  view: SiteViewId;
   eyebrow: string;
   title: string;
   lede: string;
 }
 
-const { repositories, archivedDefaultVisible, eyebrow, title, lede } = Astro.props;
+/** Each view's project directory, in the explorer's tab order. */
+const PROJECT_DIRECTORIES: ReadonlyArray<{ view: SiteViewId; href: string }> = [
+  { view: 'work', href: '/projects' },
+  { view: 'research', href: '/research/projects' }
+];
+
+const { repositories, archivedDefaultVisible, view, eyebrow, title, lede } = Astro.props;
+const tabs = PROJECT_DIRECTORIES.map((directory) => ({
+  label: directory.view,
+  href: directory.href,
+  current: directory.view === view
+}));
 const accountCount = new Set(repositories.map((repository) => repository.accountLogin)).size;
-const languageCount = new Set(repositories.map((repository) => repository.language).filter(Boolean))
-  .size;
+/** Languages by how many repositories use them, as GitHub's language bar shows them. */
+const languages = [
+  ...repositories.reduce((counts, repository) => {
+    if (repository.language) {
+      counts.set(repository.language, (counts.get(repository.language) ?? 0) + 1);
+    }
+    return counts;
+  }, new Map<string, number>())
+]
+  .map(([name, count]) => ({ name, count, color: getLanguageColor(name) }))
+  .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name));
 const lastUpdated = repositories.reduce(
   (latest, repository) =>
     new Date(repository.updatedAt).getTime() > new Date(latest).getTime()
@@ -32,51 +54,95 @@ const lastUpdated = repositories.reduce(
       <h1 class="page-title">{title}</h1>
       <p class="lede">{lede}</p>
     </div>
-    <dl class="repository-readout surface">
-      <div>
-        <dt><Database aria-hidden="true" size={15} /> Repositories</dt>
-        <dd>{repositories.length}</dd>
-      </div>
-      <div>
-        <dt><GitBranch aria-hidden="true" size={15} /> Accounts</dt>
-        <dd>{accountCount}</dd>
-      </div>
-      <div>
-        <dt><Languages aria-hidden="true" size={15} /> Languages</dt>
-        <dd>{languageCount}</dd>
-      </div>
-      <div>
-        <dt><RefreshCw aria-hidden="true" size={15} /> Data updated</dt>
-        <dd>
-          <time datetime={lastUpdated}>
-            {
-              new Intl.DateTimeFormat('en', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric'
-              }).format(new Date(lastUpdated))
-            }
-          </time>
-        </dd>
-      </div>
-    </dl>
+
+    <section class="project-stats surface" aria-labelledby={`${view}-summary-title`}>
+      <h2 class="project-stats__command" id={`${view}-summary-title`}>
+        <span aria-hidden="true">❯</span> ~/{view}
+        <span class="sr-only">repository summary</span>
+      </h2>
+      <dl>
+        <div class="project-stats__count">
+          <dt>repositories</dt>
+          <dd>
+            <strong>{repositories.length}</strong>
+          </dd>
+        </div>
+        <div class="project-stats__count">
+          <dt>accounts</dt>
+          <dd>
+            <strong>{accountCount}</strong>
+          </dd>
+        </div>
+        <div class="project-stats__wide">
+          <dt>{languages.length} languages</dt>
+          <dd>
+            <span class="project-stats__bar" aria-hidden="true">
+              {
+                languages.map((language) => (
+                  <span
+                    style={`--language-color: ${language.color}; flex-grow: ${language.count}`}
+                  />
+                ))
+              }
+            </span>
+            <ul class="project-stats__languages">
+              {
+                languages.map((language) => (
+                  <li style={`--language-color: ${language.color}`}>
+                    {language.name} <span>{language.count}</span>
+                  </li>
+                ))
+              }
+            </ul>
+          </dd>
+        </div>
+        <div class="project-stats__wide project-stats__synced">
+          <dt>synced</dt>
+          <dd>
+            <time datetime={lastUpdated}>
+              {
+                new Intl.DateTimeFormat('en', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric'
+                }).format(new Date(lastUpdated))
+              }
+            </time>
+          </dd>
+        </div>
+      </dl>
+    </section>
   </div>
 </header>
 
-<section class="projects-section section--compact" aria-label="Repository explorer">
+<div class="projects-section section--compact">
   <div class="shell">
-    <ProjectFilters repositories={repositories} archivedDefaultVisible={archivedDefaultVisible} />
-
-    <div class="projects-grid" data-project-grid>
-      {repositories.map((repository) => <ProjectCard repository={repository} headingLevel={2} />)}
-    </div>
-
-    <div class="empty-state projects-empty" data-project-empty hidden>
-      <h2>No repositories match these filters.</h2>
-      <p>Try a broader search or clear one of the selected filters.</p>
-    </div>
+    <RepositoryExplorer
+      repositories={repositories}
+      root={view}
+      tabs={tabs}
+      archivedDefaultVisible={archivedDefaultVisible}
+    />
+    <aside class="yazi-credit" aria-labelledby={`${view}-yazi-credit`}>
+      <Info aria-hidden="true" size={17} stroke-width={1.8} />
+      <div>
+        <h2 id={`${view}-yazi-credit`}>Inspired by Yazi</h2>
+        <p>
+          The explorer borrows its columns, keys, and status bar from Yazi, the fast terminal file
+          manager written in Rust that I use every day.
+        </p>
+        <p class="yazi-credit__links">
+          <a href="https://yazi-rs.github.io/" target="_blank" rel="noreferrer">
+            Documentation <ArrowUpRight aria-hidden="true" size={13} />
+          </a>
+          <a href="https://github.com/sxyazi/yazi" target="_blank" rel="noreferrer">
+            GitHub <ArrowUpRight aria-hidden="true" size={13} />
+          </a>
+        </p>
+      </div>
+    </aside>
   </div>
-</section>
+</div>
 
 <style>
   .page-hero {
@@ -92,98 +158,142 @@ const lastUpdated = repositories.reduce(
     gap: clamp(2rem, 6vw, 5rem);
   }
 
-  .repository-readout {
+  .project-stats {
+    padding: 0.9rem 1.1rem 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+
+  .project-stats__command {
+    margin: 0 0 0.8rem;
+    color: var(--term-cyan);
+    font-size: inherit;
+  }
+
+  .project-stats__command span {
+    color: var(--success);
+  }
+
+  .project-stats dl {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 0;
+    gap: 0.9rem 1rem;
     margin: 0;
-    overflow: hidden;
   }
 
-  .repository-readout > div {
-    min-height: 5.3rem;
-    padding: 0.9rem 1rem;
-    border-right: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .repository-readout > div:nth-child(2n) {
-    border-right: 0;
-  }
-
-  .repository-readout > div:nth-last-child(-n + 2) {
-    border-bottom: 0;
-  }
-
-  .repository-readout dt {
-    display: flex;
-    align-items: center;
-    gap: 0.38rem;
-    color: var(--text-faint);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    text-transform: uppercase;
-  }
-
-  .repository-readout dd {
-    margin: 0.45rem 0 0;
-    font-size: 1.15rem;
+  .project-stats dt {
+    color: var(--accent-text);
     font-weight: 700;
   }
 
-  .repository-readout dd time {
-    font-size: 0.74rem;
+  .project-stats dd {
+    margin: 0.2rem 0 0;
+    color: var(--text-soft);
+  }
+
+  .project-stats strong {
+    display: block;
+    color: var(--text);
+    font: 800 1.75rem/1.1 var(--font-sans);
+    letter-spacing: -0.03em;
+  }
+
+  .project-stats__wide {
+    grid-column: 1 / -1;
+    padding-top: 0.8rem;
+    border-top: 1px dashed var(--border-strong);
+  }
+
+  .project-stats__bar {
+    display: flex;
+    height: 0.5rem;
+    gap: 2px;
+    margin: 0.35rem 0 0.55rem;
+    overflow: hidden;
+    border-radius: 1rem;
+  }
+
+  .project-stats__bar span,
+  .project-stats__languages li::before {
+    background: var(--language-color);
+  }
+
+  .project-stats__languages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.9rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .project-stats__languages li::before {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.35rem;
+    border-radius: 50%;
+    content: '';
+  }
+
+  .project-stats__languages span {
+    color: var(--text-faint);
+  }
+
+  .project-stats__synced {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .yazi-credit {
+    display: flex;
+    gap: 0.7rem;
+    margin-top: 0.75rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+    border-radius: var(--radius-lg);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 0.8rem;
+  }
+
+  .yazi-credit svg {
+    flex: none;
+  }
+
+  .yazi-credit h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: 0.85rem;
+  }
+
+  .yazi-credit p {
+    margin: 0.25rem 0 0;
+    color: var(--text-soft);
+    line-height: 1.55;
+  }
+
+  .yazi-credit__links {
+    display: flex;
+    gap: 1rem;
+    font-weight: 700;
+  }
+
+  .yazi-credit a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    color: var(--accent-text);
   }
 
   .projects-section {
     min-height: 55vh;
   }
 
-  .projects-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-    margin-top: 1.25rem;
-  }
-
-  .projects-empty {
-    margin-top: 1.25rem;
-  }
-
-  @media (max-width: 66rem) {
-    .projects-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
   @media (max-width: 48rem) {
     .page-hero__grid {
       grid-template-columns: 1fr;
-    }
-
-    .repository-readout {
-      width: 100%;
-    }
-  }
-
-  @media (max-width: 38rem) {
-    .projects-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 22rem) {
-    .repository-readout {
-      grid-template-columns: 1fr;
-    }
-
-    .repository-readout > div {
-      border-right: 0;
-      border-bottom: 1px solid var(--border) !important;
-    }
-
-    .repository-readout > div:last-child {
-      border-bottom: 0 !important;
     }
   }
 </style>

@@ -1,40 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page } from '@playwright/test';
-
-export interface SelectOption {
-  label: string;
-  value: string;
-}
-
-export async function firstConfiguredOption(select: Locator): Promise<SelectOption> {
-  const option = await select.evaluate((element) => {
-    const configured = [...(element as HTMLSelectElement).options].find(
-      (candidate) => candidate.value !== ''
-    );
-    return {
-      label: configured?.textContent?.trim() ?? '',
-      value: configured?.value ?? ''
-    };
-  });
-
-  expect(option.value, 'The filter should expose at least one configured option.').not.toBe('');
-  return option;
-}
-
-export async function visibleDataValues(locator: Locator, attribute: string): Promise<string[]> {
-  return locator.evaluateAll(
-    (elements, name) =>
-      elements
-        .filter(
-          (element) =>
-            !element.hasAttribute('hidden') &&
-            element.getClientRects().length > 0 &&
-            getComputedStyle(element).visibility !== 'hidden'
-        )
-        .map((element) => element.getAttribute(name) ?? ''),
-    attribute
-  );
-}
+import { expect, type Page } from '@playwright/test';
 
 export async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);

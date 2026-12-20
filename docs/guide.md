@@ -29,7 +29,7 @@ The project keeps authored content, external data, and presentation separate:
   under `content/blog/posts/<slug>/README.md`; Astro Content Collections validate frontmatter
   and turn the containing folder into a stable article slug.
 - Astro renders static HTML for the main routes, RSS feed, sitemap, and metadata. Small
-  client-side modules are used only for interactions such as filters, navigation, theme
+  client-side modules are used only for interactions such as the repository explorer, navigation, theme
   preference, the command palette, and the homepage workspace scene. The scene's three.js
   renderer is a separately budgeted chunk that loads only when the hero approaches the
   viewport and WebGL 2 is available; static posters cover every other case.
@@ -100,7 +100,7 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 │   │   ├── illustrations/         # Theme-aware inline SVG system
 │   │   ├── interactions/          # Palette, diagnostics, and Lab Mode
 │   │   ├── profile/               # Education, skills, and highlight blocks
-│   │   └── projects/              # Project cards, filters, and the shared directory
+│   │   └── projects/              # Project cards and the Yazi-style repository explorer
 │   ├── config/
 │   ├── content.config.ts
 │   ├── generated/
@@ -506,6 +506,83 @@ experience:
         after_hours: 2
 ```
 
+### Repository explorer
+
+`/projects` and `/research/projects` present their view's repositories as a file manager
+modelled on [Yazi](https://yazi-rs.github.io/), the terminal file manager. The page is
+`ProjectDirectory.astro`; the explorer is `RepositoryExplorer.astro`.
+
+**Hero.** Beside the title, `ProjectDirectory.astro` shows a terminal-styled summary of the
+view: repository and account counts, a GitHub-style language bar with a legend counting
+repositories per language, and the latest sync date. Under the explorer, an info card credits
+Yazi and links its [documentation](https://yazi-rs.github.io/) and
+[repository](https://github.com/sxyazi/yazi).
+
+**File system.** `src/lib/explorer/tree.ts` turns the view's repositories into a small tree at
+build time:
+
+```text
+~/work/
+├── featured/                   # symlinks to the configured featured repositories
+│   └── robotrun -> testing-automation/robotrun
+├── testing-automation/         # one folder per repository category
+│   └── robotrun/               # one folder per repository
+│       ├── README.md           # title, description, topics, and links
+│       ├── repo.toml           # synchronized metadata: language, stars, license, dates
+│       ├── github.url          # Internet Shortcut to the repository
+│       └── demo.url            # only when the repository has a demo URL
+└── …
+```
+
+Archived repositories are the tree's hidden entries, and a category holding only archived
+work is hidden too. `github.repositories.archived_default_visible` sets whether they show on
+load. Repository folder icons take the GitHub language colour from
+`src/lib/github/language-colors.ts`. Every value comes from `src/generated/repositories.json`
+and `site.yml`, so the explorer needs no extra configuration.
+
+**Columns.** Like Yazi, the explorer shows the parent folder, the current folder, and a
+preview of the hovered entry. The preview lists a folder's contents, shows a repository's
+summary (`RepositoryPreview.astro`), or shows a file with line numbers and syntax
+highlighting (`RepositoryFiles.astro`, built from `src/lib/explorer/files.ts`). The header
+shows the path as clickable segments, a search field, and one tab per view (`1 work`,
+`2 research`). The status bar shows the mode, permissions, size, update date, symlink or link
+target, sort order, hidden toggle, and position. Below 48rem, the parent column is hidden and
+the preview sits under the current folder.
+
+**Keys.** The current-folder list is an ARIA listbox. It answers these keys:
+
+| Key                        | Action                                                |
+| -------------------------- | ----------------------------------------------------- |
+| `j` / `k`, arrow keys      | Move down or up                                       |
+| `l`, `→`, `Enter`          | Open a folder or follow a symlink; open a `.url` link |
+| `h`, `←`, `Backspace`      | Go to the parent folder                               |
+| `gg` / `G`, `Home` / `End` | First or last entry                                   |
+| `PageUp` / `PageDown`      | Move ten entries                                      |
+| `/` or `s`                 | Search all repositories in the view                   |
+| `Esc`                      | Leave search                                          |
+| `.`                        | Show or hide archived repositories                    |
+| `,`                        | Cycle sort: natural, modified, a–z, stars             |
+| `~`                        | Go to the view root                                   |
+| `1`, `2`                   | Switch to the work or research explorer               |
+
+With a pointer, the first click on an entry hovers it and the second opens it. Clicking an
+entry in the parent column or the preview moves there. The key hints under the status bar
+are buttons for touch screens. The natural sort puts featured repositories first, in the
+configured featured order, then the most recently pushed.
+
+**Location in the URL.** The explorer mirrors its state with `history.replaceState`, so a
+location can be shared: `?path=` names the hovered entry (for example
+`?path=testing-automation/robotrun/README.md`), `?q=` a search, `?sort=` a non-natural order,
+and `?hidden=` a hidden-entry setting that differs from the configured default.
+
+**Without JavaScript.** The section renders every repository as a `RepositoryPreview` grouped
+by category. A synchronous inline script at the top of the section marks it for the explorer
+before the first paint, so the listing is hidden and the explorer frame shown without a
+flash. The listing stays in the page as the source the explorer clones repository previews
+from. The listing and navigation rules live in `src/lib/explorer/listing.ts`, shared by the
+browser controller (`src/lib/explorer/client.ts`) and `tests/unit/explorer.test.ts`. Browser
+behavior is covered by `tests/e2e/projects.spec.ts`.
+
 ### Add or remove a GitHub account
 
 Add an account under `github.accounts`:
@@ -524,7 +601,7 @@ github:
 ```
 
 Use the GitHub login exactly. `type` is `user` or `organization`; `label` is the public
-filter label. Set `enabled: false` to temporarily stop synchronizing an account without
+explorer label. Set `enabled: false` to temporarily stop synchronizing an account without
 deleting its configuration. Remove the whole item when it is no longer needed.
 
 After any account change:
@@ -1076,7 +1153,7 @@ The target is WCAG 2.2 AA. New content should preserve:
 - Keyboard access and visible focus indication
 - Sufficient contrast in both themes
 - Reduced-motion behavior
-- Useful labels for search and filters
+- Useful labels for search fields and controls
 - Responsive code blocks, tables, and media
 - Meaningful alternative text for informative images
 - Empty alternative text for decorative images
