@@ -36,7 +36,7 @@ test.describe('About identity and CV-derived content', () => {
     );
     await expect(page.getByRole('link', { name: /LinkedIn/ }).first()).toHaveAttribute(
       'href',
-      'https://www.linkedin.com/in/lucian-dorin-crainic'
+      'https://www.linkedin.com/in/lucian-dorin-crainic-705510183/'
     );
     await expect(page.getByRole('link', { name: 'Email' }).first()).toHaveAttribute(
       'href',

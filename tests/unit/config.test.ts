@@ -237,7 +237,9 @@ describe('site configuration', () => {
     const serialized = JSON.stringify(config).toLocaleLowerCase();
 
     expect(config.social.github).toBe('https://github.com/LucianCrainic');
-    expect(config.social.linkedin).toBe('https://www.linkedin.com/in/lucian-dorin-crainic');
+    expect(config.social.linkedin).toBe(
+      'https://www.linkedin.com/in/lucian-dorin-crainic-705510183/'
+    );
     expect(config.social.email).toBe('crainic.lucian@gmail.com');
     expect(serialized).not.toContain('"phone"');
     expect(serialized).not.toContain('"telephone"');
