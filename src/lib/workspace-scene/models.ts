@@ -26,20 +26,40 @@ import {
 import {
   LAPTOP_TEXTURE,
   MONITOR_TEXTURE,
+  POWER_SUPPLY_TEXTURE,
+  RADAR_CONSOLE_TEXTURE,
+  SIGNAL_GENERATOR_TEXTURE,
+  drawAntennaArray,
   drawCarpet,
   drawHomeWindowView,
   drawLaptopScreen,
   drawMonitorScreen,
+  drawPowerSupply,
+  drawRadarConsole,
+  drawSignalGenerator,
   drawPoster,
   drawRug,
   drawSkyline,
-  drawWhiteboard,
   drawWoodFloor
 } from './textures';
 import {
-  HOME_CAT_ROUTE,
+  DESK_TRAVEL,
+  HERO_DESK_SPOT,
+  HOME_SPOTS,
+  SEAT_DROP,
+  getHomeRoutine,
+  getLabFrame,
+  getOfficeRoutine,
+  getPlayCrouch,
+  getSeatAmount,
+  type CatAction,
+  type HeroAction,
+  type LabFrame,
+  type TrackPose
+} from './routines';
+import {
+  clamp01,
   createSeededRandom,
-  getPatrolPose,
   getScreenFrame,
   type ScreenFrame,
   type WorkspaceLocation,
@@ -204,13 +224,22 @@ export interface PersonStyle {
 interface ArmRig {
   shoulder: Group;
   elbow: Group;
+  /** Pivot at the hand, for held items. */
+  hand: Group;
+}
+
+interface LegRig {
+  hip: Group;
+  knee: Group;
 }
 
 export interface PersonRig {
   root: Group;
   torso: Mesh;
   head: Group;
+  /** Index 0 is on the person's -x side, index 1 on the +x side. */
   arms: [ArmRig, ArmRig];
+  legs: [LegRig, LegRig];
   top: MeshLambertMaterial;
   bottom: MeshLambertMaterial;
   pose: 'standing' | 'seated';
@@ -245,6 +274,10 @@ const COLLEAGUE_STYLE: PersonStyle = {
   shoes: '#26221f'
 };
 
+/** Standing hip height; thigh and shin are both 0.46 long, sole included. */
+const HIP_HEIGHT = 0.92;
+const LEG_SEGMENT = 0.46;
+
 export function createPerson(
   kit: SceneKit,
   style: PersonStyle,
@@ -256,19 +289,20 @@ export function createPerson(
   const top = kit.unique(style.top);
   const bottom = kit.unique(style.bottom);
   const shoes = kit.unique(style.shoes);
-  const hipY = pose === 'standing' ? 0.92 : 0.5;
+  const hipY = pose === 'standing' ? HIP_HEIGHT : HIP_HEIGHT - SEAT_DROP;
 
-  for (const side of [-1, 1] as const) {
+  const legs = ([-1, 1] as const).map((side): LegRig => {
     const hip = group(root, side * 0.11, hipY, 0);
     kit.centered(hip, bottom, [0.16, 0.46, 0.18], [0, -0.23, 0]);
-    const knee = group(hip, 0, -0.46, 0);
+    const knee = group(hip, 0, -LEG_SEGMENT, 0);
     kit.centered(knee, bottom, [0.15, 0.38, 0.16], [0, -0.19, 0]);
     kit.centered(knee, shoes, [0.15, 0.08, 0.27], [0, -0.42, 0.05]);
     if (pose === 'seated') {
       hip.rotation.x = -Math.PI / 2;
       knee.rotation.x = Math.PI / 2;
     }
-  }
+    return { hip, knee };
+  }) as [LegRig, LegRig];
 
   kit.centered(root, bottom, [0.4, 0.14, 0.22], [0, hipY, 0]);
   const torso = kit.block(root, top, [0.46, 0.56, 0.26], [0, hipY + 0.04, 0]);
@@ -293,12 +327,26 @@ export function createPerson(
     const elbow = group(shoulder, 0, -0.3, 0);
     kit.centered(elbow, top, [0.115, 0.26, 0.12], [0, -0.12, 0]);
     kit.centered(elbow, skin, [0.1, 0.1, 0.08], [0, -0.29, 0]);
+    const hand = group(elbow, 0, -0.3, 0);
     shoulder.rotation.set(-0.42, 0, -side * 0.16);
     elbow.rotation.set(-1.1, 0, side * 0.12);
-    return { shoulder, elbow };
+    return { shoulder, elbow, hand };
   }) as [ArmRig, ArmRig];
 
-  return { root, torso, head, arms, top, bottom, pose };
+  return { root, torso, head, arms, legs, top, bottom, pose };
+}
+
+/** Typing arms: short bursts of keystrokes separated by pauses. */
+function typeArms(rig: PersonRig, time: number, seed: number, shoulderX = -0.42, elbowX = -1.1) {
+  const burst = Math.max(0, Math.sin(time * 0.85 + seed)) ** 0.5;
+  rig.arms.forEach(({ shoulder, elbow }, index) => {
+    const side = index === 0 ? -1 : 1;
+    const phase = seed * 3 + index * 1.7;
+    const tap = Math.sin(time * 17 + phase) * Math.sin(time * 5.3 + phase * 2);
+    shoulder.rotation.set(shoulderX + Math.sin(time * 1.3 + phase) * 0.015, 0, -side * 0.16);
+    elbow.rotation.set(elbowX + tap * 0.09 * burst, 0, side * 0.12);
+  });
+  return burst;
 }
 
 /**
@@ -306,14 +354,7 @@ export function createPerson(
  * occasional glance sideways (towards the cats at home).
  */
 export function animatePerson(rig: PersonRig, time: number, seed: number, glance = 0): void {
-  const burst = Math.max(0, Math.sin(time * 0.85 + seed)) ** 0.5;
-  rig.arms.forEach(({ shoulder, elbow }, index) => {
-    const phase = seed * 3 + index * 1.7;
-    const tap = Math.sin(time * 17 + phase) * Math.sin(time * 5.3 + phase * 2);
-    elbow.rotation.x = -1.1 + tap * 0.09 * burst;
-    shoulder.rotation.x = -0.42 + Math.sin(time * 1.3 + phase) * 0.015;
-  });
-
+  const burst = typeArms(rig, time, seed);
   rig.torso.scale.y = 1 + Math.sin(time * 1.6 + seed) * 0.012;
   const glanceCycle = (time + seed * 4) % 13;
   const glanceAmount =
@@ -329,21 +370,299 @@ export function restylePerson(rig: PersonRig, style: PersonStyle): void {
 }
 
 /* -------------------------------------------------------------------------------------------- */
+/* Lucian's routine poses and hand-held items                                                     */
+/* -------------------------------------------------------------------------------------------- */
+
+export interface HeroItems {
+  /** Cat wand toy; `toy` hangs from its tip on a string. */
+  wand: Group;
+  toy: Group;
+  sandwich: Group;
+  /** Test probe, held against the radar unit while checking it. */
+  probe: Group;
+}
+
+export function createHeroItems(kit: SceneKit, rig: PersonRig): HeroItems {
+  const [freeHand, mainHand] = [rig.arms[0].hand, rig.arms[1].hand];
+
+  // Wand: a stick that angles upwards from the fist, a string, and a feather toy.
+  const wand = group(mainHand);
+  wand.rotation.x = -0.7;
+  kit.centered(wand, kit.mat('#8a5d3b'), [0.02, 0.56, 0.02], [0, -0.28, 0]);
+  const toy = group(wand, 0, -0.56, 0);
+  kit.centered(toy, kit.mat('#f2f0ea'), [0.008, 0.2, 0.008], [0, -0.1, 0], { cast: false });
+  kit.centered(toy, kit.mat('#e46b9b'), [0.05, 0.07, 0.05], [0, -0.22, 0]);
+  kit.centered(toy, kit.mat('#f2c14e'), [0.03, 0.06, 0.03], [0.02, -0.27, 0.01]);
+
+  const sandwich = group(mainHand);
+  sandwich.rotation.x = 1.2;
+  kit.centered(sandwich, kit.mat('#e8c58c'), [0.14, 0.03, 0.1], [0, -0.02, 0.04]);
+  kit.centered(sandwich, kit.mat('#79b26a'), [0.15, 0.015, 0.105], [0, 0.0, 0.04]);
+  kit.centered(sandwich, kit.mat('#e8c58c'), [0.14, 0.03, 0.1], [0, 0.02, 0.04]);
+
+  const probe = group(freeHand);
+  kit.centered(probe, kit.mat('#2a2d33'), [0.025, 0.16, 0.025], [0, -0.06, 0]);
+  kit.centered(probe, kit.mat('#d0452f'), [0.012, 0.05, 0.012], [0, -0.16, 0]);
+
+  for (const item of [wand, sandwich, probe]) item.visible = false;
+  return { wand, toy, sandwich, probe };
+}
+
+const setArm = (
+  arm: ArmRig,
+  side: -1 | 1,
+  shoulderX: number,
+  elbowX: number,
+  spread = 0.08
+): void => {
+  arm.shoulder.rotation.set(shoulderX, 0, side * spread);
+  arm.elbow.rotation.set(elbowX, 0, 0);
+};
+
+const relaxArms = (rig: PersonRig, time: number): void => {
+  rig.arms.forEach((arm, index) => {
+    const sway = Math.sin(time * 1.1 + index) * 0.03;
+    setArm(arm, index === 0 ? -1 : 1, 0.04 + sway, -0.18);
+  });
+};
+
+/** Bends hips and knees; `crouch` 0..1 squats with the feet kept on the floor. */
+function poseLegs(rig: PersonRig, seat: number, crouch: number): number {
+  const thigh = 1.2 * crouch;
+  const shin = 2.2 * crouch;
+  const crouchDrop =
+    HIP_HEIGHT - LEG_SEGMENT * Math.cos(thigh) - LEG_SEGMENT * Math.cos(shin - thigh);
+  for (const leg of rig.legs) {
+    leg.hip.rotation.set(-(Math.PI / 2) * seat - thigh, 0, 0);
+    leg.knee.rotation.set((Math.PI / 2) * seat + shin, 0, 0);
+  }
+  return SEAT_DROP * seat + crouchDrop;
+}
+
+function walkCycle(rig: PersonRig, actionTime: number): number {
+  const phase = actionTime * Math.PI * 2 * 1.6;
+  rig.legs.forEach((leg, index) => {
+    const swing = Math.sin(phase + index * Math.PI);
+    leg.hip.rotation.x = -swing * 0.5;
+    leg.knee.rotation.x = Math.max(0, -Math.cos(phase + index * Math.PI)) * 0.55;
+  });
+  rig.arms.forEach((arm, index) => {
+    const swing = Math.sin(phase + index * Math.PI);
+    setArm(arm, index === 0 ? -1 : 1, swing * 0.42, -0.28);
+  });
+  return Math.abs(Math.cos(phase)) * 0.025;
+}
+
+/**
+ * Poses Lucian for one frame of his routine: typing, walking, lowering the desk and sitting,
+ * playing with the cats, working at the lab bench, or eating lunch.
+ */
+export function poseHero(
+  rig: PersonRig,
+  items: HeroItems,
+  pose: TrackPose<HeroAction>,
+  time: number,
+  glance = 0
+): void {
+  const seed = 0.4;
+  const [freeArm, mainArm] = rig.arms;
+  rig.root.position.set(pose.x, pose.y, pose.z);
+  rig.root.rotation.set(0, pose.heading, 0);
+  rig.head.rotation.set(0.06 + Math.sin(time * 0.6) * 0.02, Math.sin(time * 0.37) * 0.05, 0);
+  rig.torso.scale.y = 1 + Math.sin(time * 1.6 + seed) * 0.012;
+  for (const item of [items.wand, items.sandwich, items.probe]) {
+    item.visible = false;
+  }
+
+  const seat = getSeatAmount(pose);
+  const crouch = pose.action === 'play' ? getPlayCrouch(pose.actionTime) : 0;
+  let drop = poseLegs(rig, seat, crouch);
+
+  switch (pose.action) {
+    case 'type':
+      animatePerson(rig, time, seed, glance);
+      break;
+    case 'type-seated': {
+      // The desk is lowered, so the arms reach further forward and less far down.
+      const burst = typeArms(rig, time, seed, -1.2, -0.38);
+      rig.head.rotation.x = 0.04 + burst * 0.04;
+      break;
+    }
+    case 'walk':
+      drop -= walkCycle(rig, pose.actionTime);
+      break;
+    case 'desk-down':
+    case 'desk-up':
+      // One hand holds the desk's control panel while the top travels.
+      relaxArms(rig, time);
+      setArm(freeArm, -1, -0.75, -0.35, -0.42);
+      rig.head.rotation.set(0.35, -0.35, 0);
+      break;
+    case 'sit-down':
+    case 'stand-up': {
+      relaxArms(rig, time);
+      const reach = seat * 0.6;
+      setArm(freeArm, -1, -reach, -0.18 - reach);
+      setArm(mainArm, 1, -reach, -0.18 - reach);
+      break;
+    }
+    case 'play': {
+      items.wand.visible = true;
+      const wave = Math.sin(pose.actionTime * 2.6);
+      // Standing, the wand teases the cat on the tree; crouched, it dangles low.
+      setArm(
+        mainArm,
+        1,
+        -1.25 + 0.45 * crouch + wave * 0.25,
+        -0.25 + Math.sin(pose.actionTime * 2.6 + 1) * 0.15,
+        0.05 + Math.sin(pose.actionTime * 1.9) * 0.22
+      );
+      const stroke = Math.sin(pose.actionTime * 4);
+      setArm(
+        freeArm,
+        -1,
+        0.04 - crouch * (0.85 + stroke * 0.12),
+        -0.18 - crouch * (0.05 + stroke * 0.2),
+        0.08 + crouch * 0.2
+      );
+      const chain = mainArm.shoulder.rotation.x + mainArm.elbow.rotation.x + items.wand.rotation.x;
+      items.toy.rotation.x = -chain + Math.sin(pose.actionTime * 5) * 0.35;
+      rig.head.rotation.set(-0.2 + crouch * 0.6, -0.35 * crouch, 0);
+      break;
+    }
+    case 'lab': {
+      // Facing the wall bench: the power supply is on the free-hand side, the RF generator
+      // straight ahead, and the radar monitor on the main-hand side.
+      const lab = getLabFrame(pose.actionTime);
+      const fiddle = Math.sin(pose.actionTime * 3.1);
+      if (lab.task === 'power') {
+        const press = pose.actionTime > 1.3 && pose.actionTime < 1.7 ? 0.15 : 0;
+        setArm(freeArm, -1, -1.75 + press, -0.15 - press, -0.12);
+        setArm(mainArm, 1, -0.45, -0.6);
+        rig.head.rotation.set(-0.25, -0.3, 0);
+      } else if (lab.task === 'tune') {
+        setArm(mainArm, 1, -1.7, -0.2, -0.05);
+        mainArm.hand.rotation.y = fiddle * 0.6;
+        setArm(freeArm, -1, -0.5, -0.6);
+        rig.head.rotation.set(-0.2, 0.05, 0);
+      } else {
+        items.probe.visible = true;
+        setArm(freeArm, -1, -0.95 + fiddle * 0.05, -0.45, -0.1);
+        const typing = Math.sin(pose.actionTime * 15) * 0.06;
+        setArm(mainArm, 1, -0.8, -0.7 + typing, -0.15);
+        rig.head.rotation.set(0.15, lab.target ? 0.55 : 0.35, 0);
+      }
+      break;
+    }
+    case 'eat': {
+      items.sandwich.visible = true;
+      const cycle = (pose.actionTime % 3.2) / 3.2;
+      const lift = Math.sin(Math.PI * clamp01((cycle - 0.1) / 0.45)) ** 2;
+      setArm(mainArm, 1, -0.75 - lift * 0.7, -0.7 - lift * 1.3, -0.1 - lift * 0.3);
+      setArm(freeArm, -1, -0.7, -0.7, -0.1);
+      const chew = lift < 0.1 ? Math.sin(pose.actionTime * 12) * 0.02 : 0;
+      rig.head.rotation.set(0.1 - lift * 0.12 + chew, 0, 0);
+      break;
+    }
+    default:
+      relaxArms(rig, time);
+  }
+
+  if (pose.action !== 'lab') mainArm.hand.rotation.set(0, 0, 0);
+  if (pose.action !== 'type') rig.root.rotation.z = 0;
+  rig.root.position.y = pose.y - drop;
+}
+
+/* -------------------------------------------------------------------------------------------- */
 /* Cats                                                                                          */
 /* -------------------------------------------------------------------------------------------- */
 
-export interface CatStyle {
-  coat: string;
-  stripes: string | null;
-  belly: string;
-  ears: string;
-  eyes: string;
+export interface CatPatch {
+  color: string;
+  size: Vec3;
+  at: Vec3;
 }
 
-/** The two cats. Adjust colours here to match the real ones. */
+export interface CatStyle {
+  /** Uniform size; the two cats differ by about a fifth. */
+  scale: number;
+  coat: string;
+  /** Chest bib, belly, muzzle, and paws. */
+  white: string;
+  head: string;
+  stripes: { color: string; rows: readonly number[] } | null;
+  /** Coloured patches in body space: x ±0.11, y 0 to 0.19, z -0.08 (tail) to 0.4 (chest). */
+  bodyPatches: readonly CatPatch[];
+  /** Coloured patches in head space: x ±0.105, y -0.05 to 0.13, z -0.05 to 0.13 (face). */
+  headPatches: readonly CatPatch[];
+  /** Outer ear colours, -x ear first. */
+  ears: readonly [string, string];
+  innerEar: string;
+  eyes: string;
+  nose: string;
+  /** Leg fur: front -x, front +x, back -x, back +x. Paws are always white. */
+  legs: readonly [string, string, string, string];
+  /** Five tail segments from the base to the tip. */
+  tail: readonly [string, string, string, string, string];
+}
+
+const CALICO = { white: '#f1ede6', black: '#3b322b', ginger: '#c8763d', stripe: '#241d19' };
+const TORBIE = { brown: '#4b3f36', ginger: '#b8692f', stripe: '#211a16', grey: '#64574c' };
+
+/**
+ * The two cats, matched to a photograph of the real ones. Index 0 is the bigger calico, who
+ * naps in the bed; index 1 is the smaller tortoiseshell tabby, who climbs the cat tree.
+ */
 export const CAT_STYLES: readonly [CatStyle, CatStyle] = [
-  { coat: '#e39a4e', stripes: '#b96a2c', belly: '#f6dcb8', ears: '#f2a3a0', eyes: '#7bb84a' },
-  { coat: '#6f7480', stripes: '#4e525c', belly: '#e9e9ea', ears: '#e9a0a8', eyes: '#e3c247' }
+  {
+    scale: 1.12,
+    coat: CALICO.white,
+    white: '#f7f4ef',
+    head: CALICO.white,
+    stripes: { color: CALICO.stripe, rows: [0.0, 0.08, 0.16] },
+    bodyPatches: [
+      // Dark tabby saddle over the back, ginger on one hip and the opposite shoulder.
+      { color: CALICO.black, size: [0.224, 0.1, 0.3], at: [0, 0.142, 0.075] },
+      { color: CALICO.ginger, size: [0.117, 0.13, 0.13], at: [0.0585, 0.1, 0.0] },
+      { color: CALICO.ginger, size: [0.117, 0.07, 0.09], at: [-0.0585, 0.14, 0.3] }
+    ],
+    headPatches: [
+      // Split cap, dark on one side and ginger on the other, with a white blaze between.
+      { color: CALICO.black, size: [0.094, 0.09, 0.184], at: [-0.06, 0.0875, 0.04] },
+      { color: CALICO.ginger, size: [0.094, 0.09, 0.184], at: [0.06, 0.0875, 0.04] }
+    ],
+    ears: [CALICO.black, CALICO.ginger],
+    innerEar: '#eaa6a6',
+    eyes: '#c9d36a',
+    nose: '#e79a9a',
+    legs: [CALICO.white, CALICO.white, CALICO.white, CALICO.ginger],
+    tail: [CALICO.black, CALICO.ginger, CALICO.black, CALICO.black, CALICO.stripe]
+  },
+  {
+    scale: 0.92,
+    coat: TORBIE.brown,
+    white: '#ece6dc',
+    head: TORBIE.grey,
+    stripes: { color: TORBIE.stripe, rows: [-0.03, 0.04, 0.11, 0.18, 0.25, 0.32] },
+    bodyPatches: [
+      // Ginger brindling on the flank and haunch, a lighter dapple on the shoulders.
+      { color: TORBIE.ginger, size: [0.116, 0.1, 0.15], at: [0.058, 0.1, 0.1] },
+      { color: TORBIE.ginger, size: [0.116, 0.09, 0.11], at: [-0.058, 0.115, -0.01] },
+      { color: TORBIE.grey, size: [0.12, 0.022, 0.12], at: [0.02, 0.19, 0.25] }
+    ],
+    headPatches: [
+      { color: TORBIE.stripe, size: [0.018, 0.012, 0.12], at: [-0.04, 0.131, 0.05] },
+      { color: TORBIE.stripe, size: [0.018, 0.012, 0.12], at: [0, 0.131, 0.05] },
+      { color: TORBIE.stripe, size: [0.018, 0.012, 0.12], at: [0.04, 0.131, 0.05] },
+      { color: TORBIE.ginger, size: [0.06, 0.08, 0.12], at: [0.077, 0.03, 0.065] }
+    ],
+    ears: [TORBIE.brown, TORBIE.brown],
+    innerEar: '#d9a09a',
+    eyes: '#c8b65a',
+    nose: '#d98c8c',
+    legs: [TORBIE.brown, TORBIE.ginger, TORBIE.brown, TORBIE.brown],
+    tail: [TORBIE.brown, TORBIE.stripe, TORBIE.brown, TORBIE.ginger, TORBIE.stripe]
+  }
 ];
 
 export interface CatRig {
@@ -358,66 +677,70 @@ export interface CatRig {
 
 export function createCat(kit: SceneKit, style: CatStyle): CatRig {
   const root = new Group();
+  root.scale.setScalar(style.scale);
   const coat = kit.mat(style.coat);
-  const belly = kit.mat(style.belly);
+  const white = kit.mat(style.white);
+  const patch = (parent: Object3D, { color, size, at }: CatPatch) =>
+    kit.centered(parent, kit.mat(color), size, at);
 
   const body = group(root, 0, 0.15, -0.16);
   kit.centered(body, coat, [0.22, 0.19, 0.48], [0, 0.095, 0.16]);
-  kit.centered(body, belly, [0.16, 0.04, 0.3], [0, 0.0, 0.2], { cast: false });
+  kit.centered(body, white, [0.16, 0.04, 0.3], [0, 0.0, 0.2], { cast: false });
+  kit.centered(body, white, [0.15, 0.11, 0.03], [0, 0.075, 0.4], { cast: false });
+  for (const bodyPatch of style.bodyPatches) patch(body, bodyPatch);
   if (style.stripes) {
-    const stripes = kit.mat(style.stripes);
-    for (const z of [0.0, 0.1, 0.2]) {
-      kit.centered(body, stripes, [0.226, 0.06, 0.045], [0, 0.17, z]);
+    const stripes = kit.mat(style.stripes.color);
+    for (const z of style.stripes.rows) {
+      kit.centered(body, stripes, [0.228, 0.025, 0.03], [0, 0.185, z]);
     }
   }
 
-  const makeLeg = (x: number, z: number): Group => {
+  const makeLeg = (x: number, z: number, color: string): Group => {
     const leg = group(body, x, 0.02, z);
-    kit.centered(leg, coat, [0.065, 0.16, 0.065], [0, -0.08, 0]);
-    kit.centered(leg, belly, [0.07, 0.03, 0.08], [0, -0.155, 0.01], { cast: false });
+    kit.centered(leg, kit.mat(color), [0.065, 0.16, 0.065], [0, -0.08, 0]);
+    kit.centered(leg, white, [0.07, 0.035, 0.08], [0, -0.155, 0.01], { cast: false });
     return leg;
   };
-  const frontLegs = [makeLeg(-0.07, 0.32), makeLeg(0.07, 0.32)];
-  const backLegs = [makeLeg(-0.07, 0.02), makeLeg(0.07, 0.02)];
+  const [frontLeft, frontRight, backLeft, backRight] = style.legs;
+  const frontLegs = [makeLeg(-0.07, 0.32, frontLeft), makeLeg(0.07, 0.32, frontRight)];
+  const backLegs = [makeLeg(-0.07, 0.02, backLeft), makeLeg(0.07, 0.02, backRight)];
 
   const head = group(body, 0, 0.2, 0.42);
-  kit.centered(head, coat, [0.21, 0.18, 0.18], [0, 0.04, 0.04]);
-  kit.centered(head, belly, [0.11, 0.06, 0.05], [0, -0.01, 0.14]);
-  kit.centered(head, kit.mat('#e58b95'), [0.03, 0.02, 0.012], [0, 0.025, 0.166], { cast: false });
+  kit.centered(head, kit.mat(style.head), [0.21, 0.18, 0.18], [0, 0.04, 0.04]);
+  for (const headPatch of style.headPatches) patch(head, headPatch);
+  kit.centered(head, white, [0.11, 0.06, 0.05], [0, -0.01, 0.14]);
+  kit.centered(head, kit.mat(style.nose), [0.03, 0.02, 0.012], [0, 0.025, 0.166], { cast: false });
   const eyeMaterial = kit.mat(style.eyes);
   const eyes = [-0.052, 0.052].map((x) =>
-    kit.centered(head, eyeMaterial, [0.036, 0.032, 0.01], [x, 0.07, 0.132], { cast: false })
+    kit.centered(head, eyeMaterial, [0.036, 0.032, 0.01], [x, 0.07, 0.134], { cast: false })
   );
   const earGeometry = kit.geometry('cat-ear', () => new ConeGeometry(0.055, 0.09, 4));
-  for (const x of [-0.062, 0.062]) {
-    kit.mesh(head, earGeometry, coat, [x, 0.17, 0.02], { rotation: [0, Math.PI / 4, 0] });
+  [-0.062, 0.062].forEach((x, index) => {
+    kit.mesh(head, earGeometry, kit.mat(style.ears[index] ?? style.coat), [x, 0.17, 0.02], {
+      rotation: [0, Math.PI / 4, 0]
+    });
     kit
-      .mesh(head, earGeometry, kit.mat(style.ears), [x, 0.155, 0.034], {
+      .mesh(head, earGeometry, kit.mat(style.innerEar), [x, 0.155, 0.034], {
         rotation: [0, Math.PI / 4, 0],
         cast: false
       })
       .scale.setScalar(0.6);
-  }
+  });
 
   const tail: Group[] = [];
   let parent: Object3D = group(body, 0, 0.13, -0.08);
-  for (let index = 0; index < 5; index += 1) {
+  style.tail.forEach((color, index) => {
     const segment = group(parent, 0, 0, index === 0 ? 0 : -0.085);
-    kit.centered(
-      segment,
-      index === 4 && style.stripes ? kit.mat(style.stripes) : coat,
-      [0.05, 0.05, 0.09],
-      [0, 0, -0.04]
-    );
+    kit.centered(segment, kit.mat(color), [0.05, 0.05, 0.09], [0, 0, -0.04]);
     tail.push(segment);
     parent = segment;
-  }
+  });
 
   return { root, body, head, eyes, tail, frontLegs, backLegs };
 }
 
 function resetCat(rig: CatRig): void {
-  rig.root.position.y = 0;
+  rig.body.position.set(0, 0.15, -0.16);
   rig.body.rotation.set(0, 0, 0);
   rig.body.scale.set(1, 1, 1);
   rig.head.rotation.set(0, 0, 0);
@@ -430,9 +753,8 @@ function resetCat(rig: CatRig): void {
   for (const eye of rig.eyes) eye.scale.y = 1;
 }
 
-export function poseSleepingCat(rig: CatRig, time: number): void {
-  resetCat(rig);
-  rig.root.position.y = -0.135;
+/** Curled up asleep: legs tucked away, slow breathing, the occasional tail flick. */
+function poseSleeping(rig: CatRig, time: number): number {
   for (const leg of [...rig.frontLegs, ...rig.backLegs]) leg.visible = false;
   const breath = Math.sin(time * 1.4);
   rig.body.scale.set(1 + breath * 0.025, 1 + breath * 0.05, 0.88);
@@ -445,52 +767,109 @@ export function poseSleepingCat(rig: CatRig, time: number): void {
   const flick = time % 9 > 8.6 ? Math.sin((time % 9) * 30) * 0.2 : 0;
   const tip = rig.tail[4];
   if (tip) tip.rotation.y += flick;
+  // Nestled into the cushion of the bed.
+  return -0.295;
 }
 
-export function poseActiveCat(rig: CatRig, time: number): void {
-  resetCat(rig);
-  const pose = getPatrolPose(time, HOME_CAT_ROUTE);
-  rig.root.position.x = pose.x;
-  rig.root.position.z = pose.z;
-  rig.root.rotation.y = pose.heading;
+function poseWalking(rig: CatRig, actionTime: number): void {
+  const stride = actionTime * 9.5;
+  rig.frontLegs.forEach(
+    (leg, index) => (leg.rotation.x = Math.sin(stride + index * Math.PI) * 0.55)
+  );
+  rig.backLegs.forEach(
+    (leg, index) => (leg.rotation.x = Math.sin(stride + index * Math.PI + 1.6) * 0.55)
+  );
+  rig.body.position.y = 0.15 + Math.abs(Math.sin(stride)) * 0.012;
+  rig.head.rotation.x = Math.sin(stride * 2) * 0.04;
+  rig.tail.forEach((segment, index) => {
+    segment.rotation.x = index === 0 ? 0.95 : 0.12;
+    segment.rotation.y = Math.sin(stride * 0.5 - index * 0.6) * 0.12;
+  });
+}
 
-  if (pose.state === 'walk') {
-    const stride = pose.stateTime * 9.5;
-    rig.frontLegs.forEach(
-      (leg, index) => (leg.rotation.x = Math.sin(stride + index * Math.PI) * 0.55)
-    );
-    rig.backLegs.forEach(
-      (leg, index) => (leg.rotation.x = Math.sin(stride + index * Math.PI + 1.6) * 0.55)
-    );
-    rig.body.position.y = 0.15 + Math.abs(Math.sin(stride)) * 0.012;
-    rig.head.rotation.x = Math.sin(stride * 2) * 0.04;
-    rig.tail.forEach((segment, index) => {
-      segment.rotation.x = index === 0 ? 0.95 : 0.12;
-      segment.rotation.y = Math.sin(stride * 0.5 - index * 0.6) * 0.12;
-    });
-    return;
-  }
-
-  // Sitting: front lifted, haunches folded, tail swishing, head turning to the room.
-  const settle = Math.min(1, pose.stateTime / 0.35);
+/** Sitting: front lifted, haunches folded, tail swishing; `swipe` lifts a front paw. */
+function poseSitting(rig: CatRig, actionTime: number, swipe = 0, tailSpeed = 2.4): void {
+  const settle = Math.min(1, actionTime / 0.35);
   rig.body.position.y = 0.15 - 0.07 * settle;
   rig.body.rotation.x = -0.62 * settle;
-  rig.frontLegs.forEach((leg) => {
-    leg.rotation.x = 0.62 * settle;
-    leg.scale.y = 1 + 1.25 * settle;
+  rig.frontLegs.forEach((leg, index) => {
+    const raise = index === 1 ? swipe : 0;
+    leg.rotation.x = 0.62 * settle - 1.5 * raise;
+    leg.scale.y = 1 + 1.25 * settle - 0.6 * raise;
   });
   rig.backLegs.forEach((leg) => {
     leg.rotation.x = -1.3 * settle;
     leg.scale.y = 1 - 0.2 * settle;
   });
   rig.head.rotation.x = 0.55 * settle;
-  rig.head.rotation.y = Math.sin(pose.stateTime * 0.8) * 0.55 * settle;
+  rig.head.rotation.y = Math.sin(actionTime * 0.8) * 0.55 * settle;
   rig.tail.forEach((segment, index) => {
     segment.rotation.x = index === 0 ? 1.35 * settle : 0.05;
-    segment.rotation.y = Math.sin(pose.stateTime * 2.4 - index * 0.7) * 0.32;
+    segment.rotation.y = Math.sin(actionTime * tailSpeed - index * 0.7) * 0.32;
   });
-  const blink = pose.stateTime % 3.4 > 3.25;
+  const blink = actionTime % 3.4 > 3.25;
   for (const eye of rig.eyes) eye.scale.y = blink ? 0.2 : 1;
+}
+
+/** Swats at the wand toy in short bursts. */
+const pawSwipe = (actionTime: number, period: number): number =>
+  actionTime % period < period * 0.4 ? Math.max(0, Math.sin(actionTime * 9)) : 0;
+
+/** Poses a cat for one frame of its track. */
+export function poseCat(rig: CatRig, pose: TrackPose<CatAction>, time: number): void {
+  resetCat(rig);
+  rig.root.rotation.set(0, pose.heading, 0);
+  let offsetY = 0;
+
+  switch (pose.action) {
+    case 'sleep':
+      offsetY = poseSleeping(rig, time);
+      break;
+    case 'stretch': {
+      // Rises out of the curl, then a long play-bow stretch with the tail held high.
+      const rise = clamp01(pose.actionTime / 0.3);
+      offsetY = -0.295 * (1 - rise);
+      const bow = Math.sin(Math.PI * clamp01((pose.actionTime - 0.3) / 1.4));
+      rig.body.rotation.x = 0.32 * bow;
+      rig.frontLegs.forEach((leg) => (leg.rotation.x = -1.0 * bow));
+      rig.head.rotation.x = -0.3 * bow;
+      rig.tail.forEach((segment, index) => (segment.rotation.x = index === 0 ? 1.2 : 0.1));
+      for (const eye of rig.eyes) eye.scale.y = 0.25 + 0.75 * rise * (1 - bow * 0.6);
+      break;
+    }
+    case 'walk':
+      poseWalking(rig, pose.actionTime);
+      break;
+    case 'jump': {
+      // Nose up on take-off, forelegs reaching, nose down for the landing.
+      rig.body.rotation.x = -0.5 + pose.progress * 0.9;
+      rig.frontLegs.forEach((leg) => (leg.rotation.x = -0.9));
+      rig.backLegs.forEach((leg) => (leg.rotation.x = 0.9));
+      rig.tail.forEach((segment, index) => (segment.rotation.x = index === 0 ? 0.3 : 0.05));
+      break;
+    }
+    case 'stand':
+      rig.tail.forEach((segment, index) => {
+        segment.rotation.x = index === 0 ? 1.1 : 0.1;
+        segment.rotation.y = Math.sin(pose.actionTime * 2 - index * 0.6) * 0.2;
+      });
+      break;
+    case 'perch':
+      // On the cat tree, tracking the toy with fast tail swishes and quick swats.
+      poseSitting(rig, pose.actionTime, pawSwipe(pose.actionTime, 1.7), 5.5);
+      rig.head.rotation.x = 0.8 + Math.sin(pose.actionTime * 2.6) * 0.15;
+      rig.head.rotation.y = Math.sin(pose.actionTime * 1.9) * 0.3;
+      break;
+    case 'paw':
+      // On the floor beside Lucian: looks up at him and bats at his hand now and then.
+      poseSitting(rig, pose.actionTime, pawSwipe(pose.actionTime, 2.6), 1.6);
+      rig.head.rotation.x = 0.3 + Math.sin(pose.actionTime * 1.3) * 0.1;
+      break;
+    default:
+      poseSitting(rig, pose.actionTime);
+  }
+
+  rig.root.position.set(pose.x, pose.y + offsetY * rig.root.scale.y, pose.z);
 }
 
 /* -------------------------------------------------------------------------------------------- */
@@ -498,13 +877,15 @@ export function poseActiveCat(rig: CatRig, time: number): void {
 /* -------------------------------------------------------------------------------------------- */
 
 export const DESK_POSITION: Vec3 = [0.3, 0, -2.35];
-export const HERO_POSITION: Vec3 = [0.28, 0, -1.6];
+export const HERO_POSITION: Vec3 = [HERO_DESK_SPOT.x, 0, HERO_DESK_SPOT.z];
 
 export interface Workstation {
   root: Group;
   screen: PixelCanvas;
   screenGlow: Vec3;
   updateScreen(frame: ScreenFrame): void;
+  /** Lowers the desk top, monitor, and keyboard; 0 is standing height, 1 sitting height. */
+  setLift(amount: number): void;
 }
 
 export function createWorkstation(kit: SceneKit): Workstation {
@@ -514,38 +895,41 @@ export function createWorkstation(kit: SceneKit): Workstation {
   const top = kit.mat('#d9c3a0');
   const column = kit.mat('#bfc3ca');
 
-  // Electric standing desk: feet, telescoping columns, crossbar, and top.
+  // Electric standing desk: feet and outer columns stay put; everything above telescopes.
   for (const x of [-0.6, 0.6]) {
     kit.block(root, frame, [0.08, 0.05, 0.66], [x, 0, 0]);
     kit.block(root, frame, [0.11, 0.55, 0.09], [x, 0.05, -0.05]);
-    kit.block(root, column, [0.085, 0.42, 0.07], [x, 0.58, -0.05]);
   }
-  kit.block(root, frame, [1.24, 0.05, 0.06], [0, 0.9, -0.05]);
-  kit.block(root, top, [1.5, 0.05, 0.75], [0, 1.0, 0]);
-  const panel = kit.block(root, frame, [0.14, 0.03, 0.05], [0.55, 0.965, 0.33]);
+  const lift = group(root);
+  for (const x of [-0.6, 0.6]) {
+    kit.block(lift, column, [0.085, 0.42, 0.07], [x, 0.58, -0.05]);
+  }
+  kit.block(lift, frame, [1.24, 0.05, 0.06], [0, 0.9, -0.05]);
+  kit.block(lift, top, [1.5, 0.05, 0.75], [0, 1.0, 0]);
+  const panel = kit.block(lift, frame, [0.14, 0.03, 0.05], [0.55, 0.965, 0.33]);
   panel.castShadow = false;
-  kit.block(root, kit.glow('#6ee7a8'), [0.05, 0.012, 0.012], [0.53, 0.975, 0.356], { cast: false });
+  kit.block(lift, kit.glow('#6ee7a8'), [0.05, 0.012, 0.012], [0.53, 0.975, 0.356], { cast: false });
 
   // Monitor on a single stand.
-  kit.block(root, frame, [0.28, 0.02, 0.18], [0, 1.05, -0.2]);
-  kit.block(root, frame, [0.05, 0.28, 0.04], [0, 1.07, -0.24]);
-  kit.centered(root, frame, [0.92, 0.54, 0.04], [0, 1.47, -0.2]);
+  kit.block(lift, frame, [0.28, 0.02, 0.18], [0, 1.05, -0.2]);
+  kit.block(lift, frame, [0.05, 0.28, 0.04], [0, 1.07, -0.24]);
+  kit.centered(lift, frame, [0.92, 0.54, 0.04], [0, 1.47, -0.2]);
   const screen = kit.pixelCanvas(MONITOR_TEXTURE.width, MONITOR_TEXTURE.height);
   const screenMaterial = kit.own(new MeshBasicMaterial({ map: screen.texture, toneMapped: false }));
   const screenGeometry = kit.geometry('monitor-screen', () => new PlaneGeometry(0.86, 0.48));
-  kit.mesh(root, screenGeometry, screenMaterial, [0, 1.47, -0.177], {
+  kit.mesh(lift, screenGeometry, screenMaterial, [0, 1.47, -0.177], {
     cast: false,
     receive: false
   });
 
   // Keyboard with a row of key caps, and a mouse.
-  kit.block(root, kit.mat('#3a3e47'), [0.46, 0.022, 0.15], [-0.04, 1.05, 0.25]);
+  kit.block(lift, kit.mat('#3a3e47'), [0.46, 0.022, 0.15], [-0.04, 1.05, 0.25]);
   const keys = kit.mat('#596070');
   for (let row = 0; row < 3; row += 1) {
-    kit.block(root, keys, [0.42, 0.01, 0.025], [-0.04, 1.072, 0.2 + row * 0.04], { cast: false });
+    kit.block(lift, keys, [0.42, 0.01, 0.025], [-0.04, 1.072, 0.2 + row * 0.04], { cast: false });
   }
-  kit.block(root, kit.mat('#3a3e47'), [0.06, 0.025, 0.1], [0.32, 1.05, 0.27]);
-  kit.block(root, kit.mat('#2f3a52'), [0.7, 0.004, 0.3], [0.06, 1.05, 0.24], { cast: false });
+  kit.block(lift, kit.mat('#3a3e47'), [0.06, 0.025, 0.1], [0.32, 1.05, 0.27]);
+  kit.block(lift, kit.mat('#2f3a52'), [0.7, 0.004, 0.3], [0.06, 1.05, 0.24], { cast: false });
 
   const updateScreen = (state: ScreenFrame) => {
     drawMonitorScreen(screen.context, state);
@@ -557,7 +941,10 @@ export function createWorkstation(kit: SceneKit): Workstation {
     root,
     screen,
     screenGlow: [DESK_POSITION[0], 1.5, DESK_POSITION[2] + 0.35],
-    updateScreen
+    updateScreen,
+    setLift(amount: number) {
+      lift.position.y = -DESK_TRAVEL * amount;
+    }
   };
 }
 
@@ -572,6 +959,11 @@ export interface PracticalLight {
   distance: number;
 }
 
+export interface LocationRoutine {
+  hero: TrackPose<HeroAction>;
+  deskLift: number;
+}
+
 export interface LocationScene {
   id: WorkspaceLocation;
   root: Group;
@@ -579,6 +971,8 @@ export interface LocationScene {
   /** Props in build order; each animates individually during a location change. */
   props: Object3D[];
   practicals: PracticalLight[];
+  /** Where Lucian is and what he is doing in this room, plus the desk height. */
+  routine(time: number): LocationRoutine;
   update(time: number): void;
   applyTheme(theme: WorkspaceTheme): void;
   updateScreens(frame: ScreenFrame): void;
@@ -745,7 +1139,15 @@ function createHome(kit: SceneKit): LocationScene {
   const catTree = prop(root, props, -2.45, 0, 1.75);
   createCatTree(kit, catTree);
 
-  const lamp = prop(root, props, DESK_POSITION[0] - 0.58, 1.05, DESK_POSITION[2] - 0.15);
+  // Items on the standing desk sit in inner groups that follow the desk top up and down.
+  const deskItems: Group[] = [];
+  const deskProp = (x: number, z: number): Group => {
+    const item = group(prop(root, props, DESK_POSITION[0] + x, 1.05, DESK_POSITION[2] + z));
+    deskItems.push(item);
+    return item;
+  };
+
+  const lamp = deskProp(-0.58, -0.15);
   const lampMetal = kit.mat('#30343c');
   kit.block(lamp, lampMetal, [0.14, 0.02, 0.14], [0, 0, 0]);
   kit.block(lamp, lampMetal, [0.025, 0.36, 0.025], [0, 0.02, 0], { rotation: [0, 0, 0.2] });
@@ -755,11 +1157,11 @@ function createHome(kit: SceneKit): LocationScene {
   const lampBulb = kit.glow('#ffe6b0');
   kit.block(lamp, lampBulb, [0.05, 0.04, 0.05], [0.1, 0.42, 0.22], { cast: false });
 
-  const mug = prop(root, props, DESK_POSITION[0] + 0.52, 1.05, DESK_POSITION[2] - 0.05);
+  const mug = deskProp(0.52, -0.05);
   const mugGeometry = kit.geometry('mug', () => new CylinderGeometry(0.045, 0.045, 0.1, 6));
   kit.mesh(mug, mugGeometry, kit.mat('#4d55d7'), [0, 0.05, 0]);
   kit.block(mug, kit.mat('#4d55d7'), [0.02, 0.05, 0.03], [0.055, 0.025, 0]);
-  const succulent = prop(root, props, DESK_POSITION[0] + 0.62, 1.05, DESK_POSITION[2] - 0.25);
+  const succulent = deskProp(0.62, -0.25);
   kit.block(succulent, kit.mat('#c46f48'), [0.1, 0.08, 0.1], [0, 0, 0]);
   kit.mesh(
     succulent,
@@ -777,15 +1179,18 @@ function createHome(kit: SceneKit): LocationScene {
   kit.mesh(catBed, bedGeometry, kit.mat('#a7b7d8'), [0, 0.07, 0]);
   kit.mesh(catBed, cushionGeometry, kit.mat('#e8e2f2'), [0, 0.13, 0], { cast: false });
 
+  // Desk chair, parked behind Lucian; it rolls in when he lowers the desk to sit.
+  const chairPark = prop(root, props, HOME_SPOTS.chairParked.x, 0, HOME_SPOTS.chairParked.z);
+  const chair = group(chairPark);
+  chair.rotation.y = Math.PI;
+  createOfficeChair(kit, chair, { frame: '#2b2e35', fabric: '#3b4a6b' });
+
+  // Both cats move in room coordinates, so each lives in a prop at the room's origin.
   const [sleepyStyle, curiousStyle] = CAT_STYLES;
   const sleepy = createCat(kit, sleepyStyle);
-  sleepy.root.position.set(0, 0.29, 0.02);
-  sleepy.root.rotation.y = 2.3;
-  catBed.add(sleepy.root);
-
+  prop(root, props).add(sleepy.root);
   const curious = createCat(kit, curiousStyle);
-  const curiousHolder = prop(root, props);
-  curiousHolder.add(curious.root);
+  prop(root, props).add(curious.root);
 
   const applyTheme = (theme: WorkspaceTheme) => {
     glass.map = view[theme].texture;
@@ -815,18 +1220,30 @@ function createHome(kit: SceneKit): LocationScene {
         distance: 4
       }
     ],
+    routine(time: number) {
+      const { hero, deskLift } = getHomeRoutine(time);
+      return { hero, deskLift };
+    },
     update(time: number) {
-      poseSleepingCat(sleepy, time);
-      poseActiveCat(curious, time + 3);
+      const frame = getHomeRoutine(time);
+      for (const item of deskItems) item.position.y = -DESK_TRAVEL * frame.deskLift;
+      chair.position.z = frame.chair.z - HOME_SPOTS.chairParked.z;
+      chair.rotation.y = Math.PI + Math.sin(time * 0.7) * 0.04 * getSeatAmount(frame.hero);
+      poseCat(sleepy, frame.sleepyCat, time);
+      poseCat(curious, frame.curiousCat, time);
     },
     applyTheme,
     updateScreens() {}
   };
 }
 
-function createOfficeChair(kit: SceneKit, parent: Object3D): void {
-  const dark = kit.mat('#2b2e35');
-  const fabric = kit.mat('#3c4250');
+function createOfficeChair(
+  kit: SceneKit,
+  parent: Object3D,
+  colors = { frame: '#2b2e35', fabric: '#3c4250' }
+): void {
+  const dark = kit.mat(colors.frame);
+  const fabric = kit.mat(colors.fabric);
   for (let index = 0; index < 5; index += 1) {
     const leg = kit.block(parent, dark, [0.05, 0.04, 0.3], [0, 0.03, 0]);
     leg.rotation.y = (index / 5) * Math.PI * 2;
@@ -835,6 +1252,184 @@ function createOfficeChair(kit: SceneKit, parent: Object3D): void {
   kit.block(parent, dark, [0.05, 0.36, 0.05], [0, 0.06, 0]);
   kit.block(parent, fabric, [0.48, 0.07, 0.46], [0, 0.42, 0.02]);
   kit.block(parent, fabric, [0.44, 0.52, 0.07], [0, 0.55, -0.22], { rotation: [-0.1, 0, 0] });
+}
+
+/** Centre of the radar test bench, against the left-hand wall. */
+const LAB_BENCH_POSITION: Vec3 = [-2.66, 0, 1.0];
+
+interface HardwareLab {
+  update(frame: LabFrame, time: number): void;
+}
+
+/**
+ * Radar hardware test bench. The unit under test sits on an ESD mat, powered by a bench supply
+ * and fed a simulated echo by an RF signal generator, both on a wall shelf; a monitor shows the
+ * radar's display. Local +x faces the room, where Lucian stands.
+ */
+function createHardwareLab(kit: SceneKit, parent: Group): HardwareLab {
+  const surface = 0.928;
+  const steel = kit.mat('#5b616c');
+  const worktop = kit.mat('#c9ced6');
+  const casing = kit.mat('#3a3e47');
+  const screenOf = (canvas: PixelCanvas) =>
+    kit.own(new MeshBasicMaterial({ map: canvas.texture, toneMapped: false }));
+  /** A flat display on the +x face of an instrument. */
+  const display = (
+    target: Object3D,
+    canvas: PixelCanvas,
+    key: string,
+    size: readonly [number, number],
+    at: Vec3
+  ) =>
+    kit.mesh(
+      target,
+      kit.geometry(key, () => new PlaneGeometry(...size)),
+      screenOf(canvas),
+      at,
+      {
+        rotation: [0, Math.PI / 2, 0],
+        cast: false,
+        receive: false
+      }
+    );
+
+  // Steel lab bench with an ESD mat, a lower shelf, and spare hardware underneath.
+  for (const x of [-0.27, 0.27]) {
+    for (const z of [-0.8, 0.8]) kit.block(parent, steel, [0.05, 0.87, 0.05], [x, 0, z]);
+  }
+  kit.block(parent, worktop, [0.62, 0.05, 1.7], [0, 0.87, 0]);
+  kit.block(parent, kit.mat('#3f6e86'), [0.5, 0.008, 1.5], [0.02, 0.92, 0], { cast: false });
+  kit.block(parent, kit.mat('#9aa1ad'), [0.56, 0.03, 1.6], [0, 0.18, 0]);
+  kit.block(parent, casing, [0.3, 0.18, 0.4], [0, 0.21, -0.4]);
+  kit.block(parent, kit.mat('#b08a5a'), [0.3, 0.24, 0.32], [0, 0.21, 0.4]);
+
+  // Wall shelf on two uprights for the instruments.
+  for (const z of [-0.78, 0.78]) kit.block(parent, steel, [0.04, 1.0, 0.04], [-0.27, 0.92, z]);
+  kit.block(parent, worktop, [0.26, 0.04, 1.6], [-0.17, 1.36, 0]);
+  const shelfTop = 1.4;
+
+  // Bench power supply, wired to the radar with red and black leads.
+  const supply = group(parent, -0.17, shelfTop, -0.45);
+  kit.block(supply, kit.mat('#5f6b7a'), [0.22, 0.16, 0.28], [0, 0, 0]);
+  const supplyScreen = kit.pixelCanvas(POWER_SUPPLY_TEXTURE.width, POWER_SUPPLY_TEXTURE.height);
+  display(supply, supplyScreen, 'supply-screen', [0.14, 0.08], [0.111, 0.1, -0.04]);
+  const supplyLight = kit.glow('#3b2f1a');
+  kit.block(supply, supplyLight, [0.01, 0.02, 0.02], [0.112, 0.03, -0.1], { cast: false });
+  kit.block(supply, kit.mat('#d0452f'), [0.02, 0.025, 0.025], [0.115, 0.05, 0.07]);
+  kit.block(supply, kit.mat('#1f2226'), [0.02, 0.025, 0.025], [0.115, 0.05, 0.11]);
+
+  // RF signal generator injecting a simulated target echo over a blue coax cable.
+  const generator = group(parent, -0.17, shelfTop, 0.12);
+  kit.block(generator, kit.mat('#e3e6eb'), [0.24, 0.15, 0.42], [0, 0, 0]);
+  const generatorScreen = kit.pixelCanvas(
+    SIGNAL_GENERATOR_TEXTURE.width,
+    SIGNAL_GENERATOR_TEXTURE.height
+  );
+  display(generator, generatorScreen, 'generator-screen', [0.16, 0.075], [0.121, 0.08, -0.09]);
+  kit.mesh(
+    generator,
+    kit.geometry('generator-knob', () => new CylinderGeometry(0.03, 0.03, 0.02, 8)),
+    casing,
+    [0.13, 0.08, 0.1],
+    { rotation: [0, 0, Math.PI / 2] }
+  );
+  const rfLight = kit.glow('#3b2f1a');
+  kit.block(generator, rfLight, [0.01, 0.02, 0.025], [0.122, 0.02, 0.15], { cast: false });
+
+  // The radar unit under test: a finned housing with a patch-array antenna facing the room.
+  const radar = group(parent, -0.04, surface, -0.1);
+  kit.block(radar, kit.mat('#6b7280'), [0.3, 0.14, 0.34], [0, 0, 0]);
+  for (let fin = 0; fin < 5; fin += 1) {
+    kit.block(radar, kit.mat('#4b515c'), [0.26, 0.04, 0.014], [-0.01, 0.14, -0.13 + fin * 0.065]);
+  }
+  const radarLight = kit.glow('#3b2f1a');
+  kit.block(radar, radarLight, [0.01, 0.025, 0.025], [0.151, 0.08, 0.12], { cast: false });
+  const antenna = group(radar, 0.1, 0.14, 0);
+  antenna.rotation.z = 0.2;
+  kit.block(antenna, kit.mat('#e9e4d6'), [0.035, 0.3, 0.32], [0, 0, 0]);
+  const array = kit.pixelCanvas(12, 12, (context) => drawAntennaArray(context, 12, 12));
+  kit.mesh(
+    antenna,
+    kit.geometry('antenna-array', () => new PlaneGeometry(0.29, 0.27)),
+    kit.own(new MeshLambertMaterial({ map: array.texture })),
+    [0.019, 0.15, 0],
+    { rotation: [0, Math.PI / 2, 0], cast: false }
+  );
+
+  // Leads from the shelf down to the radar.
+  for (const [z, color] of [
+    [-0.34, '#d0452f'],
+    [-0.31, '#1f2226'],
+    [0.06, '#3a62d9']
+  ] as const) {
+    const cable = kit.mat(color);
+    kit.block(parent, cable, [0.014, shelfTop - surface, 0.014], [-0.03, surface, z], {
+      cast: false
+    });
+    const toRadar = z < 0 ? -0.27 - z : 0.07 - z;
+    kit.block(
+      parent,
+      cable,
+      [0.014, 0.014, Math.abs(toRadar) + 0.02],
+      [-0.03, surface, z + toRadar / 2],
+      {
+        cast: false
+      }
+    );
+  }
+
+  // Monitor showing the radar's display, turned a little towards the room, and a keyboard.
+  const monitor = group(parent, -0.12, surface, 0.52);
+  monitor.rotation.y = -0.3;
+  kit.block(monitor, casing, [0.14, 0.02, 0.16], [0, 0, 0]);
+  kit.block(monitor, casing, [0.03, 0.18, 0.04], [-0.02, 0.02, 0]);
+  kit.centered(monitor, casing, [0.03, 0.3, 0.46], [0, 0.32, 0]);
+  const consoleScreen = kit.pixelCanvas(RADAR_CONSOLE_TEXTURE.width, RADAR_CONSOLE_TEXTURE.height);
+  display(monitor, consoleScreen, 'radar-console', [0.42, 0.27], [0.016, 0.32, 0]);
+  const keyboard = group(parent, 0.14, surface, 0.5);
+  keyboard.rotation.y = -0.3;
+  kit.block(keyboard, casing, [0.13, 0.02, 0.34], [0, 0, 0]);
+  kit.block(parent, kit.mat('#e0b34a'), [0.1, 0.03, 0.15], [0.16, surface, -0.55]);
+
+  let keys = { supply: '', generator: '', console: '' };
+  return {
+    update(frame: LabFrame, time: number) {
+      const supplyKey = `${frame.volts.toFixed(1)}:${frame.amps.toFixed(2)}`;
+      if (supplyKey !== keys.supply) {
+        drawPowerSupply(supplyScreen.context, frame.volts, frame.amps);
+        supplyScreen.texture.needsUpdate = true;
+      }
+      const generatorKey = String(frame.rf);
+      if (generatorKey !== keys.generator) {
+        drawSignalGenerator(generatorScreen.context, frame.rf);
+        generatorScreen.texture.needsUpdate = true;
+      }
+      const powered = frame.volts > 0;
+      const consoleKey = powered
+        ? `${frame.target}:${frame.status}:${Math.floor(time * 12)}`
+        : 'off';
+      if (consoleKey !== keys.console) {
+        drawRadarConsole(
+          consoleScreen.context,
+          { powered, target: frame.target, status: frame.status },
+          time
+        );
+        consoleScreen.texture.needsUpdate = true;
+      }
+      keys = { supply: supplyKey, generator: generatorKey, console: consoleKey };
+
+      supplyLight.color.set(powered ? '#6ee7a8' : '#3b2f1a');
+      rfLight.color.set(frame.rf ? '#ffb84d' : '#3b2f1a');
+      const blink = Math.floor(time * 3) % 2 === 0;
+      radarLight.color.set(
+        frame.status === 'pass'
+          ? '#6ee7a8'
+          : frame.status === 'testing' && blink
+            ? '#ffb84d'
+            : '#3b2f1a'
+      );
+    }
+  };
 }
 
 function createOffice(kit: SceneKit): LocationScene {
@@ -864,21 +1459,11 @@ function createOffice(kit: SceneKit): LocationScene {
   kit.block(windows, mullion, [6.1, 0.05, 0.1], [-0.1, 0.7, 0], { cast: false });
   kit.block(windows, mullion, [6.1, 0.05, 0.1], [-0.1, 2.54, 0], { cast: false });
 
-  // Whiteboard and clock on the side wall.
-  const board = prop(root, props, -2.97, 0, 1.05);
-  kit.block(board, kit.mat('#b8bec8'), [0.04, 1.06, 1.76], [0.01, 0.98, 0], { cast: false });
-  const boardArt = kit.pixelCanvas(96, 56, (context) => drawWhiteboard(context, 96, 56));
-  const boardGeometry = kit.geometry('whiteboard', () => new PlaneGeometry(1.68, 0.98));
-  kit.mesh(
-    board,
-    boardGeometry,
-    kit.own(new MeshLambertMaterial({ map: boardArt.texture })),
-    [0.035, 1.51, 0],
-    { rotation: [0, Math.PI / 2, 0], cast: false }
+  // Radar hardware test bench on the side wall, below the clock.
+  const lab = createHardwareLab(
+    kit,
+    prop(root, props, LAB_BENCH_POSITION[0], 0, LAB_BENCH_POSITION[2])
   );
-  kit.block(board, kit.mat('#9aa1ad'), [0.1, 0.03, 1.5], [0.06, 0.96, 0]);
-  kit.block(board, kit.mat('#d0452f'), [0.03, 0.025, 0.12], [0.08, 0.99, 0.3]);
-  kit.block(board, kit.mat('#3a62d9'), [0.03, 0.025, 0.12], [0.08, 0.99, 0.48]);
 
   const clock = prop(root, props, -2.97, 2.25, -0.2);
   const clockGeometry = kit.geometry('clock', () => new CylinderGeometry(0.18, 0.18, 0.04, 8));
@@ -989,10 +1574,11 @@ function createOffice(kit: SceneKit): LocationScene {
   kit.mesh(meeting, tableTop, kit.mat('#e8e4dc'), [0, 0.74, 0]);
   kit.mesh(meeting, tableStem, kit.mat('#5b616c'), [0, 0.37, 0]);
   kit.block(meeting, kit.mat('#5b616c'), [0.4, 0.03, 0.4], [0, 0, 0]);
+  // The near stool, facing the room, is where Lucian sits down for lunch.
   for (const [x, z, color] of [
     [-0.72, 0.1, '#e0b34a'],
     [0.55, 0.5, '#4d55d7'],
-    [0.2, -0.75, '#3d8f7a']
+    [0, -0.75, '#3d8f7a']
   ] as const) {
     kit.mesh(meeting, stoolTop, kit.mat(color), [x, 0.46, z]);
     kit.mesh(meeting, tableStem, kit.mat('#5b616c'), [x, 0.22, z]).scale.y = 0.62;
@@ -1007,6 +1593,26 @@ function createOffice(kit: SceneKit): LocationScene {
     kit.mat('#f4efe6'),
     [0.18, 0.83, -0.12]
   );
+  // Lunch: a salad bowl in front of the lunch stool.
+  kit.mesh(
+    meeting,
+    kit.geometry('lunch-bowl', () => new CylinderGeometry(0.1, 0.065, 0.07, 8)),
+    kit.mat('#f4efe6'),
+    [-0.02, 0.8, -0.3]
+  );
+  kit.mesh(
+    meeting,
+    kit.geometry('lunch-salad', () => new CylinderGeometry(0.085, 0.085, 0.02, 8)),
+    kit.mat('#7fb069'),
+    [-0.02, 0.83, -0.3],
+    { cast: false }
+  );
+  for (const [x, z] of [
+    [-0.05, -0.32],
+    [0.02, -0.27]
+  ] as const) {
+    kit.block(meeting, kit.mat('#e4572e'), [0.03, 0.02, 0.03], [x, 0.835, z], { cast: false });
+  }
   const tinyPlant = group(meeting, 0.05, 0.765, 0.22);
   tinyPlant.scale.setScalar(0.4);
   createPlant(kit, tinyPlant, 0.95, '#6aa85f', '#e2ddd3');
@@ -1041,9 +1647,14 @@ function createOffice(kit: SceneKit): LocationScene {
         distance: 5
       }
     ],
+    routine(time: number) {
+      const { hero, deskLift } = getOfficeRoutine(time);
+      return { hero, deskLift };
+    },
     update(time: number) {
       animatePerson(colleague, time, 2.1);
       minuteHand.rotation.x = -(time / 60) * Math.PI * 2;
+      lab.update(getOfficeRoutine(time).lab, time);
     },
     applyTheme(theme: WorkspaceTheme) {
       glass.map = skyline[theme].texture;

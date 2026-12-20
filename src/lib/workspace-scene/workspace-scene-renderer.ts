@@ -18,16 +18,17 @@ import {
   type Object3D
 } from 'three';
 import {
-  HERO_POSITION,
   LUCIAN_STYLE,
   SceneKit,
-  animatePerson,
+  createHeroItems,
   createLocation,
   createPerson,
   createWorkstation,
+  poseHero,
   restylePerson,
   type LocationScene
 } from './models';
+import { DESK_TRAVEL } from './routines';
 import {
   WORKSPACE_STILL_TIME,
   getPixelResolution,
@@ -155,9 +156,9 @@ export function createWorkspaceScene(options: WorkspaceSceneOptions): WorkspaceS
   scene.add(workstation.root);
   monitorGlow.position.set(...workstation.screenGlow);
 
+  // Lucian persists across rooms; each room's routine decides where he is and what he does.
   const hero = createPerson(kit, LUCIAN_STYLE[options.location], 'standing');
-  hero.root.position.set(...HERO_POSITION);
-  hero.root.rotation.y = Math.PI;
+  const heroItems = createHeroItems(kit, hero);
   scene.add(hero.root);
 
   /* Locations ----------------------------------------------------------------------------- */
@@ -257,7 +258,10 @@ export function createWorkspaceScene(options: WorkspaceSceneOptions): WorkspaceS
 
   const animate = (time: number) => {
     const displayed = transition && !transition.swapped ? transition.from : current;
-    animatePerson(hero, time, 0.4, HERO_GLANCE[displayed.id]);
+    const routine = displayed.routine(time);
+    poseHero(hero, heroItems, routine.hero, time, HERO_GLANCE[displayed.id]);
+    workstation.setLift(routine.deskLift);
+    monitorGlow.position.y = workstation.screenGlow[1] - DESK_TRAVEL * routine.deskLift;
     for (const location of Object.values(locations)) {
       if (location.root.visible) location.update(time);
     }

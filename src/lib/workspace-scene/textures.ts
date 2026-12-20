@@ -232,52 +232,6 @@ export function drawLaptopScreen(ctx: Context, frame: ScreenFrame): void {
   for (let row = 0; row < 3; row += 1) ctx.fillRect(4, 30 + row * 3, 40 - row * 9, 1);
 }
 
-export function drawWhiteboard(ctx: Context, width: number, height: number): void {
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#fbfbf7';
-  ctx.fillRect(0, 0, width, height);
-
-  const box = (x: number, y: number, w: number, h: number, color: string) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, 1);
-    ctx.fillRect(x, y + h - 1, w, 1);
-    ctx.fillRect(x, y, 1, h);
-    ctx.fillRect(x + w - 1, y, 1, h);
-  };
-  const arrow = (x: number, y: number, length: number, color: string) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, length, 1);
-    ctx.fillRect(x + length - 2, y - 1, 1, 3);
-  };
-
-  // Given → When → Then, followed by a green check.
-  box(4, 8, 18, 11, '#3a62d9');
-  box(30, 8, 18, 11, '#3a62d9');
-  box(56, 8, 18, 11, '#3a62d9');
-  arrow(22, 13, 8, '#4a4f5c');
-  arrow(48, 13, 8, '#4a4f5c');
-  ctx.fillStyle = '#4a4f5c';
-  for (const x of [7, 33, 59]) ctx.fillRect(x, 13, 12, 1);
-  ctx.fillStyle = '#2f9e66';
-  ctx.fillRect(80, 14, 2, 2);
-  ctx.fillRect(82, 16, 2, 2);
-  ctx.fillRect(84, 10, 2, 6);
-
-  // A latency curve sketch and a few notes.
-  ctx.fillStyle = '#d0452f';
-  const curve = [30, 29, 27, 26, 26, 24, 22, 21, 21, 20, 19, 19, 18];
-  curve.forEach((y, index) => ctx.fillRect(8 + index * 4, y + 6, 4, 1));
-  ctx.fillStyle = '#4a4f5c';
-  ctx.fillRect(6, 24, 1, 16);
-  ctx.fillRect(6, 39, 56, 1);
-  ctx.fillStyle = '#7a7f8c';
-  for (let row = 0; row < 4; row += 1) ctx.fillRect(68, 26 + row * 4, 22 - (row % 2) * 7, 1);
-  ctx.fillStyle = '#f2c94c';
-  ctx.fillRect(width - 14, height - 14, 9, 9);
-  ctx.fillStyle = '#ef8ab0';
-  ctx.fillRect(width - 26, height - 12, 9, 9);
-}
-
 export function drawHomeWindowView(
   ctx: Context,
   width: number,
@@ -442,5 +396,161 @@ export function drawPoster(ctx: Context, width: number, height: number): void {
   for (let x = 3; x < width; x += 1) {
     const peak = Math.abs(((x + 4) % 10) - 5);
     ctx.fillRect(x, height - 5 - (5 - peak) / 2, 1, 5 + (5 - peak) / 2);
+  }
+}
+
+/* -------------------------------------------------------------------------------------------- */
+/* Hardware lab instruments                                                                      */
+/* -------------------------------------------------------------------------------------------- */
+
+/** 3×5 pixel glyphs, one row per string, for instrument readouts. */
+const GLYPHS: Record<string, readonly string[]> = {
+  '0': ['111', '101', '101', '101', '111'],
+  '1': ['010', '110', '010', '010', '111'],
+  '2': ['111', '001', '111', '100', '111'],
+  '3': ['111', '001', '111', '001', '111'],
+  '4': ['101', '101', '111', '001', '001'],
+  '5': ['111', '100', '111', '001', '111'],
+  '6': ['111', '100', '111', '101', '111'],
+  '7': ['111', '001', '001', '010', '010'],
+  '8': ['111', '101', '111', '101', '111'],
+  '9': ['111', '101', '111', '001', '111'],
+  '.': ['000', '000', '000', '000', '010'],
+  '-': ['000', '000', '111', '000', '000'],
+  ' ': ['000', '000', '000', '000', '000'],
+  A: ['010', '101', '111', '101', '101'],
+  B: ['110', '101', '110', '101', '110'],
+  D: ['110', '101', '101', '101', '110'],
+  E: ['111', '100', '110', '100', '111'],
+  F: ['111', '100', '110', '100', '100'],
+  G: ['111', '100', '101', '101', '111'],
+  H: ['101', '101', '111', '101', '101'],
+  M: ['101', '111', '111', '101', '101'],
+  N: ['110', '101', '101', '101', '101'],
+  O: ['111', '101', '101', '101', '111'],
+  P: ['110', '101', '110', '100', '100'],
+  R: ['110', '101', '110', '101', '101'],
+  S: ['111', '100', '111', '001', '111'],
+  T: ['111', '010', '010', '010', '010'],
+  V: ['101', '101', '101', '101', '010'],
+  Y: ['101', '101', '010', '010', '010'],
+  Z: ['111', '001', '010', '100', '111']
+};
+
+/** Draws text in the 3×5 pixel font, four pixels per character. */
+export function drawPixelText(ctx: Context, text: string, x: number, y: number, color: string) {
+  ctx.fillStyle = color;
+  [...text.toUpperCase()].forEach((character, index) => {
+    const glyph = GLYPHS[character] ?? GLYPHS[' '];
+    glyph?.forEach((row, rowIndex) => {
+      [...row].forEach((bit, column) => {
+        if (bit === '1') ctx.fillRect(x + index * 4 + column, y + rowIndex, 1, 1);
+      });
+    });
+  });
+}
+
+export const POWER_SUPPLY_TEXTURE = { width: 24, height: 14 } as const;
+
+/** Bench power supply: output voltage and current, or dark when the output is off. */
+export function drawPowerSupply(ctx: Context, volts: number, amps: number): void {
+  const { width, height } = POWER_SUPPLY_TEXTURE;
+  ctx.fillStyle = '#0c0f0d';
+  ctx.fillRect(0, 0, width, height);
+  if (volts <= 0) {
+    drawPixelText(ctx, ' OFF', 2, 5, '#4a2a26');
+    return;
+  }
+  drawPixelText(ctx, `${volts.toFixed(1).padStart(4, ' ')}V`, 2, 1, '#ff6a4d');
+  drawPixelText(ctx, `${amps.toFixed(2)}A`, 2, 8, '#6ef2a8');
+}
+
+export const SIGNAL_GENERATOR_TEXTURE = { width: 30, height: 14 } as const;
+
+/** RF signal generator: X-band carrier frequency and whether its output is enabled. */
+export function drawSignalGenerator(ctx: Context, rf: boolean): void {
+  const { width, height } = SIGNAL_GENERATOR_TEXTURE;
+  ctx.fillStyle = '#0b1220';
+  ctx.fillRect(0, 0, width, height);
+  drawPixelText(ctx, '9.40GHZ', 1, 1, '#9fd3ff');
+  drawPixelText(ctx, rf ? 'RF ON' : 'RF OFF', 1, 8, rf ? '#ffb84d' : '#3d4a5e');
+}
+
+export const RADAR_CONSOLE_TEXTURE = { width: 48, height: 32 } as const;
+
+export interface RadarConsoleState {
+  powered: boolean;
+  target: boolean;
+  status: 'off' | 'testing' | 'pass';
+}
+
+/**
+ * Bench monitor connected to the radar under test: a plan-position display with a rotating
+ * sweep, a blip for the echo injected by the RF generator, and the self-test verdict.
+ */
+export function drawRadarConsole(ctx: Context, state: RadarConsoleState, time: number): void {
+  const { width, height } = RADAR_CONSOLE_TEXTURE;
+  ctx.fillStyle = '#04110c';
+  ctx.fillRect(0, 0, width, height);
+  const cx = 15;
+  const cy = 16;
+  const radius = 13;
+
+  const plot = (angle: number, distance: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(
+      Math.round(cx + Math.cos(angle) * distance),
+      Math.round(cy + Math.sin(angle) * distance),
+      1,
+      1
+    );
+  };
+  for (let step = 0; step < 64; step += 1) {
+    const angle = (step / 64) * Math.PI * 2;
+    plot(angle, radius, state.powered ? '#1f6b46' : '#12271d');
+    if (step % 2 === 0) plot(angle, radius * 0.55, state.powered ? '#164d33' : '#0d1d16');
+  }
+
+  if (!state.powered) {
+    drawPixelText(ctx, 'STBY', 30, 13, '#2a4a3a');
+    return;
+  }
+
+  const sweep = (time * 2.4) % (Math.PI * 2);
+  for (let trail = 0; trail < 6; trail += 1) {
+    const angle = sweep - trail * 0.09;
+    const color = trail === 0 ? '#8cffc0' : trail < 3 ? '#3fbf7f' : '#1f6b46';
+    for (let distance = 1; distance < radius; distance += 1) plot(angle, distance, color);
+  }
+
+  if (state.target) {
+    // The blip brightens as the sweep passes over it, then fades.
+    const targetAngle = -0.9;
+    const since = (((sweep - targetAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const color = since < 1.2 ? '#ffe28a' : since < 3 ? '#c9a13f' : '#6b5524';
+    ctx.fillStyle = color;
+    ctx.fillRect(
+      Math.round(cx + Math.cos(targetAngle) * 8) - 1,
+      Math.round(cy + Math.sin(targetAngle) * 8) - 1,
+      2,
+      2
+    );
+  }
+
+  drawPixelText(ctx, 'TGT', 31, 3, '#3fbf7f');
+  drawPixelText(ctx, state.target ? ' 1' : ' 0', 31, 10, state.target ? '#ffe28a' : '#3fbf7f');
+  const pass = state.status === 'pass';
+  ctx.fillStyle = pass ? '#1f8a52' : '#7a4a1a';
+  ctx.fillRect(29, 21, 18, 9);
+  drawPixelText(ctx, pass ? 'PASS' : 'TEST', 30, 23, pass ? '#d9ffe9' : '#ffd08a');
+}
+
+/** Face of the radar's antenna: a grid of gold patch elements on an off-white radome. */
+export function drawAntennaArray(ctx: Context, width: number, height: number): void {
+  ctx.fillStyle = '#e9e4d6';
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#c9a13f';
+  for (let y = 1; y < height - 1; y += 3) {
+    for (let x = 1; x < width - 1; x += 3) ctx.fillRect(x, y, 2, 2);
   }
 }

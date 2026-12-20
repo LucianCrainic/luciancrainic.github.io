@@ -1,5 +1,22 @@
 import {
-  HOME_CAT_ROUTE,
+  DESK_TRAVEL,
+  HERO_DESK_SPOT,
+  HOME_CURIOUS_CAT_TRACK,
+  HOME_HERO_TRACK,
+  HOME_SLEEPY_CAT_TRACK,
+  HOME_SPOTS,
+  LAB_SUPPLY_VOLTS,
+  LAB_TIMING,
+  OFFICE_HERO_TRACK,
+  OFFICE_SPOTS,
+  createTrack,
+  getHomeRoutine,
+  getLabFrame,
+  getOfficeRoutine,
+  getPlayCrouch,
+  getTrackPose
+} from '@/lib/workspace-scene/routines';
+import {
   PIXEL_TARGET_WIDTH,
   SCREEN_CODE_LINE_COUNT,
   SCREEN_TEST_COUNT,
@@ -9,13 +26,11 @@ import {
   WORKSPACE_LOCATION_COPY,
   WORKSPACE_STILL_TIME,
   createSeededRandom,
-  getPatrolPose,
   getPixelResolution,
   getScreenFrame,
   getTransitionFrame,
   otherWorkspaceLocation,
   parseWorkspaceLocation,
-  patrolLoopDuration,
   runWorkspaceCommand,
   screenLoopDuration,
   transitionDuration
@@ -125,32 +140,172 @@ describe('location transition', () => {
   });
 });
 
-describe('cat patrol', () => {
-  it('is periodic and continuous', () => {
-    const loop = patrolLoopDuration(HOME_CAT_ROUTE);
-    const first = getPatrolPose(2, HOME_CAT_ROUTE);
-    const repeated = getPatrolPose(2 + loop, HOME_CAT_ROUTE);
-    expect(repeated.x).toBeCloseTo(first.x, 6);
-    expect(repeated.z).toBeCloseTo(first.z, 6);
+const angleBetween = (a: number, b: number): number =>
+  Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-    let previous = getPatrolPose(0, HOME_CAT_ROUTE);
-    for (let time = 0.05; time < loop; time += 0.05) {
-      const pose = getPatrolPose(time, HOME_CAT_ROUTE);
-      expect(Math.hypot(pose.x - previous.x, pose.z - previous.z)).toBeLessThan(0.05);
-      previous = pose;
+/** Samples a track and checks that it never teleports or snaps round. */
+function expectContinuous(track: Parameters<typeof getTrackPose>[0]): void {
+  let previous = getTrackPose(track, 0);
+  for (let time = 0.02; time <= track.duration; time += 0.02) {
+    const pose = getTrackPose(track, time);
+    expect(Math.hypot(pose.x - previous.x, pose.z - previous.z)).toBeLessThan(0.06);
+    expect(Math.abs(pose.y - previous.y)).toBeLessThan(0.1);
+    expect(angleBetween(pose.heading, previous.heading)).toBeLessThan(0.4);
+    previous = pose;
+  }
+}
+
+describe('tracks', () => {
+  const track = createTrack({ x: 0, y: 0, z: 0, heading: 0 }, [
+    { action: 'walk', duration: 2, to: { x: 2 } },
+    { action: 'jump', duration: 1, to: { x: 0, y: 1 }, arc: 0.5 },
+    { action: 'jump', duration: 1, to: { y: 0 } }
+  ]);
+
+  it('chains steps from where the previous one ended and loops', () => {
+    expect(track.duration).toBe(4);
+    expect(getTrackPose(track, 1)).toMatchObject({ x: 1, z: 0, action: 'walk', progress: 0.5 });
+    expect(getTrackPose(track, 3.5)).toMatchObject({ x: 0, y: 0.5, action: 'jump', step: 2 });
+    expect(getTrackPose(track, 5)).toEqual(getTrackPose(track, 1));
+  });
+
+  it('faces the direction of travel and adds the jump arc', () => {
+    expect(getTrackPose(track, 1).heading).toBeCloseTo(Math.PI / 2, 6);
+    expect(getTrackPose(track, 2.5).y).toBeCloseTo(0.5 + 0.5, 6);
+  });
+});
+
+describe('daily routines', () => {
+  it('loops every track of a room in step', () => {
+    expect(HOME_HERO_TRACK.duration).toBeCloseTo(64, 6);
+    expect(HOME_SLEEPY_CAT_TRACK.duration).toBeCloseTo(HOME_HERO_TRACK.duration, 6);
+    expect(HOME_CURIOUS_CAT_TRACK.duration).toBeCloseTo(HOME_HERO_TRACK.duration, 6);
+    expect(OFFICE_HERO_TRACK.duration).toBeCloseTo(60, 6);
+  });
+
+  it('moves everyone smoothly, without teleports or sudden turns', () => {
+    for (const track of [
+      HOME_HERO_TRACK,
+      HOME_SLEEPY_CAT_TRACK,
+      HOME_CURIOUS_CAT_TRACK,
+      OFFICE_HERO_TRACK
+    ]) {
+      expectContinuous(track);
     }
   });
 
-  it('stays on the floor and sits at every stop', () => {
-    const loop = patrolLoopDuration(HOME_CAT_ROUTE);
-    const states = new Set<string>();
-    for (let time = 0; time < loop; time += 0.1) {
-      const pose = getPatrolPose(time, HOME_CAT_ROUTE);
-      states.add(pose.state);
-      expect(Math.abs(pose.x)).toBeLessThan(2.6);
-      expect(Math.abs(pose.z)).toBeLessThan(2.6);
+  it('keeps everyone inside the room', () => {
+    for (const track of [HOME_HERO_TRACK, HOME_CURIOUS_CAT_TRACK, OFFICE_HERO_TRACK]) {
+      for (let time = 0; time < track.duration; time += 0.1) {
+        const pose = getTrackPose(track, time);
+        expect(Math.abs(pose.x)).toBeLessThan(2.8);
+        expect(Math.abs(pose.z)).toBeLessThan(2.8);
+      }
     }
-    expect(states).toEqual(new Set(['sit', 'walk']));
+  });
+
+  it('types at the standing desk in the still frame used for posters', () => {
+    for (const routine of [getHomeRoutine, getOfficeRoutine]) {
+      const { hero, deskLift } = routine(WORKSPACE_STILL_TIME);
+      expect(hero.action).toBe('type');
+      expect(hero).toMatchObject({ x: HERO_DESK_SPOT.x, z: HERO_DESK_SPOT.z });
+      expect(deskLift).toBe(0);
+    }
+  });
+
+  it('lowers the desk and rolls the chair in before Lucian sits at home', () => {
+    const actions = new Set<string>();
+    for (let time = 0; time < HOME_HERO_TRACK.duration; time += 0.05) {
+      const frame = getHomeRoutine(time);
+      actions.add(frame.hero.action);
+      if (frame.hero.action === 'type-seated') {
+        expect(frame.deskLift).toBe(1);
+        expect(frame.chair.z).toBeCloseTo(HOME_SPOTS.chairSeated.z, 6);
+      }
+      if (frame.hero.action === 'type') {
+        expect(frame.deskLift).toBe(0);
+        expect(frame.chair.z).toBeCloseTo(HOME_SPOTS.chairParked.z, 6);
+      }
+      expect(frame.deskLift).toBeGreaterThanOrEqual(0);
+      expect(frame.deskLift).toBeLessThanOrEqual(1);
+    }
+    expect(actions).toEqual(
+      new Set([
+        'type',
+        'desk-down',
+        'sit-down',
+        'type-seated',
+        'stand-up',
+        'desk-up',
+        'walk',
+        'idle',
+        'play'
+      ])
+    );
+    expect(DESK_TRAVEL).toBeGreaterThan(0.2);
+  });
+
+  it('brings both cats to Lucian while he plays at the cat tree', () => {
+    const playStart = HOME_HERO_TRACK.segments.find((step) => step.action === 'play');
+    expect(playStart).toBeDefined();
+    const middle = (playStart?.start ?? 0) + (playStart?.duration ?? 0) * 0.75;
+    const frame = getHomeRoutine(middle);
+    expect(frame.hero).toMatchObject({ action: 'play', ...HOME_SPOTS.play });
+    expect(frame.curiousCat).toMatchObject({ action: 'perch', ...HOME_SPOTS.perch });
+    expect(frame.sleepyCat).toMatchObject({ action: 'paw', ...HOME_SPOTS.pet });
+    expect(getPlayCrouch(0)).toBe(0);
+    expect(getPlayCrouch((playStart?.duration ?? 0) * 0.75)).toBe(1);
+    expect(getHomeRoutine(5).sleepyCat.action).toBe('sleep');
+  });
+
+  it('visits the lab and sits down for lunch in the office', () => {
+    const visited = new Map<string, { x: number; z: number }>();
+    for (let time = 0; time < OFFICE_HERO_TRACK.duration; time += 0.1) {
+      const { hero } = getOfficeRoutine(time);
+      if (!visited.has(hero.action)) visited.set(hero.action, { x: hero.x, z: hero.z });
+    }
+    expect(visited.get('lab')).toEqual(OFFICE_SPOTS.lab);
+    expect(visited.has('eat')).toBe(true);
+    const eating = [...Array(600).keys()]
+      .map((step) => getOfficeRoutine(step / 10))
+      .find((frame) => frame.hero.action === 'eat');
+    expect(eating?.hero).toMatchObject(OFFICE_SPOTS.lunchSeat);
+  });
+});
+
+describe('office hardware lab', () => {
+  it('leaves the radar and instruments off while Lucian is elsewhere', () => {
+    expect(getLabFrame(null)).toEqual({
+      task: null,
+      volts: 0,
+      amps: 0,
+      rf: false,
+      target: false,
+      status: 'off'
+    });
+  });
+
+  it('powers the radar, injects an RF echo, and passes once the target is detected', () => {
+    expect(getLabFrame(0.5)).toMatchObject({ task: 'power', volts: 0, status: 'off' });
+    const powered = getLabFrame(LAB_TIMING.tuneAt + 0.1);
+    expect(powered).toMatchObject({ task: 'tune', rf: false, status: 'testing' });
+    expect(powered.volts).toBe(LAB_SUPPLY_VOLTS);
+    const injected = getLabFrame(LAB_TIMING.targetAt + 0.1);
+    expect(injected).toMatchObject({ rf: true, target: true, status: 'testing' });
+    expect(injected.amps).toBeGreaterThan(powered.amps);
+    expect(getLabFrame(LAB_TIMING.passAt + 0.1)).toMatchObject({
+      task: 'verify',
+      target: true,
+      status: 'pass'
+    });
+  });
+
+  it('never reports a target without the RF generator', () => {
+    for (let time = 0; time < 10; time += 0.05) {
+      const frame = getLabFrame(time);
+      if (frame.target) expect(frame.rf).toBe(true);
+      if (frame.rf) expect(frame.volts).toBeGreaterThan(0);
+    }
   });
 });
 

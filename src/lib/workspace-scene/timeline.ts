@@ -20,13 +20,13 @@ export const WORKSPACE_LOCATION_COPY: Record<WorkspaceLocation, WorkspaceLocatio
     label: 'Home',
     path: '~/home',
     description:
-      'Low-poly pixel-art scene of Lucian at a standing desk in his room, writing and running software tests while his two cats keep him company: one asleep in its bed, the other wandering across the rug.'
+      'Low-poly pixel-art scene of Lucian at a standing desk in his room, writing and running software tests while his two cats keep him company. Every so often he lowers the desk to sit on his chair, then goes to the cat tree to play with both cats using a wand toy.'
   },
   office: {
     label: 'Office',
     path: '~/office',
     description:
-      'Low-poly pixel-art scene of Lucian at a standing desk in an open-plan office, writing and running software tests beside a whiteboard test flow, a colleague at the next desk, and the city outside.'
+      'Low-poly pixel-art scene of Lucian at a standing desk in an open-plan office, writing and running software tests beside a colleague at the next desk and the city outside. Between test runs he works in a small hardware lab against the side wall, powering a radar unit from a bench power supply and feeding it a simulated echo from an RF signal generator until the radar display shows the target and passes, then sits down at the round table to eat lunch.'
   }
 };
 
@@ -213,87 +213,6 @@ export function getTransitionFrame(
   }
 
   return { pixelScale, swapped, outgoing, incoming, done };
-}
-
-/* -------------------------------------------------------------------------------------------- */
-/* Cat patrol                                                                                    */
-/* -------------------------------------------------------------------------------------------- */
-
-export interface PatrolStop {
-  x: number;
-  z: number;
-  /** Seconds spent sitting at this stop before walking to the next one. */
-  rest: number;
-}
-
-export interface PatrolPose {
-  x: number;
-  z: number;
-  /** Rotation around the vertical axis; 0 faces +z. */
-  heading: number;
-  state: 'walk' | 'sit';
-  /** Seconds since the current state started, for gait and idle animation. */
-  stateTime: number;
-}
-
-export const CAT_WALK_SPEED = 0.55;
-
-/** Waypoints chosen so straight segments stay clear of the home furniture. */
-export const HOME_CAT_ROUTE: readonly PatrolStop[] = [
-  { x: 1.45, z: 0.75, rest: 4.2 },
-  { x: -0.55, z: 1.05, rest: 3.2 },
-  { x: -1.25, z: -0.95, rest: 3.8 },
-  { x: 1.35, z: -0.8, rest: 5 }
-];
-
-const headingBetween = (from: PatrolStop, to: PatrolStop): number =>
-  Math.atan2(to.x - from.x, to.z - from.z);
-
-export function patrolLoopDuration(route: readonly PatrolStop[]): number {
-  return route.reduce((total, stop, index) => {
-    const next = route[(index + 1) % route.length] ?? stop;
-    return total + stop.rest + Math.hypot(next.x - stop.x, next.z - stop.z) / CAT_WALK_SPEED;
-  }, 0);
-}
-
-export function getPatrolPose(time: number, route: readonly PatrolStop[]): PatrolPose {
-  const first = route[0];
-  if (!first) return { x: 0, z: 0, heading: 0, state: 'sit', stateTime: 0 };
-
-  const loop = patrolLoopDuration(route);
-  let remaining = loop > 0 ? ((time % loop) + loop) % loop : 0;
-
-  for (const [index, stop] of route.entries()) {
-    const next = route[(index + 1) % route.length] ?? stop;
-    const previous = route[(index - 1 + route.length) % route.length] ?? stop;
-
-    if (remaining < stop.rest) {
-      return {
-        x: stop.x,
-        z: stop.z,
-        heading: headingBetween(previous, stop),
-        state: 'sit',
-        stateTime: remaining
-      };
-    }
-    remaining -= stop.rest;
-
-    const distance = Math.hypot(next.x - stop.x, next.z - stop.z);
-    const walkTime = distance / CAT_WALK_SPEED;
-    if (remaining < walkTime) {
-      const progress = walkTime > 0 ? remaining / walkTime : 1;
-      return {
-        x: stop.x + (next.x - stop.x) * progress,
-        z: stop.z + (next.z - stop.z) * progress,
-        heading: headingBetween(stop, next),
-        state: 'walk',
-        stateTime: remaining
-      };
-    }
-    remaining -= walkTime;
-  }
-
-  return { x: first.x, z: first.z, heading: 0, state: 'sit', stateTime: 0 };
 }
 
 /* -------------------------------------------------------------------------------------------- */

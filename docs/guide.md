@@ -1012,9 +1012,10 @@ The workspace scene is split so that nothing heavy reaches the first paint:
 ```text
 WorkspaceScene.astro           static shell, poster, location switch, lifecycle (initial JS)
 └─ lib/workspace-scene/
-   ├─ timeline.ts              pure: locations, transition, cat patrol, screen script, resolution
-   ├─ textures.ts              2D canvas pixel textures: monitor, laptop, whiteboard, windows, floors
-   ├─ models.ts                three.js low-poly builders: people, cats, desk, home, office
+   ├─ timeline.ts              pure: locations, terminal, transition, screen script, resolution
+   ├─ routines.ts              pure, lazy: tracks for Lucian, the cats, and the chair; lab state
+   ├─ textures.ts              2D canvas pixel textures: screens, lab instruments, windows, floors
+   ├─ models.ts                three.js low-poly builders and poses: people, cats, desk, home, office
    └─ workspace-scene-renderer.ts  camera, lights, render loop, transitions (lazy chunk)
 ```
 
@@ -1030,17 +1031,38 @@ WorkspaceScene.astro           static shell, poster, location switch, lifecycle 
 - **Pixel look.** The scene renders at roughly 300 internal pixels wide
   (`getPixelResolution`) with `antialias: false` and a `BasicShadowMap`, and the canvas is
   upscaled with `image-rendering: pixelated`. Models are boxes and low-segment primitives with
-  flat-shaded Lambert materials. Screens, windows, floors, the rug, and the whiteboard are tiny
+  flat-shaded Lambert materials. Screens, instrument displays, windows, floors, and the rug are tiny
   nearest-filtered canvas textures.
 - **Composition.** The standing desk, monitor, and Lucian persist across locations. Each
   location owns its floor, walls, props, and up to two practical lights, which fill a fixed
   pool of point lights so switching never recompiles shaders. Lucian's outfit changes from a
-  hoodie at home to a shirt at the office. Character, cat, and outfit colours live in
-  `LUCIAN_STYLE` and `CAT_STYLES` in `models.ts`.
-- **Life.** Typing bursts, breathing, and an occasional glance toward the cats or the
-  colleague; one cat sleeps in its bed while the other follows `HOME_CAT_ROUTE`, alternating
-  walking and sitting; the monitor loops through writing tests, running the suite, and
-  `8 passed`, while the office laptop shows the matching CI pipeline.
+  hoodie at home to a shirt at the office. Character and outfit colours live in `LUCIAN_STYLE`
+  in `models.ts`. `CAT_STYLES` describes the two real cats from a photograph: the bigger white
+  calico with a split black and ginger face, and the smaller dark tortoiseshell tabby with
+  ginger brindling. Each style sets the size, base coat, patches, stripes, ears, legs, and tail.
+- **Routines.** Lucian, both cats, and the home chair follow looping tracks in `routines.ts`,
+  which only the lazy renderer chunk imports.
+  A track is a list of steps (`createTrack`): each has an action, a duration, an optional
+  destination, heading, and jump arc, and starts where the previous one ended.
+  `getTrackPose` interpolates position and eases turns, and `poseHero` / `poseCat` in
+  `models.ts` turn an action into limb poses. Both rooms keep the typing pose at
+  `WORKSPACE_STILL_TIME`, so posters and reduced motion are unchanged.
+  - **Home** (64 s, `HOME_HERO_TRACK`): Lucian types, lowers the electric desk, sits as the
+    chair rolls in, types seated, raises the desk, then walks to the cat tree. The smaller cat
+    (`HOME_CURIOUS_CAT_TRACK`) wanders the rug and jumps onto the tree to swat at his wand
+    toy. The bigger cat (`HOME_SLEEPY_CAT_TRACK`) wakes, stretches, and joins him on the floor
+    while he crouches to pet it, then goes back to bed.
+  - **Office** (60 s, `OFFICE_HERO_TRACK`): Lucian types, walks to the radar hardware lab on
+    the left wall, returns to the desk, then eats a sandwich at the round table. The bench
+    holds the radar unit under test on an ESD mat, a bench power supply and an RF signal
+    generator on a wall shelf, cabled to the radar, and a monitor showing the radar display.
+    At the bench (`getLabFrame`) he switches on the 28 V supply, enables the generator's
+    9.40 GHz output to inject a simulated echo, and probes the unit while the display picks
+    up the target and the self-test turns from TEST to PASS. While he is away, everything is
+    off and the display shows STBY. Readouts use a 3×5 pixel font (`drawPixelText`).
+  - The desk top, monitor, keyboard, and home desk items follow `deskLift`. The monitor loops
+    through writing tests, running the suite, and `8 passed` the whole time, and the office
+    laptop shows the matching CI pipeline.
 - **Transition.** `getTransitionFrame` shrinks the outgoing props smallest-first, raises the
   pixel size in half steps to 3×, swaps floors, lights, and outfit at the peak, then drops the
   incoming props into place with a small overshoot (about 1.4 s in total).
