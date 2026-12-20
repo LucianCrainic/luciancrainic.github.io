@@ -1,4 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Switches theme with the header's buttons, which live in the navigation menu on mobile. */
+async function useTheme(page: Page, isMobile: boolean, theme: 'light' | 'dark'): Promise<void> {
+  if (isMobile) await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  await page.getByRole('button', { name: `Use ${theme} theme` }).click();
+  if (isMobile) await page.getByRole('button', { name: 'Close navigation menu' }).click();
+}
 
 const articlePath = '/blog/understanding-llm-inference-bottlenecks';
 const articleTitle = 'Example: Understanding LLM Inference Bottlenecks';
@@ -29,7 +36,7 @@ test.describe('published blog article', () => {
     expect(structuredData).toContain(articleTitle);
   });
 
-  test('renders the complete article format accessibly', async ({ page, request }) => {
+  test('renders the complete article format accessibly', async ({ page, request, isMobile }) => {
     await page.goto(articlePath);
 
     await expect(page.locator('.expressive-code')).toHaveCount(3);
@@ -69,10 +76,10 @@ test.describe('published blog article', () => {
     expect(mermaidBox?.height).toBeGreaterThan(300);
     expect(mermaidBox?.height).toBeLessThan(900);
 
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('ldc:theme-toggle')));
+    await useTheme(page, isMobile, 'dark');
     await expect(mermaidPicture).toHaveAttribute('data-mermaid-theme', 'dark');
     await expect(mermaidPicture.locator('source')).toHaveAttribute('media', 'all');
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('ldc:theme-toggle')));
+    await useTheme(page, isMobile, 'light');
     await expect(mermaidPicture).toHaveAttribute('data-mermaid-theme', 'light');
 
     const disclosure = page.getByText('Why the KV cache matters', { exact: true });

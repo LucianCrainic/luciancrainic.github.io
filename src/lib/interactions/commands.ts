@@ -1,36 +1,23 @@
 import type { SiteView } from '../../types/view';
 
-export type CommandAction = 'toggle-theme' | 'run-diagnostics' | 'toggle-lab-mode';
+export type CommandGroup = 'pages' | 'views';
 
-export interface CommandSocialLinks {
-  github?: string;
-  linkedin?: string;
-}
-
-interface BaseCommand {
+export interface PaletteCommand {
   id: string;
+  group: CommandGroup;
   label: string;
   description: string;
-  keywords: string[];
-}
-
-export interface LinkCommand extends BaseCommand {
-  kind: 'link';
   href: string;
+  /** Right-aligned terminal hint: the path, or the `git checkout` that switches view. */
+  hint: string;
+  keywords: string[];
   external?: boolean;
 }
 
-export interface ActionCommand extends BaseCommand {
-  kind: 'action';
-  action: CommandAction;
-}
-
-export type PaletteCommand = LinkCommand | ActionCommand;
-
-interface BuildCommandsOptions {
-  views: readonly SiteView[];
-  social: CommandSocialLinks;
-}
+export const COMMAND_GROUP_LABELS: Readonly<Record<CommandGroup, string>> = {
+  pages: 'Pages',
+  views: 'Views'
+};
 
 interface DestinationCopy {
   label: string;
@@ -40,40 +27,30 @@ interface DestinationCopy {
 
 /** Friendlier copy for the destinations the site ships with, keyed by path. */
 const destinationCopy: Readonly<Record<string, DestinationCopy>> = {
-  '/': {
-    label: 'Go to Home',
-    description: 'Return to the professional overview.',
-    keywords: ['home', 'start', 'landing']
-  },
-  '/projects': {
-    label: 'Open Projects',
-    description: 'Browse professional repositories and test tooling.',
-    keywords: ['repositories', 'github', 'work']
-  },
   '/about': {
-    label: 'Open About',
-    description: 'Read about experience, skills, and open-source work.',
+    label: 'About',
+    description: 'Career path, toolbox, and life beyond work.',
     keywords: ['profile', 'experience', 'skills']
   },
-  '/cv': {
-    label: 'Open CV',
-    description: 'View or download the current curriculum vitae.',
-    keywords: ['resume', 'curriculum vitae']
+  '/projects': {
+    label: 'Projects',
+    description: 'Professional repositories and test tooling.',
+    keywords: ['repositories', 'github', 'work', 'code']
   },
-  '/research': {
-    label: 'Open Research overview',
-    description: 'See university studies, HPC research, and side projects.',
-    keywords: ['university', 'education', 'msc', 'bsc', 'studies']
+  '/cv': {
+    label: 'CV',
+    description: 'View or download the curriculum vitae.',
+    keywords: ['resume', 'curriculum vitae', 'pdf']
   },
   '/research/projects': {
-    label: 'Open Research projects',
-    description: 'Browse university, research, and side-project repositories.',
+    label: 'Research projects',
+    description: 'University, research, and side-project repositories.',
     keywords: ['repositories', 'github', 'academic', 'coursework']
   },
   '/blog': {
-    label: 'Open Blog',
-    description: 'Read technical articles and working notes.',
-    keywords: ['writing', 'articles', 'notes']
+    label: 'Blog',
+    description: 'Technical articles and working notes.',
+    keywords: ['writing', 'articles', 'notes', 'posts']
   }
 };
 
@@ -94,120 +71,88 @@ export function normalizeCommandQuery(value: string): string {
     .toLocaleLowerCase();
 }
 
-export function matchesCommandQuery(command: PaletteCommand, query: string): boolean {
-  const normalizedQuery = normalizeCommandQuery(query);
-  if (!normalizedQuery) return true;
+const words = (value: string): string[] => value.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-  return normalizeCommandQuery(
-    [command.label, command.description, ...command.keywords].join(' ')
-  ).includes(normalizedQuery);
+/**
+ * Ranks a command for a query: 0 when its label starts with the query, 1 when the label contains
+ * it, 2 when a word of its description, hint, or keywords starts with it (or, for queries of three
+ * or more characters, the text contains it), and null when it does not match. Lower is better; an
+ * empty query matches everything at 0. Word starts keep a two-letter query from matching the
+ * middle of every description.
+ */
+export function scoreCommand(label: string, searchText: string, query: string): number | null {
+  const normalizedQuery = normalizeCommandQuery(query);
+  if (!normalizedQuery) return 0;
+  const normalizedLabel = normalizeCommandQuery(label);
+  if (normalizedLabel.startsWith(normalizedQuery)) return 0;
+  if (normalizedLabel.includes(normalizedQuery)) return 1;
+  const normalizedText = normalizeCommandQuery(searchText);
+  if (normalizedQuery.length >= 3 && normalizedText.includes(normalizedQuery)) return 2;
+  return words(normalizedText).some((word) => word.startsWith(normalizedQuery)) ? 2 : null;
+}
+
+export const commandSearchText = (command: PaletteCommand): string =>
+  [command.label, command.description, command.hint, ...command.keywords].join(' ');
+
+/** The index of the best match in `commands`, keeping list order between equal scores. */
+export function bestCommandIndex(commands: readonly PaletteCommand[], query: string): number {
+  let best = -1;
+  let bestScore = Number.POSITIVE_INFINITY;
+  commands.forEach((command, index) => {
+    const score = scoreCommand(command.label, commandSearchText(command), query);
+    if (score !== null && score < bestScore) {
+      best = index;
+      bestScore = score;
+    }
+  });
+  return best;
 }
 
 export function filterCommands(
   commands: readonly PaletteCommand[],
   query: string
 ): PaletteCommand[] {
-  return commands.filter((command) => matchesCommandQuery(command, query));
+  return commands.filter(
+    (command) => scoreCommand(command.label, commandSearchText(command), query) !== null
+  );
 }
 
-export function buildPaletteCommands({ views, social }: BuildCommandsOptions): PaletteCommand[] {
+/** Every page in either view's navigation, once, followed by a switch to each view's home. */
+export function buildPaletteCommands(views: readonly SiteView[]): PaletteCommand[] {
   const commands: PaletteCommand[] = [];
+  const seen = new Set<string>();
 
   for (const view of views) {
     for (const item of view.navigation) {
-      if (item.href === view.home) continue;
+      // A view's home is reached through its view switch, below.
+      if (item.href === view.home || seen.has(item.href)) continue;
+      seen.add(item.href);
       const copy = destinationCopy[item.href];
       const external = !item.href.startsWith('/');
       commands.push({
         id: commandIdForHref(item.href),
-        kind: 'link',
-        label: copy?.label ?? `Open ${item.label}`,
-        description: copy?.description ?? `Open ${item.label} in the ${view.label} view.`,
+        group: 'pages',
+        label: copy?.label ?? item.label,
+        description: copy?.description ?? `${item.label} in the ${view.label} view.`,
         href: item.href,
+        hint: external ? new URL(item.href).hostname : item.href,
         keywords: [view.id, item.label.toLocaleLowerCase(), ...(copy?.keywords ?? [])],
         ...(external ? { external } : {})
       });
     }
   }
 
-  // View switches follow the page links so a page name stays the first match for its query.
   for (const view of views) {
     commands.push({
       id: `view-${view.id}`,
-      kind: 'link',
-      label: `Switch to ${view.label} view`,
+      group: 'views',
+      label: `${view.label} view`,
       description: view.description,
       href: view.home,
-      keywords: ['view', 'mode', view.id, ...(destinationCopy[view.home]?.keywords ?? [])]
+      hint: `git checkout ${view.id}`,
+      keywords: ['view', 'switch', 'branch', 'home', view.id]
     });
   }
-
-  if (social.github) {
-    commands.push({
-      id: 'github',
-      kind: 'link',
-      label: 'Open GitHub',
-      description: 'Visit Lucian’s public GitHub profile.',
-      href: social.github,
-      external: true,
-      keywords: ['source', 'repositories', 'code']
-    });
-  }
-
-  if (social.linkedin) {
-    commands.push({
-      id: 'linkedin',
-      kind: 'link',
-      label: 'Open LinkedIn',
-      description: 'Visit Lucian’s professional profile.',
-      href: social.linkedin,
-      external: true,
-      keywords: ['professional', 'network', 'profile']
-    });
-  }
-
-  commands.push(
-    {
-      id: 'theme',
-      kind: 'action',
-      action: 'toggle-theme',
-      label: 'Toggle theme',
-      description: 'Switch between the resolved light and dark themes.',
-      keywords: ['appearance', 'light', 'dark', 'color']
-    },
-    {
-      id: 'thesis',
-      kind: 'link',
-      label: 'Show MSc thesis',
-      description: 'Jump to the current research focus.',
-      href: '/research#current-research',
-      keywords: ['hpc', 'high performance', 'llm', 'cpu', 'hbm', 'research']
-    },
-    {
-      id: 'robot-framework',
-      kind: 'link',
-      label: 'Show Robot Framework work',
-      description: 'Filter projects to Robot Framework repositories.',
-      href: '/projects?q=Robot%20Framework',
-      keywords: ['testing', 'automation', 'open source']
-    },
-    {
-      id: 'diagnostics',
-      kind: 'action',
-      action: 'run-diagnostics',
-      label: 'Run diagnostics',
-      description: 'Run a simulated portfolio verification sequence.',
-      keywords: ['test', 'hpc', 'scheduler', 'easter egg']
-    },
-    {
-      id: 'lab-mode',
-      kind: 'action',
-      action: 'toggle-lab-mode',
-      label: 'Toggle Lab Mode',
-      description: 'Enable or disable the session-only technical overlay.',
-      keywords: ['experiment', 'topology', 'easter egg']
-    }
-  );
 
   return commands;
 }

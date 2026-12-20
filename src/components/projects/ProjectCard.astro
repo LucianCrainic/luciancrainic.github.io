@@ -203,10 +203,6 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
       </a>
     </div>
   </div>
-
-  <span class="project-card__coordinate mono" aria-hidden="true">
-    repo://{repository.fullName}
-  </span>
 </article>
 
 <style>
@@ -494,20 +490,6 @@ const topics = allTopics.slice(0, featuredLayout ? 4 : 3);
 
   .project-card[hidden] {
     display: none;
-  }
-
-  .project-card__coordinate {
-    display: none;
-    margin-top: 0.65rem;
-    overflow: hidden;
-    color: var(--text-faint);
-    font-size: 0.54rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  :global(html[data-lab-mode='true']) .project-card__coordinate {
-    display: block;
   }
 
   @media (max-width: 25rem) {

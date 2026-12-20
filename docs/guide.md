@@ -101,7 +101,7 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 │   │   ├── common/                # Section headings and the cross-view link band
 │   │   ├── home/                  # Homepage workspace scene shell
 │   │   ├── illustrations/         # Theme-aware inline SVG system
-│   │   ├── interactions/          # Palette, diagnostics, and Lab Mode
+│   │   ├── interactions/          # Command palette
 │   │   ├── profile/               # Education, skills, and highlight blocks
 │   │   └── projects/              # Project cards and the Yazi-style repository explorer
 │   ├── config/
@@ -1135,7 +1135,6 @@ Motion communicates state rather than decorating every element:
   status light. Reduced motion shows the finished demos and removes the pulse.
 - Project cards expose a compact verification trace; blog cards move from note to published.
 - Article pages show reading progress using a requestAnimationFrame-gated scroll update.
-- Portfolio Diagnostics runs a short, fictional five-stage verification sequence.
 
 Scripts avoid unbounded animation loops and layout-property animation; the workspace scene's
 render loop is the one continuous animation and is gated on visibility as described above.
@@ -1143,29 +1142,33 @@ render loop is the one continuous animation and is gated on visibility as descri
 same pose as the posters, with the test suite passed), and makes location changes instant
 while keeping the switch, status, and accessible description fully available.
 
-### Command palette and easter eggs
+### Command palette
 
-Press <kbd>⌘ K</kbd> or <kbd>Ctrl K</kbd> to open the command palette. It supports filtering,
-arrow-key navigation, Enter, Escape, focus restoration, and commands built from both views'
-navigation (About, Projects, CV, Research overview, Research projects, Blog), a "Switch to …
-view" command for each view, GitHub, LinkedIn, theme switching, MSc research, Robot Framework
-work, Portfolio Diagnostics, and Lab Mode.
+Press <kbd>⌘ K</kbd> or <kbd>Ctrl K</kbd>, or use the search button in the header, to open the
+command palette. It is a terminal-style navigator for the site: a `❯ cd` prompt above two
+groups of destinations, with a key-hint footer.
 
-Portfolio Diagnostics can be opened from the palette or by entering the Konami sequence
-with the keyboard: ↑ ↑ ↓ ↓ ← → ← → B A. It is a local simulation and performs no network
-requests. Lab Mode can be toggled from the palette, adds subtle technical coordinates for
-the current browser session only, and can be turned off with the visible “Lab Mode on —
-Disable” chip or the palette command. A restrained developer console greeting appears once
-per session.
+- **Pages:** every page in either view's navigation, once, with its path on the right. The page
+  you are on is marked "here".
+- **Views:** a switch to each view's home, shown as `git checkout <view>` to match the header's
+  branch switch.
 
-Holding <kbd>Shift</kbd> while activating “Run T01-TC01” injects one harmless, fictional
-coffee-timeout warning. The controlled retry restores a deterministic response and still
-ends in PASS; the default visible path never uses this mode.
+Typing filters the list. A command matches when its label contains the query, or when a word of
+its description, path, or keywords starts with it (or contains it, from three characters on).
+The best match is highlighted: a label prefix outranks a label match, which outranks a
+description match. Enter opens it, and the arrow keys move the highlight while focus stays in
+the prompt. The input is an ARIA combobox that points at the highlighted option with
+`aria-activedescendant`. The listbox is also focusable, so keyboard users can scroll it. An
+empty result reads `cd: no such page: <query>`. The palette is anchored near the top of the
+viewport, so the prompt does not move while the results shrink. Escape, the close button, or
+a click on the backdrop closes it and returns focus to the control that opened it.
 
-All global interaction wiring is mounted through `InteractionShell.astro` in
-`BaseLayout.astro`. To disable every easter egg, remove that shell. To disable only one,
-remove its palette action and trigger while retaining the shared dialog and body-lock
-coordination for the others.
+`src/lib/interactions/commands.ts` builds the commands from `views` in `site.yml`, with
+friendlier copy for the shipped pages, and holds the ranking used by the browser.
+`src/components/interactions/CommandPalette.astro` renders the dialog and owns its script,
+which `BaseLayout.astro` mounts on every page. The 404 page opens it through
+`data-command-palette-open`, and opening it closes the mobile menu or branch switch through the
+shared `ldc:close-overlays` event.
 
 ## Personal content sources
 

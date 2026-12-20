@@ -541,9 +541,6 @@ const emailHref = social.email
   themeQuery.addEventListener('change', () => {
     if (getMode() === 'system') applyTheme('system', false);
   });
-  window.addEventListener('ldc:theme-toggle', () => {
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-  });
 </script>
 
 <style>

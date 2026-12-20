@@ -1,7 +1,7 @@
 ---
 import Footer from '@/components/layout/Footer.astro';
 import Header from '@/components/layout/Header.astro';
-import InteractionShell from '@/components/interactions/InteractionShell.astro';
+import CommandPalette from '@/components/interactions/CommandPalette.astro';
 import { loadSiteConfig } from '@/lib/config';
 import { getSiteView, resolveSiteView } from '@/lib/views';
 import type { SiteViewId } from '@/types/view';
@@ -173,6 +173,6 @@ const jsonLd = structuredData
       location={config.contact.show_location ? config.identity.location : undefined}
       social={config.social}
     />
-    <InteractionShell displayName={displayName} views={config.views.items} social={config.social} />
+    <CommandPalette views={config.views.items} />
   </body>
 </html>

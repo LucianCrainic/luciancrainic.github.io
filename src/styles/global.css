@@ -170,20 +170,6 @@ body::before {
   mask-image: linear-gradient(to bottom, black, transparent 35rem);
 }
 
-html[data-lab-mode='true'] body::after {
-  position: fixed;
-  z-index: -1;
-  inset: 0;
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px);
-  background-size: 4rem 4rem;
-  content: '';
-  opacity: 0.35;
-  pointer-events: none;
-  mask-image: linear-gradient(to bottom, transparent, black 18rem, transparent 85%);
-}
-
 main {
   display: block;
 }
