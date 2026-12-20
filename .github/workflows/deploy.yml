@@ -2,11 +2,8 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches:
-      - main
-  workflow_dispatch:
-  schedule:
-    - cron: '17 */6 * * *'
+    tags:
+      - '*'
 
 concurrency:
   group: github-pages
@@ -17,6 +14,8 @@ jobs:
     name: Validate and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      PUBLIC_RELEASE_TAG: ${{ github.ref_name }}
     permissions:
       contents: read
       pages: read
@@ -24,6 +23,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -55,14 +56,14 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Install browser test engines
+        run: pnpm exec playwright install --with-deps chromium webkit
+
       - name: Type-check
         run: pnpm typecheck
 
       - name: Run unit tests
         run: pnpm test
-
-      - name: Install browser test engines
-        run: pnpm exec playwright install --with-deps chromium webkit
 
       - name: Run end-to-end and accessibility tests
         run: pnpm test:e2e

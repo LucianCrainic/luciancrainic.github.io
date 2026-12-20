@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Release Portfolio'
+  short_description: 'Release software updates or blog posts'
+  default_prompt: 'Use $release-portfolio to prepare, verify, and publish this software or blog release.'

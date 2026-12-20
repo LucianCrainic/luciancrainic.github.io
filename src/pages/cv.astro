@@ -1,44 +1,56 @@
 ---
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  CalendarClock,
-  Download,
-  FileText,
-  HardDrive,
-  Info
-} from '@lucide/astro';
+import { ArrowLeft, ArrowUpRight, Download, FileText } from '@lucide/astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { loadSiteConfig } from '@/lib/config';
 import { formatDate } from '@/lib/utils/date';
 
 const config = loadSiteConfig();
-const cvPath = path.join(process.cwd(), 'public', 'cv', config.cv.output_filename);
-const cvExists = fs.existsSync(cvPath);
-const metadata = cvExists ? fs.statSync(cvPath) : undefined;
-const cvUrl = `/cv/${encodeURIComponent(config.cv.output_filename)}`;
-const sizeLabel = metadata ? `${(metadata.size / 1024).toFixed(1)} KB` : 'Unavailable';
-const cvStructuredData = cvExists
-  ? {
-      '@context': 'https://schema.org',
-      '@type': 'DigitalDocument',
-      name: `${config.identity.full_name} — Curriculum Vitae`,
-      encodingFormat: 'application/pdf',
-      url: new URL(cvUrl, config.site.site_url).toString(),
-      author: {
-        '@type': 'Person',
-        name: config.identity.full_name
-      }
-    }
-  : undefined;
+const cvThemes = ['light', 'dark'] as const;
+const cvDocuments = cvThemes.map((theme) => {
+  const document = config.cv.themes[theme];
+  const filePath = path.join(process.cwd(), 'public', 'cv', document.output_filename);
+  const exists = fs.existsSync(filePath);
+  const metadata = exists ? fs.statSync(filePath) : undefined;
+  const url = `/cv/${encodeURIComponent(document.output_filename)}`;
+
+  return {
+    theme,
+    label: theme === 'light' ? 'Light' : 'Dark',
+    ...document,
+    exists,
+    metadata,
+    url,
+    viewerUrl: `${url}#view=FitH&toolbar=1&navpanes=0&pagemode=none`
+  };
+});
+const availableDocuments = cvDocuments.filter((document) => document.exists);
+const hasCv = availableDocuments.length > 0;
+const switchWithSiteTheme = availableDocuments.length === cvThemes.length;
+const newestMetadata = availableDocuments
+  .map((document) => document.metadata)
+  .filter((metadata) => metadata !== undefined)
+  .sort((left, right) => right.mtimeMs - left.mtimeMs)[0];
+const formatSize = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;
+const sourceUrl = `https://github.com/${config.cv.repository}`;
+const cvStructuredData = availableDocuments.map((document) => ({
+  '@context': 'https://schema.org',
+  '@type': 'DigitalDocument',
+  name: `${config.identity.full_name} — Curriculum Vitae (${document.label} theme)`,
+  encodingFormat: 'application/pdf',
+  url: new URL(document.url, config.site.site_url).toString(),
+  author: {
+    '@type': 'Person',
+    name: config.identity.full_name
+  }
+}));
 ---
 
 <BaseLayout
   title="CV"
   description={`View or download ${config.identity.full_name}'s curriculum vitae.`}
-  structuredData={cvStructuredData}
+  structuredData={cvStructuredData.length > 0 ? cvStructuredData : undefined}
 >
   <header class="cv-hero section--compact">
     <div class="shell cv-hero__grid">
@@ -50,101 +62,168 @@ const cvStructuredData = cvExists
         <p class="eyebrow">{config.identity.full_name} / Curriculum vitae</p>
         <h1 class="page-title">Experience, education, and technical work.</h1>
         <p class="lede">
-          The document below is synchronized at build time from the configured CV repository.
+          The preview follows the site theme; both PDFs are synchronized at build time from the CV
+          repository.
         </p>
       </div>
-      <div class="cv-actions">
+      <section class="cv-files surface" aria-labelledby="cv-files-title">
+        <h2 class="cv-files__command" id="cv-files-title">
+          <span aria-hidden="true">❯</span> ls -lh ~/cv
+          <span class="sr-only">CV files</span>
+        </h2>
         {
-          cvExists ? (
-            <>
-              <a class="button button--secondary" href={cvUrl} target="_blank">
-                Open PDF
-                <ArrowUpRight aria-hidden="true" size={16} />
-              </a>
-              <a class="button" href={cvUrl} download={config.cv.output_filename}>
-                Download CV
-                <Download aria-hidden="true" size={16} />
-              </a>
-            </>
+          hasCv ? (
+            <ul class="cv-files__list">
+              {availableDocuments.map((document) => (
+                <li
+                  class:list={[
+                    'cv-file',
+                    `cv-file--${document.theme}`,
+                    switchWithSiteTheme ? 'cv-file--follow' : 'cv-file--single'
+                  ]}
+                  data-cv-file-theme={document.theme}
+                >
+                  <FileText class="cv-file__icon" aria-hidden="true" size={18} stroke-width={1.7} />
+                  <div class="cv-file__name">
+                    <p class="cv-file__filename">{document.output_filename}</p>
+                    <p class="cv-file__meta">
+                      <span>{document.theme}</span>
+                      <span>{formatSize(document.metadata!.size)}</span>
+                      <span class="cv-file__tag">in preview</span>
+                    </p>
+                  </div>
+                  <div class="cv-file__actions">
+                    <a
+                      class="cv-file__action cv-file__action--open"
+                      href={document.viewerUrl}
+                      target="_blank"
+                      aria-label={`Open ${document.label} PDF`}
+                    >
+                      open
+                      <ArrowUpRight aria-hidden="true" size={14} />
+                    </a>
+                    <a
+                      class="cv-file__action"
+                      href={document.url}
+                      download={document.output_filename}
+                      aria-label={`Download ${document.label} PDF`}
+                    >
+                      <Download aria-hidden="true" size={14} />
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <span class="badge badge--warning">PDF currently unavailable</span>
+            <p class="cv-files__error">
+              ls: ~/cv: <span class="badge badge--warning">PDFs currently unavailable</span>
+            </p>
           )
         }
-      </div>
+        <dl class="cv-files__status">
+          <div>
+            <dt>source</dt>
+            <dd>
+              <a href={sourceUrl} target="_blank" rel="noreferrer">
+                {config.cv.repository}
+                <span class="cv-files__branch">@{config.cv.branch}</span>
+              </a>
+            </dd>
+          </div>
+          <div>
+            <dt>synced</dt>
+            <dd>
+              {
+                newestMetadata ? (
+                  <time datetime={newestMetadata.mtime.toISOString()}>
+                    {formatDate(newestMetadata.mtime)}
+                  </time>
+                ) : (
+                  'awaiting sync'
+                )
+              }
+            </dd>
+          </div>
+        </dl>
+      </section>
     </div>
   </header>
 
   <section class="cv-section section--compact">
     <div class="shell">
-      <dl class="document-meta surface">
-        <div>
-          <dt><FileText aria-hidden="true" size={15} /> Format</dt>
-          <dd>PDF document</dd>
-        </div>
-        <div>
-          <dt><HardDrive aria-hidden="true" size={15} /> File size</dt>
-          <dd>{sizeLabel}</dd>
-        </div>
-        <div>
-          <dt><CalendarClock aria-hidden="true" size={15} /> Local copy</dt>
-          <dd>{metadata ? formatDate(metadata.mtime) : 'Awaiting synchronization'}</dd>
-        </div>
-        <div>
-          <dt><Info aria-hidden="true" size={15} /> Source</dt>
-          <dd>{config.cv.repository}</dd>
-        </div>
-      </dl>
-
       {
-        cvExists ? (
+        hasCv ? (
           <>
-            <div class="cv-mobile-notice surface">
-              <FileText aria-hidden="true" size={22} />
-              <div>
-                <h2>Open the full PDF</h2>
-                <p>A dedicated PDF view works better on a small screen.</p>
-              </div>
-              <a class="button" href={cvUrl} target="_blank">
-                Open PDF
-                <ArrowUpRight aria-hidden="true" size={15} />
-              </a>
-            </div>
-
-            <div class="document-frame surface">
-              <div class="document-frame__bar">
-                <div aria-hidden="true">
-                  <>
-                    <span />
-                    <span />
-                    <span />
-                  </>
+            {availableDocuments.map((document) => (
+              <div
+                class:list={[
+                  'cv-mobile-notice surface',
+                  {
+                    'cv-theme': switchWithSiteTheme,
+                    [`cv-theme--${document.theme}`]: switchWithSiteTheme
+                  }
+                ]}
+              >
+                <FileText aria-hidden="true" size={22} />
+                <div>
+                  <h2>Open the {document.label.toLowerCase()} PDF</h2>
+                  <p>A dedicated PDF view works better on a small screen.</p>
                 </div>
-                <p class="mono">{config.cv.output_filename}</p>
-                <a href={cvUrl} target="_blank" aria-label="Open CV PDF in a new tab">
-                  <ArrowUpRight aria-hidden="true" size={16} />
+                <a class="button" href={document.viewerUrl} target="_blank">
+                  Open PDF
+                  <ArrowUpRight aria-hidden="true" size={15} />
                 </a>
               </div>
-              <object
-                data={`${cvUrl}#view=FitH&toolbar=1`}
-                type="application/pdf"
-                title={`${config.identity.full_name} curriculum vitae`}
-                aria-label={`${config.identity.full_name} curriculum vitae PDF`}
+            ))}
+
+            {availableDocuments.map((document) => (
+              <div
+                class:list={[
+                  'document-frame surface',
+                  {
+                    'cv-theme': switchWithSiteTheme,
+                    [`cv-theme--${document.theme}`]: switchWithSiteTheme
+                  }
+                ]}
+                data-cv-document-theme={document.theme}
               >
-                <div class="object-fallback">
-                  <p>Your browser cannot display the embedded PDF.</p>
-                  <a href={cvUrl} target="_blank">
-                    Open the PDF in a new tab
+                <div class="document-frame__bar">
+                  <div aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                  <p class="mono">{document.output_filename}</p>
+                  <a
+                    href={document.viewerUrl}
+                    target="_blank"
+                    aria-label={`Open ${document.label.toLowerCase()} CV PDF in a new tab`}
+                  >
+                    <ArrowUpRight aria-hidden="true" size={16} />
                   </a>
                 </div>
-              </object>
-            </div>
+                <object
+                  data={document.viewerUrl}
+                  type="application/pdf"
+                  title={`${config.identity.full_name} curriculum vitae, ${document.label.toLowerCase()} theme`}
+                  aria-label={`${config.identity.full_name} curriculum vitae PDF, ${document.label.toLowerCase()} theme`}
+                >
+                  <div class="object-fallback">
+                    <p>Your browser cannot display the embedded PDF.</p>
+                    <a href={document.viewerUrl} target="_blank">
+                      Open the PDF in a new tab
+                    </a>
+                  </div>
+                </object>
+              </div>
+            ))}
           </>
         ) : (
           <div class="empty-state cv-unavailable">
-            <h2>The CV is temporarily unavailable.</h2>
+            <h2>The CV PDFs are temporarily unavailable.</h2>
             <p>
-              The build could not retrieve a PDF and no previous local copy was available. Run the
-              CV synchronization command, then rebuild the site.
+              The build could not retrieve either PDF and no previous local copies were available.
+              Run the CV synchronization command, then rebuild the site.
             </p>
             <a class="button button--secondary" href="/about">
               Return to About
@@ -165,9 +244,9 @@ const cvStructuredData = cvExists
 
   .cv-hero__grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 0.66fr);
     align-items: end;
-    gap: 2rem;
+    gap: clamp(2rem, 6vw, 5rem);
   }
 
   .back-link {
@@ -181,48 +260,216 @@ const cvStructuredData = cvExists
     text-decoration: none;
   }
 
-  .cv-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: end;
-    gap: 0.7rem;
+  :global(html[data-theme='light']) .cv-theme--dark,
+  :global(html[data-theme='dark']) .cv-theme--light {
+    display: none;
   }
 
-  .document-meta {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: 0;
-    margin: 0 0 1rem;
-    overflow: hidden;
-  }
-
-  .document-meta div {
-    min-height: 5.2rem;
-    padding: 0.9rem;
-    border-right: 1px solid var(--border);
-  }
-
-  .document-meta div:last-child {
-    border-right: 0;
-  }
-
-  .document-meta dt {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: var(--text-faint);
+  .cv-files {
+    padding: 0.9rem 1.1rem 1rem;
     font-family: var(--font-mono);
-    font-size: 0.58rem;
-    text-transform: uppercase;
+    font-size: 0.7rem;
   }
 
-  .document-meta dd {
-    margin: 0.45rem 0 0;
+  .cv-files__command {
+    margin: 0 0 0.6rem;
+    color: var(--term-cyan);
+    font-size: inherit;
+  }
+
+  .cv-files__command span {
+    color: var(--success);
+  }
+
+  .cv-files__list {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0;
+    margin: 0 -0.55rem;
+    list-style: none;
+  }
+
+  .cv-file {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.55rem 0.55rem 0.55rem 0.7rem;
+    border-radius: var(--radius-sm);
+    transition: background var(--duration-fast);
+  }
+
+  .cv-file::before {
+    position: absolute;
+    top: 0.45rem;
+    bottom: 0.45rem;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: transparent;
+    content: '';
+  }
+
+  .cv-file__icon {
+    color: var(--text-faint);
+  }
+
+  .cv-file__filename,
+  .cv-file__meta {
+    margin: 0;
+  }
+
+  .cv-file__filename {
     overflow: hidden;
-    font-size: 0.73rem;
+    color: var(--text);
     font-weight: 700;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .cv-file__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.8rem;
+    margin-top: 0.15rem;
+    color: var(--text-faint);
+  }
+
+  .cv-file__tag {
+    display: none;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--success);
+  }
+
+  .cv-file__tag::before {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: currentColor;
+    content: '';
+  }
+
+  .cv-file__actions {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .cv-file__action {
+    display: inline-flex;
+    min-width: 2.1rem;
+    min-height: 2.1rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-soft);
+    font-weight: 700;
+    text-decoration: none;
+    transition:
+      border-color var(--duration-fast),
+      background var(--duration-fast),
+      color var(--duration-fast);
+  }
+
+  .cv-file__action:hover {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    color: var(--accent-text);
+  }
+
+  /* The row whose PDF the preview below is showing, like the cursor line in Yazi. */
+  :global(html[data-theme='light']) .cv-file--follow.cv-file--light,
+  :global(html[data-theme='dark']) .cv-file--follow.cv-file--dark,
+  .cv-file--single {
+    background: var(--accent-soft);
+  }
+
+  :global(html[data-theme='light']) .cv-file--follow.cv-file--light::before,
+  :global(html[data-theme='dark']) .cv-file--follow.cv-file--dark::before,
+  .cv-file--single::before {
+    background: var(--accent);
+  }
+
+  :global(html[data-theme='light']) .cv-file--follow.cv-file--light .cv-file__icon,
+  :global(html[data-theme='dark']) .cv-file--follow.cv-file--dark .cv-file__icon,
+  .cv-file--single .cv-file__icon {
+    color: var(--accent-text);
+  }
+
+  :global(html[data-theme='light']) .cv-file--follow.cv-file--light .cv-file__meta,
+  :global(html[data-theme='dark']) .cv-file--follow.cv-file--dark .cv-file__meta,
+  .cv-file--single .cv-file__meta {
+    color: var(--text-soft);
+  }
+
+  :global(html[data-theme='light']) .cv-file--follow.cv-file--light .cv-file__tag,
+  :global(html[data-theme='dark']) .cv-file--follow.cv-file--dark .cv-file__tag,
+  .cv-file--single .cv-file__tag {
+    display: inline-flex;
+  }
+
+  :global(html[data-theme='light']) .cv-file--follow.cv-file--light .cv-file__action--open,
+  :global(html[data-theme='dark']) .cv-file--follow.cv-file--dark .cv-file__action--open,
+  .cv-file--single .cv-file__action--open {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+
+  :global(html[data-theme='light']) .cv-file--follow.cv-file--light .cv-file__action--open:hover,
+  :global(html[data-theme='dark']) .cv-file--follow.cv-file--dark .cv-file__action--open:hover,
+  .cv-file--single .cv-file__action--open:hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+  }
+
+  .cv-files__error {
+    margin: 0;
+    color: var(--warning);
+  }
+
+  .cv-files__status {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1rem;
+    margin: 0.7rem 0 0;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--border-strong);
+  }
+
+  .cv-files__status div {
+    min-width: 0;
+  }
+
+  .cv-files__status dt {
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  .cv-files__status dd {
+    margin: 0.2rem 0 0;
+    overflow: hidden;
+    color: var(--text-soft);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cv-files__status a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .cv-files__status a:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  .cv-files__branch {
+    color: var(--text-faint);
   }
 
   .document-frame {
@@ -278,7 +525,7 @@ const cvStructuredData = cvExists
     height: min(74rem, calc(100vh - 7rem));
     min-height: 45rem;
     border: 0;
-    background: #e6e6e6;
+    background: var(--surface-inset);
   }
 
   .object-fallback {
@@ -323,31 +570,16 @@ const cvStructuredData = cvExists
     margin-top: 1.3rem;
   }
 
-  @media (max-width: 52rem) {
-    .document-meta {
-      grid-template-columns: repeat(2, 1fr);
-    }
-
-    .document-meta div {
-      border-bottom: 1px solid var(--border);
-    }
-
-    .document-meta div:nth-child(2) {
-      border-right: 0;
-    }
-
-    .document-meta div:nth-last-child(-n + 2) {
-      border-bottom: 0;
+  @media (max-width: 48rem) {
+    .cv-hero__grid {
+      grid-template-columns: 1fr;
     }
   }
 
   @media (max-width: 42rem) {
-    .cv-hero__grid {
-      grid-template-columns: 1fr;
-    }
-
-    .cv-actions {
-      justify-content: start;
+    .cv-file__action {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
     }
 
     .document-frame {
@@ -360,19 +592,6 @@ const cvStructuredData = cvExists
   }
 
   @media (max-width: 27rem) {
-    .document-meta {
-      grid-template-columns: 1fr;
-    }
-
-    .document-meta div {
-      border-right: 0;
-      border-bottom: 1px solid var(--border) !important;
-    }
-
-    .document-meta div:last-child {
-      border-bottom: 0 !important;
-    }
-
     .cv-mobile-notice {
       align-items: start;
       flex-direction: column;

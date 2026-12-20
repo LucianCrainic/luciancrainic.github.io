@@ -1,10 +1,16 @@
 import { expect, test } from '@playwright/test';
 
+const cvDocuments = {
+  light: 'Lucian-Crainic-CV-light.pdf',
+  dark: 'Lucian-Crainic-CV-dark.pdf'
+} as const;
+
+const viewerUrl = (filename: string) =>
+  `/cv/${filename}#view=FitH&toolbar=1&navpanes=0&pagemode=none`;
+
 test.describe('CV page', () => {
-  test('exposes a valid PDF through open, download, and embedded fallback paths', async ({
-    page,
-    isMobile
-  }) => {
+  test('serves both themed PDFs and follows the active site theme', async ({ page, isMobile }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
     const response = await page.goto('/cv');
     expect(response?.status()).toBe(200);
     await expect(
@@ -14,29 +20,66 @@ test.describe('CV page', () => {
       })
     ).toBeVisible();
 
-    const openPdf = page.getByRole('link', { name: 'Open PDF', exact: true }).first();
-    const download = page.getByRole('link', { name: 'Download CV' });
-    await expect(openPdf).toHaveAttribute('href', '/cv/Lucian-Crainic-CV.pdf');
-    await expect(openPdf).toHaveAttribute('target', '_blank');
-    await expect(download).toHaveAttribute('href', '/cv/Lucian-Crainic-CV.pdf');
-    await expect(download).toHaveAttribute('download', 'Lucian-Crainic-CV.pdf');
+    const lightUrl = viewerUrl(cvDocuments.light);
+    const darkUrl = viewerUrl(cvDocuments.dark);
+    const files = page.getByRole('region', { name: /CV files/ });
+    await expect(files.getByRole('link', { name: 'Open Light PDF', exact: true })).toHaveAttribute(
+      'href',
+      lightUrl
+    );
+    await expect(files.getByRole('link', { name: 'Open Dark PDF', exact: true })).toHaveAttribute(
+      'href',
+      darkUrl
+    );
+    const lightFile = files.locator('[data-cv-file-theme="light"]');
+    const darkFile = files.locator('[data-cv-file-theme="dark"]');
+    await expect(lightFile.getByText('in preview')).toBeVisible();
+    await expect(darkFile.getByText('in preview')).toBeHidden();
+    await expect(
+      files.getByRole('link', { name: 'LucianCrainic/curriculumvitae' })
+    ).toHaveAttribute('href', 'https://github.com/LucianCrainic/curriculumvitae');
 
-    const pdfResponse = await page.request.get('/cv/Lucian-Crainic-CV.pdf');
-    expect(pdfResponse.status()).toBe(200);
-    expect(pdfResponse.headers()['content-type']).toContain('application/pdf');
-    expect((await pdfResponse.body()).subarray(0, 5).toString()).toBe('%PDF-');
+    for (const [theme, filename] of Object.entries(cvDocuments)) {
+      const label = `Download ${theme[0]?.toUpperCase()}${theme.slice(1)} PDF`;
+      const download = files.getByRole('link', { name: label, exact: true });
+      await expect(download).toHaveAttribute('href', `/cv/${filename}`);
+      await expect(download).toHaveAttribute('download', filename);
 
-    const frame = page.locator('object[type="application/pdf"]');
-    await expect(frame).toHaveAttribute('data', /Lucian-Crainic-CV\.pdf#view=FitH&toolbar=1$/);
-    await expect(frame).toContainText('Your browser cannot display the embedded PDF.');
+      const pdfResponse = await page.request.get(`/cv/${filename}`);
+      expect(pdfResponse.status()).toBe(200);
+      expect(pdfResponse.headers()['content-type']).toContain('application/pdf');
+      expect((await pdfResponse.body()).subarray(0, 5).toString()).toBe('%PDF-');
+    }
+
+    const lightFrame = page.locator('[data-cv-document-theme="light"]');
+    const darkFrame = page.locator('[data-cv-document-theme="dark"]');
+    await expect(lightFrame.locator('object')).toHaveAttribute('data', lightUrl);
+    await expect(darkFrame.locator('object')).toHaveAttribute('data', darkUrl);
+    await expect(lightFrame.locator('object')).toContainText(
+      'Your browser cannot display the embedded PDF.'
+    );
 
     if (isMobile) {
-      await expect(frame).toBeHidden();
+      await expect(lightFrame).toBeHidden();
       await expect(
-        page.getByRole('heading', { level: 2, name: 'Open the full PDF' })
+        page.getByRole('heading', { level: 2, name: 'Open the light PDF' })
       ).toBeVisible();
+      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+      await page.getByRole('button', { name: 'Use dark theme' }).click();
+      await page.getByRole('button', { name: 'Close navigation menu' }).click();
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'Open the dark PDF' })
+      ).toBeVisible();
+      await expect(darkFile.getByText('in preview')).toBeVisible();
+      await expect(lightFile.getByText('in preview')).toBeHidden();
     } else {
-      await expect(frame).toBeVisible();
+      await expect(lightFrame).toBeVisible();
+      await expect(darkFrame).toBeHidden();
+      await page.getByRole('button', { name: 'Use dark theme' }).click();
+      await expect(lightFrame).toBeHidden();
+      await expect(darkFrame).toBeVisible();
+      await expect(darkFile.getByText('in preview')).toBeVisible();
+      await expect(lightFile.getByText('in preview')).toBeHidden();
     }
   });
 });

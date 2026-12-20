@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-labelledby="title">
+  <title id="title">Lucian D. Crainic — portfolio and technical blog</title>
+  <defs>
+    <style>
+      .sans { font-family: Manrope, Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; }
+    </style>
+    <clipPath id="frame"><rect width="1280" height="360" rx="28"/></clipPath>
+    <pattern id="grid" x="0" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#4d55d7" stroke-opacity="0.13"/>
+    </pattern>
+    <radialGradient id="grid-fade" cx="0.5" cy="0.5" r="0.6">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="grid-mask"><rect width="1280" height="360" fill="url(#grid-fade)"/></mask>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#4d55d7" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#4d55d7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="360" fill="#f6f6f3"/>
+    <rect width="1280" height="360" fill="url(#grid)" mask="url(#grid-mask)"/>
+    <ellipse cx="640" cy="190" rx="440" ry="200" fill="url(#glow)"/>
+  </g>
+  <rect x="0.5" y="0.5" width="1279" height="359" rx="27.5" fill="none" stroke="#d9dad5"/>
+
+  <svg x="580" y="44" width="120" height="71" viewBox="259 369 787 467" preserveAspectRatio="xMidYMid meet">
+    <path d="M 1022 749 L 978 705 L 976 705 L 955 723 L 930 737 L 907 745 L 890 748 L 857 748 L 833 743 L 803 730 L 785 717 L 781 716 L 766 740 L 744 765 L 744 767 L 777 789 L 814 804 L 848 811 L 889 812 L 918 808 L 958 795 L 998 772 L 1022 751 Z M 398 726 L 607 727 L 618 725 L 645 714 L 661 703 L 682 682 L 692 666 L 692 664 L 463 664 L 463 457 L 601 457 L 629 462 L 659 475 L 683 493 L 702 515 L 715 539 L 719 551 L 784 551 L 782 537 L 772 509 L 754 477 L 729 448 L 703 427 L 666 407 L 634 397 L 601 393 L 399 393 Z M 283 394 L 283 812 L 606 812 L 623 810 L 662 799 L 696 782 L 719 765 L 741 743 L 752 729 L 764 710 L 778 678 L 786 646 L 787 625 L 725 625 L 721 647 L 715 664 L 707 680 L 691 702 L 678 715 L 661 728 L 645 737 L 623 745 L 608 748 L 348 748 L 347 393 Z M 745 437 L 746 441 L 770 469 L 781 488 L 799 476 L 819 466 L 837 460 L 858 456 L 888 456 L 910 460 L 935 469 L 958 483 L 976 499 L 978 499 L 1022 455 L 1022 452 L 1005 437 L 975 417 L 934 400 L 898 393 L 853 393 L 836 395 L 812 401 L 793 408 L 771 419 Z" fill="#17191d" fill-rule="evenodd"/>
+    <path d="M 725 569 L 727 607 L 787 607 L 787 569 Z" fill="#4d55d7" fill-rule="evenodd"/>
+  </svg>
+
+  <line x1="444" y1="163" x2="476" y2="163" stroke="#3038a6" stroke-width="1.5"/>
+  <line x1="804" y1="163" x2="836" y2="163" stroke="#3038a6" stroke-width="1.5"/>
+  <text class="mono" x="640" y="168" fill="#3038a6" font-size="14" font-weight="700" letter-spacing="2.4" text-anchor="middle">PORTFOLIO · TECHNICAL BLOG</text>
+  <text class="sans" x="640" y="238" fill="#17191d" font-size="64" font-weight="800" letter-spacing="-1" text-anchor="middle">Lucian D. Crainic</text>
+  <text class="sans" x="640" y="290" fill="#525761" font-size="22" text-anchor="middle">Software quality, systems performance, and careful technical experimentation.</text>
+</svg>

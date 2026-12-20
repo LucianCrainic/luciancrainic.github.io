@@ -1,11 +1,22 @@
 ---
-import { ContactRound, GitBranch, Mail, Menu, Monitor, Moon, Search, Sun, X } from '@lucide/astro';
+import {
+  BriefcaseBusiness,
+  ChevronDown,
+  ContactRound,
+  FlaskConical,
+  GitBranch,
+  GitFork,
+  Mail,
+  Menu,
+  Monitor,
+  Moon,
+  Search,
+  Sun,
+  X
+} from '@lucide/astro';
 import BrandLockup from '@/components/brand/BrandLockup.astro';
-
-interface NavigationItem {
-  label: string;
-  href: string;
-}
+import { getActiveNavigationHref, pathMatchLength } from '@/lib/views';
+import type { SiteView } from '@/types/view';
 
 interface SocialLinks {
   github?: string;
@@ -15,15 +26,22 @@ interface SocialLinks {
 
 interface Props {
   siteName: string;
-  navigation: NavigationItem[];
+  views: SiteView[];
+  currentView: SiteView;
   social?: SocialLinks;
 }
 
-const { siteName, navigation, social = {} } = Astro.props;
+const { siteName, views, currentView, social = {} } = Astro.props;
 const pathname = Astro.url.pathname;
-const isHome = pathname === '/';
-const isActive = (href: string) =>
-  href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+const navigation = currentView.navigation;
+const activeHref = getActiveNavigationHref(pathname, navigation);
+const isActive = (href: string) => href === activeHref;
+const isViewHome =
+  pathMatchLength(pathname, currentView.home) > 0 && activeHref === currentView.home;
+const viewIcons = { work: BriefcaseBusiness, research: FlaskConical };
+// The current view is "page" on its own home and "true" on its other pages.
+const viewCurrent = (view: SiteView) =>
+  view.id === currentView.id ? (isViewHome ? 'page' : 'true') : undefined;
 const emailHref = social.email
   ? social.email.startsWith('mailto:')
     ? social.email
@@ -31,9 +49,52 @@ const emailHref = social.email
   : '';
 ---
 
-<header class="site-header" data-site-header>
+<header class="site-header" data-site-header data-current-view={currentView.id}>
   <div class="shell header-inner">
-    <BrandLockup displayName={siteName} href="/" mode="compact" class="header-brand" />
+    <div class="header-start">
+      <BrandLockup displayName={siteName} href="/" mode="compact" class="header-brand" />
+
+      <nav class="branch-switch" aria-label="Site view" data-view-switch>
+        <details class="branch-switch__details" data-branch-menu>
+          <summary
+            class="branch-switch__chip"
+            aria-label={`Current view: ${currentView.label}. Switch view`}
+            title="Switch between the work and research views"
+          >
+            <GitFork aria-hidden="true" size={14} stroke-width={1.9} />
+            <span class="branch-switch__current" aria-hidden="true">{currentView.label}</span>
+            <ChevronDown
+              class="branch-switch__chevron"
+              aria-hidden="true"
+              size={13}
+              stroke-width={2}
+            />
+          </summary>
+
+          <div class="branch-switch__panel">
+            <p class="branch-switch__command" aria-hidden="true">
+              <span class="branch-switch__prompt">$</span>
+              <span data-branch-command>git branch</span>
+            </p>
+            <ul>
+              {
+                views.map((view) => (
+                  <li>
+                    <a href={view.home} data-view-link={view.id} aria-current={viewCurrent(view)}>
+                      <span class="branch-switch__marker" aria-hidden="true">
+                        {view.id === currentView.id ? '*' : ''}
+                      </span>
+                      <span class="branch-switch__name">{view.label}</span>
+                      <span class="branch-switch__description">{view.description}</span>
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
+        </details>
+      </nav>
+    </div>
 
     <nav class="desktop-nav" aria-label="Primary navigation">
       <ul>
@@ -125,7 +186,7 @@ const emailHref = social.email
   </div>
 
   {
-    isHome && (
+    isViewHome && (
       <div class="page-progress" data-page-progress aria-hidden="true">
         <span />
       </div>
@@ -141,7 +202,35 @@ const emailHref = social.email
         </button>
       </div>
 
+      <nav class="mobile-views" aria-label="Mobile site view">
+        <p class="control-label">View</p>
+        <ul>
+          {
+            views.map((view) => {
+              const Icon = viewIcons[view.id];
+              return (
+                <li>
+                  <a
+                    href={view.home}
+                    data-menu-link
+                    data-view-link={view.id}
+                    aria-current={viewCurrent(view)}
+                  >
+                    <Icon aria-hidden="true" size={18} stroke-width={1.8} />
+                    <span>
+                      <strong>{view.label}</strong>
+                      <small>{view.description}</small>
+                    </span>
+                  </a>
+                </li>
+              );
+            })
+          }
+        </ul>
+      </nav>
+
       <nav aria-label="Mobile navigation">
+        <p class="control-label mobile-nav-label">{currentView.label}</p>
         <ul>
           {
             navigation.map((item, index) => (
@@ -164,13 +253,13 @@ const emailHref = social.email
         <div>
           <p class="control-label">Theme</p>
           <div class="theme-control theme-control--labeled" role="group" aria-label="Color theme">
-            <button type="button" data-theme-value="light">
+            <button type="button" data-theme-value="light" aria-label="Use light theme">
               <Sun aria-hidden="true" size={15} /> Light
             </button>
-            <button type="button" data-theme-value="system">
+            <button type="button" data-theme-value="system" aria-label="Use system theme">
               <Monitor aria-hidden="true" size={15} /> System
             </button>
-            <button type="button" data-theme-value="dark">
+            <button type="button" data-theme-value="dark" aria-label="Use dark theme">
               <Moon aria-hidden="true" size={15} /> Dark
             </button>
           </div>
@@ -246,6 +335,7 @@ const emailHref = social.email
     header.dataset.initialized = 'true';
 
     applyTheme(getMode(), false);
+    initializeBranchMenu(header);
 
     header.querySelectorAll<HTMLButtonElement>('[data-theme-value]').forEach((button) => {
       button.addEventListener('click', () => {
@@ -324,6 +414,103 @@ const emailHref = social.email
     });
   }
 
+  /**
+   * Enhances the native <details> view switch (which already opens without JavaScript) with
+   * menu-like behaviour: Escape, outside clicks, and focus leaving close it; arrow keys move
+   * between branches; and the panel's command line previews `git checkout <view>`.
+   */
+  let branchMenuLifecycle: AbortController | undefined;
+
+  function initializeBranchMenu(header: HTMLElement) {
+    // The header is re-rendered on client-side navigation; drop listeners from the old one.
+    branchMenuLifecycle?.abort();
+    branchMenuLifecycle = new AbortController();
+    const { signal } = branchMenuLifecycle;
+
+    const menu = header.querySelector<HTMLDetailsElement>('[data-branch-menu]');
+    const summary = menu?.querySelector<HTMLElement>('summary');
+    const command = menu?.querySelector<HTMLElement>('[data-branch-command]');
+    if (!menu || !summary) return;
+    const links = [...menu.querySelectorAll<HTMLAnchorElement>('[data-view-link]')];
+    const defaultCommand = command?.textContent ?? 'git branch';
+
+    const close = (restoreFocus: boolean) => {
+      if (!menu.open) return;
+      menu.open = false;
+      if (restoreFocus) summary.focus();
+    };
+
+    menu.addEventListener('toggle', () => {
+      if (command) command.textContent = defaultCommand;
+      if (menu.open) {
+        window.dispatchEvent(new CustomEvent('ldc:close-overlays', { detail: { source: menu } }));
+      }
+    });
+
+    menu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu.open) {
+        event.preventDefault();
+        close(true);
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      if (!menu.open) menu.open = true;
+      const index = links.indexOf(document.activeElement as HTMLAnchorElement);
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      const next =
+        index === -1
+          ? event.key === 'ArrowDown'
+            ? 0
+            : links.length - 1
+          : (index + step + links.length) % links.length;
+      links[next]?.focus();
+    });
+
+    menu.addEventListener('focusout', (event) => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && !menu.contains(next)) close(false);
+    });
+
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (menu.open && !menu.contains(event.target as Node)) close(false);
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      'ldc:close-overlays',
+      (event) => {
+        // Another overlay (the command palette or the mobile menu) is opening.
+        const source = (event as CustomEvent<{ source?: unknown } | null>).detail?.source;
+        if (source !== menu) close(false);
+      },
+      { signal }
+    );
+
+    for (const link of links) {
+      const preview = () => {
+        if (!command) return;
+        const isCurrent = link.hasAttribute('aria-current');
+        command.textContent = isCurrent
+          ? defaultCommand
+          : `git checkout ${link.dataset.viewLink ?? ''}`;
+      };
+      const reset = () => {
+        if (command) command.textContent = defaultCommand;
+      };
+      link.addEventListener('pointerenter', preview);
+      link.addEventListener('focus', preview);
+      link.addEventListener('pointerleave', reset);
+      link.addEventListener('blur', reset);
+      link.addEventListener('click', () => {
+        menu.open = false;
+      });
+    }
+  }
+
   function initializePageProgress() {
     const progress = document.querySelector<HTMLElement>('[data-page-progress]');
     if (!progress || progress.dataset.initialized === 'true') return;
@@ -353,9 +540,6 @@ const emailHref = social.email
   document.addEventListener('astro:after-swap', initializePageProgress);
   themeQuery.addEventListener('change', () => {
     if (getMode() === 'system') applyTheme('system', false);
-  });
-  window.addEventListener('ldc:theme-toggle', () => {
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   });
 </script>
 
@@ -403,8 +587,169 @@ const emailHref = social.email
     gap: 1.2rem;
   }
 
+  .header-start {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: clamp(0.6rem, 1.6vw, 1.1rem);
+  }
+
   .header-inner :global(.header-brand) {
     min-width: max-content;
+  }
+
+  /* View switch: a git-style branch chip that opens a `git branch` listing. */
+  .branch-switch {
+    position: relative;
+    flex: none;
+  }
+
+  .branch-switch__chip {
+    display: inline-flex;
+    height: 1.9rem;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0 0.5rem 0 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    color: var(--accent-text);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    list-style: none;
+    user-select: none;
+    transition:
+      border-color var(--duration-fast),
+      background-color var(--duration-fast);
+  }
+
+  .branch-switch__chip::-webkit-details-marker {
+    display: none;
+  }
+
+  .branch-switch__chip:hover,
+  .branch-switch__details[open] > .branch-switch__chip {
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+    background: var(--accent-soft);
+  }
+
+  .branch-switch__chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .branch-switch__current,
+  .branch-switch__name {
+    text-transform: lowercase;
+  }
+
+  .branch-switch__current {
+    color: var(--text);
+  }
+
+  .branch-switch__chip :global(.branch-switch__chevron) {
+    color: var(--text-faint);
+    transition: transform var(--duration-fast);
+  }
+
+  .branch-switch__details[open] :global(.branch-switch__chevron) {
+    transform: rotate(180deg);
+  }
+
+  .branch-switch__panel {
+    position: absolute;
+    z-index: 60;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    width: min(19rem, calc(100vw - 2rem));
+    padding: 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-md);
+    transform-origin: top left;
+  }
+
+  .branch-switch__details[open] .branch-switch__panel {
+    animation: branch-panel-in var(--duration-fast) ease-out;
+  }
+
+  @keyframes branch-panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(-0.25rem) scale(0.98);
+    }
+  }
+
+  .branch-switch__command {
+    display: flex;
+    gap: 0.45rem;
+    margin: 0 0 0.4rem;
+    padding: 0.1rem 0.45rem 0.45rem;
+    border-bottom: 1px dashed var(--border);
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .branch-switch__prompt {
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  .branch-switch ul {
+    display: grid;
+    gap: 0.15rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .branch-switch a {
+    display: grid;
+    grid-template-columns: 0.9rem minmax(0, 1fr);
+    column-gap: 0.3rem;
+    padding: 0.45rem 0.45rem 0.5rem;
+    border-radius: var(--radius-sm);
+    color: var(--text-soft);
+    text-decoration: none;
+    transition: background-color var(--duration-fast);
+  }
+
+  .branch-switch a:hover,
+  .branch-switch a:focus-visible {
+    background: var(--page-soft);
+    color: var(--text);
+  }
+
+  .branch-switch a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .branch-switch a[aria-current] {
+    color: var(--accent-text);
+  }
+
+  .branch-switch__marker,
+  .branch-switch__name {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .branch-switch__marker {
+    color: var(--success);
+  }
+
+  .branch-switch__description {
+    grid-column: 2;
+    margin-top: 0.15rem;
+    color: var(--text-faint);
+    font-size: 0.72rem;
+    line-height: 1.4;
   }
 
   .desktop-nav {
@@ -590,10 +935,6 @@ const emailHref = social.email
     box-shadow: -12px 0 40px rgb(0 0 0 / 0.16);
   }
 
-  .mobile-menu[open] .mobile-menu__panel {
-    animation: menu-enter var(--duration) ease-out;
-  }
-
   .mobile-menu__heading {
     display: flex;
     height: var(--nav-height);
@@ -609,9 +950,56 @@ const emailHref = social.email
   }
 
   .mobile-menu nav ul {
-    padding: 1rem;
+    padding: 0 1rem 1rem;
     margin: 0;
     list-style: none;
+  }
+
+  .mobile-menu nav > .control-label {
+    padding: 1rem 1.65rem 0.1rem;
+    margin: 0;
+  }
+
+  .mobile-views {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mobile-views ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .mobile-menu .mobile-views a {
+    min-height: 0;
+    align-items: start;
+    gap: 0.55rem;
+    padding: 0.7rem;
+    border: 1px solid var(--border);
+    font-size: 0.86rem;
+  }
+
+  .mobile-menu .mobile-views a[aria-current] {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    background: var(--accent-soft);
+  }
+
+  .mobile-views a svg {
+    flex: none;
+    margin-top: 0.1rem;
+    color: var(--accent-text);
+  }
+
+  .mobile-views a span {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .mobile-views small {
+    color: var(--text-soft);
+    font-size: 0.66rem;
+    font-weight: 500;
+    line-height: 1.4;
   }
 
   .mobile-menu nav a {
@@ -678,15 +1066,6 @@ const emailHref = social.email
     text-decoration: none;
   }
 
-  @keyframes menu-enter {
-    from {
-      transform: translateX(100%);
-    }
-    to {
-      transform: translateX(0);
-    }
-  }
-
   @media (max-width: 54rem) {
     .desktop-nav,
     .desktop-theme,
@@ -722,6 +1101,38 @@ const emailHref = social.email
     }
   }
 
+  @media (forced-colors: active) {
+    .branch-switch a[aria-current] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  @media (max-width: 30rem) {
+    .header-start {
+      gap: 0.5rem;
+    }
+  }
+
+  /* Below 23rem the mobile menu's view cards take over. */
+  @media (max-width: 23rem) {
+    .branch-switch {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .branch-switch__details[open] .branch-switch__panel {
+      animation: none;
+    }
+
+    .branch-switch__chip,
+    .branch-switch__chip :global(.branch-switch__chevron),
+    .branch-switch a {
+      transition: none;
+    }
+  }
+
   @media (max-width: 24rem) {
     .header-inner {
       gap: 0.4rem;
@@ -733,10 +1144,6 @@ const emailHref = social.email
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .mobile-menu[open] .mobile-menu__panel {
-      animation: none;
-    }
-
     .page-progress span {
       transition: none;
     }

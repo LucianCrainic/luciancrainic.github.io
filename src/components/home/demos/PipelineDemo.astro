@@ -1,0 +1,196 @@
+---
+import { RotateCcw } from '@lucide/astro';
+import TechIcon from '@/components/common/TechIcon.astro';
+import type { FocusDemo } from '@/config/schema';
+import { pipelineSchedule } from '@/lib/focus-demo';
+
+interface Props {
+  demo: Extract<FocusDemo, { kind: 'pipeline' }>;
+}
+
+const { demo } = Astro.props;
+const { stages } = pipelineSchedule(demo.stages);
+const jobCount = stages.reduce((count, stage) => count + stage.jobs.length, 0);
+---
+
+<div class="demo-bar">
+  <TechIcon label="GitLab" size={12} />
+  <span class="demo-title" aria-hidden="true">pipeline · {demo.ref}</span>
+  <button class="demo-replay" type="button" data-demo-replay hidden>
+    <RotateCcw aria-hidden="true" size={12} stroke-width={2.2} />
+    <span class="sr-only">Retry the pipeline</span>
+  </button>
+</div>
+
+<div
+  class="demo-body pipeline-demo"
+  role="img"
+  aria-label={`CI/CD pipeline for ${demo.ref}: ${stages.map((stage) => `${stage.name} (${stage.jobs.length} job${stage.jobs.length === 1 ? '' : 's'})`).join(', then ')}. All ${jobCount} jobs pass.`}
+>
+  <ol class="pipeline-demo__stages" style={`--stage-count: ${stages.length}`}>
+    {
+      stages.map((stage) => (
+        <li class="pipeline-demo__stage">
+          <span class="pipeline-demo__stage-name">{stage.name}</span>
+          <ol class="pipeline-demo__jobs">
+            {stage.jobs.map((job) => (
+              <li class="pipeline-demo__job">
+                <span class="demo-stack pipeline-demo__icon">
+                  <span
+                    class="job-icon job-icon--pending demo-until"
+                    style={`--at: ${job.start}`}
+                  />
+                  <span
+                    class="job-icon job-icon--running demo-during"
+                    style={`--at: ${job.start}; --for: ${job.end - job.start}`}
+                  />
+                  <span class="job-icon job-icon--passed demo-from" style={`--at: ${job.end}`} />
+                </span>
+                <span class="pipeline-demo__name">{job.name}</span>
+              </li>
+            ))}
+          </ol>
+        </li>
+      ))
+    }
+  </ol>
+</div>
+
+<style is:global>
+  .pipeline-demo {
+    padding: 0.85rem 0.7rem;
+  }
+
+  .pipeline-demo__stages {
+    display: grid;
+    grid-template-columns: repeat(var(--stage-count), auto);
+    justify-content: start;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .pipeline-demo__stage-name {
+    display: block;
+    margin: 0 0 0.35rem 0.6rem;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 0.9em;
+  }
+
+  /* Each stage connects to the next: stubs on every job, and a bar spanning a stage's jobs. */
+  .pipeline-demo__jobs {
+    position: relative;
+    display: grid;
+    gap: 0.3rem;
+    padding: 0 0.6rem;
+    margin: 0;
+    list-style: none;
+  }
+
+  .pipeline-demo__jobs::before,
+  .pipeline-demo__jobs::after,
+  .pipeline-demo__job::before,
+  .pipeline-demo__job::after {
+    position: absolute;
+    border: 0 solid var(--border-strong);
+    content: '';
+  }
+
+  .pipeline-demo__jobs::before,
+  .pipeline-demo__jobs::after {
+    inset-block: 0.8rem;
+    border-left-width: 1px;
+  }
+
+  .pipeline-demo__jobs::before {
+    left: 0;
+  }
+
+  .pipeline-demo__jobs::after {
+    right: 0;
+  }
+
+  .pipeline-demo__job::before,
+  .pipeline-demo__job::after {
+    top: 50%;
+    width: 0.6rem;
+    border-top-width: 1px;
+  }
+
+  .pipeline-demo__job::before {
+    right: 100%;
+  }
+
+  .pipeline-demo__job::after {
+    left: 100%;
+  }
+
+  .pipeline-demo__stage:first-child .pipeline-demo__jobs::before,
+  .pipeline-demo__stage:first-child .pipeline-demo__job::before,
+  .pipeline-demo__stage:last-child .pipeline-demo__jobs::after,
+  .pipeline-demo__stage:last-child .pipeline-demo__job::after {
+    display: none;
+  }
+
+  .pipeline-demo__job {
+    position: relative;
+    display: flex;
+    height: 1.6rem;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0 0.45rem;
+    overflow: visible;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+  }
+
+  .pipeline-demo__name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-soft);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .job-icon {
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 1.5px solid var(--text-faint);
+    border-radius: 50%;
+  }
+
+  .job-icon--running {
+    border-color: var(--term-cyan);
+    border-right-color: transparent;
+  }
+
+  .job-icon--passed {
+    display: grid;
+    place-items: center;
+    border-color: var(--success);
+    background: var(--success);
+  }
+
+  .job-icon--passed::after {
+    color: var(--surface);
+    content: '✓';
+    font-size: 0.5rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  [data-animate] .job-icon.job-icon--running {
+    animation:
+      demo-on calc(var(--for) * 1s) calc(var(--at) * 1s),
+      demo-spin 0.7s linear calc(var(--at) * 1s) 6;
+  }
+
+  @media (forced-colors: active) {
+    .job-icon--passed {
+      background: CanvasText;
+    }
+  }
+</style>

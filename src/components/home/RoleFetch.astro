@@ -1,0 +1,269 @@
+---
+import Logo from '@/components/brand/Logo.astro';
+import TechIcon from '@/components/common/TechIcon.astro';
+import type { SiteConfig } from '@/config/schema';
+import { formatMonthDate, toMonthDateAttribute } from '@/lib/utils/date';
+
+type Experience = SiteConfig['experience'][number];
+type Education = SiteConfig['education'][number];
+
+interface Props {
+  experience: Experience;
+  /** Current studies, linked to the Research view. */
+  study?: Education;
+  studyHref?: string;
+  /** Prompt user, as in the hero's Starship prompt. */
+  user: string;
+}
+
+/** How many of the role's abbreviations to list as its systems; the rest stay on About. */
+const SYSTEM_TERM_LIMIT = 4;
+
+const { experience, study, studyHref = '/research', user } = Astro.props;
+const host = experience.company.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-');
+const systems = experience.abbreviations.slice(0, SYSTEM_TERM_LIMIT);
+/* Eight swatches, like the colour blocks fetch tools print under the system summary. */
+const swatches = [
+  'var(--text)',
+  'var(--danger)',
+  'var(--success)',
+  'var(--term-gold)',
+  'var(--accent)',
+  'var(--term-violet)',
+  'var(--term-cyan)',
+  'var(--text-faint)'
+];
+---
+
+<figure class="role-fetch" data-role-fetch>
+  <p class="role-fetch__command" aria-hidden="true">
+    <span class="role-fetch__prompt">❯</span> fastfetch
+  </p>
+  <div class="role-fetch__body">
+    <div class="role-fetch__art" aria-hidden="true">
+      <Logo decorative size="4.6rem" />
+    </div>
+    <div class="role-fetch__info">
+      <figcaption class="role-fetch__title">
+        <span class="role-fetch__user">{user}</span>@<span class="role-fetch__host">{host}</span>
+      </figcaption>
+      <span class="role-fetch__rule" aria-hidden="true"></span>
+      <dl class="role-fetch__list">
+        <div>
+          <dt>Role</dt>
+          <dd>{experience.role}</dd>
+        </div>
+        <div>
+          <dt>Host</dt>
+          <dd>{experience.company} · {experience.location}</dd>
+        </div>
+        <div>
+          <dt>Uptime</dt>
+          <dd>
+            since <time datetime={toMonthDateAttribute(experience.start_date)}
+              >{formatMonthDate(experience.start_date)}</time
+            >
+          </dd>
+        </div>
+        {
+          systems.length > 0 && (
+            <div>
+              <dt>Systems</dt>
+              <dd>
+                {systems.map((item, index) => (
+                  <>
+                    {index > 0 && ' · '}
+                    <abbr title={item.expansion}>{item.term}</abbr>
+                  </>
+                ))}
+              </dd>
+            </div>
+          )
+        }
+        {
+          experience.standards.length > 0 && (
+            <div>
+              <dt>Standards</dt>
+              <dd>{experience.standards.join(' · ')}</dd>
+            </div>
+          )
+        }
+        <div>
+          <dt>Packages</dt>
+          <dd>
+            <ul class="role-fetch__stack" aria-label="Technology stack">
+              {
+                experience.technologies.map((technology) => (
+                  <li class="tech-chip">
+                    <TechIcon label={technology} size={14} />
+                    {technology}
+                  </li>
+                ))
+              }
+            </ul>
+          </dd>
+        </div>
+        {
+          study && (
+            <div>
+              <dt>Studying</dt>
+              <dd>
+                <a href={studyHref}>
+                  {study.degree} · {study.institution}
+                </a>
+              </dd>
+            </div>
+          )
+        }
+      </dl>
+      <span class="role-fetch__swatches" aria-hidden="true">
+        {swatches.map((color) => <span style={`--swatch: ${color}`} />)}
+      </span>
+    </div>
+  </div>
+</figure>
+
+<style is:global>
+  .role-fetch {
+    min-width: 0;
+    margin: 0;
+    padding: 1rem 1.15rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+
+  .role-fetch__command {
+    margin: 0 0 0.9rem;
+    color: var(--text-soft);
+  }
+
+  .role-fetch__prompt {
+    color: var(--success);
+    font-weight: 700;
+  }
+
+  .role-fetch__body {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1.25rem;
+  }
+
+  .role-fetch__art {
+    width: 5.5rem;
+    padding-top: 0.2rem;
+  }
+
+  .role-fetch__title {
+    color: var(--text-faint);
+    font-weight: 700;
+  }
+
+  .role-fetch__user {
+    color: var(--term-amber);
+  }
+
+  .role-fetch__host {
+    color: var(--term-cyan);
+  }
+
+  .role-fetch__rule {
+    display: block;
+    width: 100%;
+    max-width: 16rem;
+    margin: 0.3rem 0 0.55rem;
+    border-top: 1px dashed var(--border-strong);
+  }
+
+  .role-fetch__list {
+    display: grid;
+    gap: 0.32rem;
+    margin: 0;
+  }
+
+  .role-fetch__list > div {
+    display: grid;
+    grid-template-columns: 5.6rem minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+
+  .role-fetch__list dt {
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  .role-fetch__list dt::after {
+    color: var(--text-faint);
+    content: ':';
+  }
+
+  .role-fetch__list dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .role-fetch__list abbr {
+    text-decoration: underline dotted var(--border-strong);
+    text-underline-offset: 0.2em;
+  }
+
+  .role-fetch__list a {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent-text) 35%, transparent);
+    text-underline-offset: 0.2em;
+  }
+
+  .role-fetch__list a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .role-fetch__stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.35rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .role-fetch__swatches {
+    display: flex;
+    margin-top: 0.9rem;
+  }
+
+  .role-fetch__swatches span {
+    width: 1.35rem;
+    height: 0.7rem;
+    background: var(--swatch);
+  }
+
+  @media (max-width: 30rem) {
+    .role-fetch__body {
+      grid-template-columns: 1fr;
+    }
+
+    .role-fetch__art {
+      display: none;
+    }
+
+    .role-fetch__list > div {
+      grid-template-columns: 1fr;
+      gap: 0.05rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .role-fetch__swatches {
+      display: none;
+    }
+  }
+</style>

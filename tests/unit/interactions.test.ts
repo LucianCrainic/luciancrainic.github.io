@@ -1,97 +1,102 @@
 import {
+  bestCommandIndex,
   buildPaletteCommands,
+  commandIdForHref,
   filterCommands,
-  matchesCommandQuery
+  scoreCommand
 } from '@/lib/interactions/commands';
-import {
-  advanceKonamiSequence,
-  isKonamiSequenceComplete,
-  KONAMI_SEQUENCE
-} from '@/lib/interactions/konami';
-import { parseLabModeValue, serializeLabModeValue } from '@/lib/interactions/lab-mode';
+import type { SiteView } from '@/types/view';
 
 describe('command palette commands', () => {
-  const commands = buildPaletteCommands({
-    navigation: [
-      { label: 'Home', href: '/' },
-      { label: 'Projects', href: '/work' },
-      { label: 'Blog', href: '/notes' },
-      { label: 'About', href: '/profile' },
-      { label: 'CV', href: '/resume' }
-    ],
-    social: {
-      github: 'https://github.com/LucianCrainic',
-      linkedin: 'https://www.linkedin.com/in/lucian-dorin-crainic'
+  const views: SiteView[] = [
+    {
+      id: 'work',
+      label: 'Work',
+      description: 'Professional work.',
+      home: '/',
+      navigation: [
+        { label: 'Home', href: '/' },
+        { label: 'Projects', href: '/projects' },
+        { label: 'Resume', href: '/resume' },
+        { label: 'Blog', href: '/blog' }
+      ]
+    },
+    {
+      id: 'research',
+      label: 'Research',
+      description: 'Studies and research.',
+      home: '/research',
+      navigation: [
+        { label: 'Overview', href: '/research' },
+        { label: 'Projects', href: '/research/projects' },
+        { label: 'Blog', href: '/blog' }
+      ]
     }
-  });
+  ];
+  const commands = buildPaletteCommands(views);
 
-  it('uses configured navigation and social destinations', () => {
-    expect(commands.find((command) => command.id === 'projects')).toMatchObject({
-      kind: 'link',
-      href: '/work'
-    });
-    expect(commands.find((command) => command.id === 'github')).toMatchObject({
-      kind: 'link',
-      href: 'https://github.com/LucianCrainic',
-      external: true
-    });
-    expect(commands.find((command) => command.id === 'linkedin')).toMatchObject({
-      kind: 'link',
-      href: 'https://www.linkedin.com/in/lucian-dorin-crainic',
-      external: true
-    });
-  });
-
-  it('includes every required utility command', () => {
-    expect(commands.map((command) => command.id)).toEqual(
-      expect.arrayContaining(['theme', 'thesis', 'robot-framework', 'diagnostics', 'lab-mode'])
-    );
-  });
-
-  it('filters case-insensitively across labels, descriptions, and keywords', () => {
-    expect(filterCommands(commands, 'ROBOT').map((command) => command.id)).toEqual([
-      'robot-framework'
+  it('lists every navigation page once, then a switch to each view', () => {
+    expect(commands.map((command) => `${command.group}:${command.id}`)).toEqual([
+      'pages:projects',
+      'pages:resume',
+      'pages:blog',
+      'pages:research-projects',
+      'views:view-work',
+      'views:view-research'
     ]);
-    expect(filterCommands(commands, 'high performance').map((command) => command.id)).toContain(
-      'thesis'
-    );
-    expect(matchesCommandQuery(commands[0]!, '')).toBe(true);
-  });
-
-  it('omits unconfigured optional social commands', () => {
-    const withoutSocial = buildPaletteCommands({
-      navigation: [],
-      social: {}
+    expect(commands.find((command) => command.id === 'projects')).toMatchObject({
+      label: 'Projects',
+      href: '/projects',
+      hint: '/projects'
     });
-
-    expect(withoutSocial.some((command) => command.id === 'github')).toBe(false);
-    expect(withoutSocial.some((command) => command.id === 'linkedin')).toBe(false);
-  });
-});
-
-describe('Konami sequence matching', () => {
-  it('recognizes the complete sequence with case-insensitive letter keys', () => {
-    let index = 0;
-    for (const key of [...KONAMI_SEQUENCE.slice(0, -2), 'B', 'A']) {
-      index = advanceKonamiSequence(index, key);
-    }
-
-    expect(isKonamiSequenceComplete(index)).toBe(true);
+    expect(commands.find((command) => command.id === 'resume')).toMatchObject({
+      label: 'Resume',
+      description: 'Resume in the Work view.'
+    });
+    expect(commands.find((command) => command.id === 'view-research')).toMatchObject({
+      label: 'Research view',
+      href: '/research',
+      hint: 'git checkout research'
+    });
   });
 
-  it('resets after a mismatch and preserves an overlapping first key', () => {
-    expect(advanceKonamiSequence(1, 'x')).toBe(0);
-    expect(advanceKonamiSequence(1, 'ArrowUp')).toBe(2);
-    expect(advanceKonamiSequence(Number.NaN, 'ArrowUp')).toBe(1);
+  it('marks external navigation and shows its host as the hint', () => {
+    const [external] = buildPaletteCommands([
+      {
+        id: 'work',
+        label: 'Work',
+        description: 'Work.',
+        home: '/',
+        navigation: [{ label: 'Docs', href: 'https://example.com/docs' }]
+      }
+    ]);
+    expect(external).toMatchObject({ external: true, hint: 'example.com' });
   });
-});
 
-describe('Lab Mode session value', () => {
-  it('uses only the explicit session marker', () => {
-    expect(parseLabModeValue('1')).toBe(true);
-    expect(parseLabModeValue('true')).toBe(false);
-    expect(parseLabModeValue(null)).toBe(false);
-    expect(serializeLabModeValue(true)).toBe('1');
-    expect(serializeLabModeValue(false)).toBeNull();
+  it('derives stable command ids from destinations', () => {
+    expect(commandIdForHref('/')).toBe('home');
+    expect(commandIdForHref('/research/projects')).toBe('research-projects');
+    expect(commandIdForHref('/blog?tag=hpc')).toBe('blog');
+  });
+
+  it('ranks label prefixes above label matches above description matches', () => {
+    expect(scoreCommand('Research projects', 'repositories', 'res')).toBe(0);
+    expect(scoreCommand('Research projects', '', 'proj')).toBe(1);
+    expect(scoreCommand('CV', 'resume pdf', 'resu')).toBe(2);
+    expect(scoreCommand('CV', 'resume pdf', 'xyz')).toBeNull();
+    expect(scoreCommand('CV', 'anything', '  ')).toBe(0);
+  });
+
+  it('matches short queries only at word starts outside the label', () => {
+    expect(scoreCommand('About', 'Career path and life', 'ar')).toBeNull();
+    expect(scoreCommand('About', 'Career path and life', 'li')).toBe(2);
+    expect(scoreCommand('About', 'Career path and life', 'reer')).toBe(2);
+  });
+
+  it('filters case- and accent-insensitively and picks the best match', () => {
+    expect(filterCommands(commands, 'BLÖG').map((command) => command.id)).toEqual(['blog']);
+    expect(commands[bestCommandIndex(commands, 'research')]?.id).toBe('research-projects');
+    expect(commands[bestCommandIndex(commands, 'checkout work')]?.id).toBe('view-work');
+    expect(bestCommandIndex(commands, 'nothing matches this')).toBe(-1);
   });
 });

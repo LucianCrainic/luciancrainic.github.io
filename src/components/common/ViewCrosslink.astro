@@ -1,0 +1,81 @@
+---
+import { ArrowRight, BriefcaseBusiness, FlaskConical } from '@lucide/astro';
+import type { SiteView } from '@/types/view';
+
+interface Props {
+  /** The view this band invites the reader to open. */
+  target: SiteView;
+  eyebrow: string;
+  title: string;
+  description: string;
+}
+
+const { target, eyebrow, title, description } = Astro.props;
+const Icon = target.id === 'research' ? FlaskConical : BriefcaseBusiness;
+const headingId = `view-crosslink-${target.id}`;
+---
+
+<section
+  class="view-crosslink section--compact"
+  aria-labelledby={headingId}
+  data-view-crosslink={target.id}
+>
+  <div class="shell view-crosslink__inner">
+    <div class="view-crosslink__icon" aria-hidden="true">
+      <Icon size={22} stroke-width={1.7} />
+    </div>
+    <div class="view-crosslink__copy">
+      <p class="eyebrow">{eyebrow}</p>
+      <h2 class="section-title" id={headingId}>{title}</h2>
+      <p>{description}</p>
+    </div>
+    <a class="button" href={target.home}>
+      Switch to {target.label}
+      <ArrowRight aria-hidden="true" size={16} />
+    </a>
+  </div>
+</section>
+
+<style>
+  .view-crosslink {
+    border-top: 1px solid var(--border);
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--accent) 7%, transparent),
+        transparent 55%
+      )
+      var(--page-soft);
+  }
+
+  .view-crosslink__inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(1.2rem, 4vw, 2.5rem);
+  }
+
+  .view-crosslink__icon {
+    display: grid;
+    width: 3.4rem;
+    height: 3.4rem;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .view-crosslink__copy > p:not(.eyebrow) {
+    max-width: 44rem;
+    margin: 0.6rem 0 0;
+    color: var(--text-soft);
+    line-height: 1.65;
+  }
+
+  @media (max-width: 48rem) {
+    .view-crosslink__inner {
+      grid-template-columns: 1fr;
+      justify-items: start;
+    }
+  }
+</style>

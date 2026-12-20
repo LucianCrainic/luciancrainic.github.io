@@ -5,7 +5,7 @@ import { createBlogFrontmatterSchema } from './lib/blog/schema';
 
 const blog = defineCollection({
   loader: glob({
-    base: './content/blog',
+    base: './content/blog/posts',
     pattern: '**/README.{md,mdx}'
   }),
   schema: ({ image }) => createBlogFrontmatterSchema(image())

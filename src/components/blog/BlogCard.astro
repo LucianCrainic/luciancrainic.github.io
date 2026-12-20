@@ -93,8 +93,6 @@ const coverSrc = getBlogCoverSource(post.cover);
       Read article <ArrowRight aria-hidden="true" size={15} />
     </a>
   </div>
-
-  <span class="blog-card__coordinate mono" aria-hidden="true">article://{post.slug}</span>
 </article>
 
 <style>
@@ -245,20 +243,6 @@ const coverSrc = getBlogCoverSource(post.cover);
 
   .blog-card[hidden] {
     display: none;
-  }
-
-  .blog-card__coordinate {
-    display: none;
-    margin-top: 0.65rem;
-    overflow: hidden;
-    color: var(--text-faint);
-    font-size: 0.54rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  :global(html[data-lab-mode='true']) .blog-card__coordinate {
-    display: block;
   }
 
   @media (max-width: 26rem) {

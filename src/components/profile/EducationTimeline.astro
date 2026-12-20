@@ -1,0 +1,200 @@
+---
+import { BookOpen, ExternalLink, GraduationCap } from '@lucide/astro';
+import type { SiteConfig } from '@/config/schema';
+import { formatMonthDate, toMonthDateAttribute } from '@/lib/utils/date';
+
+interface Props {
+  education: SiteConfig['education'];
+}
+
+const { education } = Astro.props;
+---
+
+<ol class="education-list">
+  {
+    education.map((entry, index) => (
+      <li>
+        <article class="education-card">
+          <div class="education-card__index">
+            <GraduationCap aria-hidden="true" size={21} />
+            <span class="mono">{String(index + 1).padStart(2, '0')}</span>
+          </div>
+          <div>
+            <p>{entry.level === 'master' ? 'Master of Science' : 'Bachelor of Science'}</p>
+            <h3>{entry.degree}</h3>
+            <strong>{entry.institution}</strong>
+            {entry.curriculum && <span>Curriculum: {entry.curriculum}</span>}
+            <div class="education-focus">
+              {entry.focus_topics.map((topic) => (
+                <span>{topic}</span>
+              ))}
+            </div>
+            <p class="thesis-detail">
+              <BookOpen aria-hidden="true" size={15} />
+              <span>
+                {entry.thesis.title
+                  ? `Thesis: ${entry.thesis.title}`
+                  : `Thesis area: ${entry.thesis.area}`}
+              </span>
+            </p>
+            {entry.thesis.repository && (
+              <a class="text-link" href={entry.thesis.repository} target="_blank" rel="noreferrer">
+                View thesis repository
+                <ExternalLink aria-hidden="true" size={14} />
+              </a>
+            )}
+          </div>
+          <p class="entry-period">
+            <time datetime={toMonthDateAttribute(entry.start_date)}>
+              {formatMonthDate(entry.start_date)}
+            </time>
+            <span aria-hidden="true">—</span>
+            {entry.current ? (
+              <span>Present</span>
+            ) : (
+              entry.end_date && (
+                <time datetime={toMonthDateAttribute(entry.end_date)}>
+                  {formatMonthDate(entry.end_date)}
+                </time>
+              )
+            )}
+          </p>
+        </article>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .education-list {
+    display: grid;
+    gap: 1px;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--border);
+    list-style: none;
+  }
+
+  .education-card {
+    display: grid;
+    min-height: 15rem;
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
+    gap: 1.4rem;
+    padding: clamp(1.2rem, 4vw, 2rem);
+    background: var(--surface);
+  }
+
+  .education-card__index {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 0.7rem;
+    color: var(--accent-text);
+  }
+
+  .education-card__index span {
+    color: var(--text-faint);
+    font-size: 0.62rem;
+  }
+
+  .education-card > div > p {
+    margin: 0;
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .education-card h3 {
+    margin: 0.35rem 0;
+    font-size: clamp(1.05rem, 2.5vw, 1.3rem);
+  }
+
+  .education-card strong,
+  .education-card strong + span {
+    display: block;
+    color: var(--text-soft);
+    font-size: 0.78rem;
+  }
+
+  .education-focus {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.9rem;
+  }
+
+  .education-focus span {
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+  }
+
+  .education-card > div > p.thesis-detail {
+    display: flex;
+    max-width: 50rem;
+    align-items: start;
+    gap: 0.45rem;
+    margin: 1.25rem 0 0;
+    color: var(--text-soft);
+    font-size: 0.8rem;
+    line-height: 1.55;
+  }
+
+  .thesis-detail :global(svg) {
+    flex: none;
+    margin-top: 0.12rem;
+  }
+
+  .education-card .text-link {
+    margin-top: 0.85rem;
+    font-size: 0.72rem;
+  }
+
+  .entry-period {
+    display: flex;
+    align-items: start;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 0.3rem;
+    margin: 0;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 48rem) {
+    .education-card {
+      grid-template-columns: 2rem minmax(0, 1fr);
+    }
+
+    .education-card > .entry-period {
+      grid-column: 2;
+      justify-content: start;
+      white-space: normal;
+    }
+  }
+
+  @media (max-width: 38rem) {
+    .education-card {
+      grid-template-columns: 1fr;
+    }
+
+    .education-card__index {
+      grid-template-columns: auto auto;
+      justify-content: start;
+    }
+
+    .education-card > .entry-period {
+      grid-column: 1;
+    }
+  }
+</style>

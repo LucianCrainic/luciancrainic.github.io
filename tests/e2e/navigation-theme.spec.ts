@@ -4,9 +4,8 @@ import { expectSuccessfulDocument } from './helpers';
 
 const primaryDestinations = [
   { label: 'Home', path: '/' },
-  { label: 'Projects', path: '/projects' },
-  { label: 'Blog', path: '/blog' },
   { label: 'About', path: '/about' },
+  { label: 'Projects', path: '/projects' },
   { label: 'CV', path: '/cv' }
 ] as const;
 
@@ -23,7 +22,7 @@ test.describe('home page and navigation', () => {
         name: 'Engineering confidence. Measuring performance.'
       })
     ).toBeVisible();
-    await expect(page.locator('.hero-role')).toHaveText('SDET · Computer Science MSc Student');
+    await expect(page.locator('.hero-role')).toHaveText('Test Lead · ELT Group');
     const roleGeometry = await page.locator('.hero-role').evaluate((element) => {
       const style = getComputedStyle(element);
       return {
@@ -41,47 +40,20 @@ test.describe('home page and navigation', () => {
     await expect(page.locator('.hero-lede')).toContainText(
       'Robot Framework, Python, and C++ simulators'
     );
-    await expect(page.locator('.hero-lede')).toContainText(
-      'LLM inference performance on CPU architectures with High-Bandwidth Memory'
-    );
+    await expect(page.locator('.hero-lede')).not.toContainText('LLM inference');
     await expect(page.getByRole('link', { name: 'Explore engineering work' })).toHaveAttribute(
       'href',
-      '#engineering-work'
+      '/projects'
     );
-    await expect(page.getByRole('link', { name: 'View HPC research' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Read my experience' })).toHaveAttribute(
       'href',
-      '#current-research'
+      '/about#experience'
     );
 
-    const engineeringWork = page.locator('#engineering-work');
-    const projectCards = engineeringWork.locator('[data-project-card]');
-    await expect(projectCards).toHaveCount(6);
-    expect(await projectCards.evaluateAll((cards) => cards.map((card) => card.dataset.id))).toEqual(
-      [
-        'LucianCrainic/robot-visual',
-        'struggling-student/FSM2Suites',
-        'LucianCrainic/MSc-Thesis',
-        'LucianCrainic/JSONBro',
-        'LucianCrainic/BSc-Thesis',
-        'struggling-student/kathara-hw'
-      ]
-    );
-    expect(
-      await projectCards
-        .locator('[data-project-icon]')
-        .evaluateAll((icons) => icons.map((icon) => icon.getAttribute('data-project-icon')))
-    ).toEqual(['test-dashboard', 'workflow', 'cpu', 'json', 'machine-learning', 'network']);
-    await expect(engineeringWork.locator('.project-card__art')).toHaveCount(0);
-    const gridColumnCount = await engineeringWork
-      .locator('.home-project-grid')
-      .evaluate(
-        (element) => getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length
-      );
-    expect(gridColumnCount).toBe(isMobile ? 1 : 3);
-    await expect(page.getByRole('link', { name: 'Open MSc thesis repository' })).toHaveAttribute(
-      'href',
-      'https://github.com/LucianCrainic/MSc-Thesis'
-    );
+    // Featured projects live on /projects; the Work home no longer repeats them.
+    await expect(page.locator('#engineering-work')).toHaveCount(0);
+    await expect(page.locator('main [data-project-card]')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Open MSc thesis repository' })).toHaveCount(0);
 
     if (isMobile) {
       await page.getByRole('button', { name: 'Open navigation menu' }).click();
@@ -103,6 +75,15 @@ test.describe('home page and navigation', () => {
         exact: !isMobile
       })
     ).toHaveAttribute('aria-current', 'page');
+
+    const expectedReleaseTag = process.env.PUBLIC_RELEASE_TAG?.trim() || 'development';
+    const releaseLabel =
+      expectedReleaseTag === 'development' ? 'Development build' : `Release ${expectedReleaseTag}`;
+    await expect(page.locator('[data-release-tag]')).toHaveAttribute(
+      'data-release-tag',
+      expectedReleaseTag
+    );
+    await expect(page.locator('[data-release-tag]')).toHaveText(releaseLabel);
   });
 
   test('each primary destination renders and identifies the current page', async ({
@@ -160,6 +141,22 @@ test.describe('home page and navigation', () => {
     await openButton.click();
     await expect(dialog).toBeVisible();
     await expect(page.locator('body')).toHaveAttribute('data-menu-open', 'true');
+    const menuSurface = await dialog.locator('.mobile-menu__panel').evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        animationName: style.animationName,
+        backgroundColor: style.backgroundColor,
+        opacity: style.opacity,
+        transform: style.transform
+      };
+    });
+    expect(menuSurface).toMatchObject({
+      animationName: 'none',
+      opacity: '1',
+      transform: 'none'
+    });
+    expect(menuSurface.backgroundColor).not.toBe('transparent');
+    expect(menuSurface.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
 
     // Programmatic focus is a portable containment check. iOS WebKit's simulated
@@ -175,9 +172,9 @@ test.describe('home page and navigation', () => {
     await openButton.click();
     await dialog
       .getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('link', { name: /Blog/ })
+      .getByRole('link', { name: /About/ })
       .click();
-    await expect(page).toHaveURL(/\/blog\/?$/);
+    await expect(page).toHaveURL(/\/about\/?$/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 });

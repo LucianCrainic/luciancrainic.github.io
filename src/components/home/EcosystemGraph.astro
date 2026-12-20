@@ -1,0 +1,529 @@
+---
+import { ExternalLink } from '@lucide/astro';
+import TechIcon from '@/components/common/TechIcon.astro';
+import type { EcosystemTool, Highlight } from '@/config/schema';
+import { resolveBrandMark } from '@/lib/tech-icons';
+import type { Repository } from '@/types/repository';
+
+interface Props {
+  highlight: Highlight;
+  /** Synchronized repositories, used to describe the highlight's ecosystem tools. */
+  repositories: Repository[];
+}
+
+const { highlight, repositories } = Astro.props;
+const githubUrl = (fullName: string): string => `https://github.com/${fullName}`;
+const byName = new Map(
+  repositories.map((repository) => [repository.fullName.toLocaleLowerCase(), repository])
+);
+/* Synchronized repositories resolve to their live data; authored tools have no repository yet. */
+type ToolEntry =
+  { kind: 'repository'; repository: Repository } | { kind: 'authored'; tool: EcosystemTool };
+const tools = highlight.ecosystem
+  .map((entry): ToolEntry | null => {
+    if (typeof entry !== 'string') return { kind: 'authored', tool: entry };
+    const repository = byName.get(entry.toLocaleLowerCase());
+    return repository ? { kind: 'repository', repository } : null;
+  })
+  .filter((entry): entry is ToolEntry => entry !== null);
+
+/** GitHub descriptions often open with an emoji or :shortcode:; the graph reads cleaner without. */
+const cleanDescription = (description: string | null): string =>
+  (description ?? '')
+    .replace(/^(?::[a-z0-9_+-]+:|\p{Extended_Pictographic}\uFE0F?)\s*/u, '')
+    .trim();
+
+/** A tool's language and topics, deduplicated, keeping only those with a brand mark. */
+const toolStack = (repository: Repository): string[] => {
+  const labels = [repository.language, ...repository.topics].filter((label): label is string =>
+    Boolean(label)
+  );
+  const seen = new Set<string>();
+  return labels.filter((label) => {
+    const mark = resolveBrandMark(label);
+    if (!mark || seen.has(mark.title)) return false;
+    seen.add(mark.title);
+    return true;
+  });
+};
+const stackTitle = (label: string): string => resolveBrandMark(label)?.title ?? label;
+---
+
+<article class="ecosystem" data-highlight={highlight.id} aria-labelledby="ecosystem-title">
+  <div class="ecosystem__copy">
+    <p class="eyebrow">Open source</p>
+    <h3 id="ecosystem-title">{highlight.title}</h3>
+    <p>{highlight.summary}</p>
+    <ul class="ecosystem__stack" aria-label={`${highlight.title} technologies`}>
+      {
+        highlight.technologies.map((technology) => (
+          <li class="tech-chip">
+            <TechIcon label={technology} size={13} />
+            {technology}
+          </li>
+        ))
+      }
+    </ul>
+    <ul class="ecosystem__legend" aria-hidden="true">
+      {highlight.upstream && <li data-legend="upstream">core project</li>}
+      {tools.length > 0 && <li data-legend="tool">tools I built</li>}
+      {highlight.details.length > 0 && <li data-legend="tag">community</li>}
+    </ul>
+  </div>
+
+  <div class="ecosystem__log">
+    <p class="ecosystem__command" aria-hidden="true">
+      <span class="ecosystem__prompt">❯</span> git log --graph --oneline robotframework
+    </p>
+    <ol class="ecosystem__graph">
+      {
+        highlight.upstream && (
+          <li class="ecosystem__commit ecosystem__commit--upstream">
+            <span class="ecosystem__dot" aria-hidden="true" />
+            <p class="ecosystem__ref">
+              <a href={githubUrl(highlight.upstream.repository)} target="_blank" rel="noreferrer">
+                {highlight.upstream.repository}
+                <ExternalLink aria-hidden="true" size={12} />
+              </a>
+              <span class="ecosystem__decoration">
+                (<span class="ecosystem__head">upstream</span>,{' '}
+                <span class="ecosystem__branch">contributor</span>)
+              </span>
+            </p>
+            <p class="ecosystem__message">{highlight.upstream.description}</p>
+            <a
+              class="ecosystem__fork"
+              href={githubUrl(highlight.repository)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Fork with my contributions:{' '}
+              <span class="ecosystem__nowrap">
+                {highlight.repository}
+                <ExternalLink aria-hidden="true" size={11} />
+              </span>
+            </a>
+          </li>
+        )
+      }
+      {
+        tools.map((entry) =>
+          entry.kind === 'repository' ? (
+            <li class="ecosystem__commit ecosystem__commit--tool">
+              <span class="ecosystem__fork-line" aria-hidden="true" />
+              <span class="ecosystem__dot" aria-hidden="true" />
+              <p class="ecosystem__ref">
+                <a href={entry.repository.githubUrl} target="_blank" rel="noreferrer">
+                  {entry.repository.title}
+                  <ExternalLink aria-hidden="true" size={12} />
+                </a>
+                <span class="ecosystem__decoration">
+                  (<span class="ecosystem__branch">tool</span>)
+                </span>
+              </p>
+              <p class="ecosystem__message">{cleanDescription(entry.repository.description)}</p>
+              {toolStack(entry.repository).length > 0 && (
+                <ul class="ecosystem__icons" aria-label={`${entry.repository.title} built with`}>
+                  {toolStack(entry.repository).map((label) => (
+                    <li class="tech-chip" title={stackTitle(label)}>
+                      <TechIcon label={label} size={13} />
+                      <span class="sr-only">{stackTitle(label)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ) : (
+            <li
+              class="ecosystem__commit ecosystem__commit--tool ecosystem__commit--pending"
+              data-tool-status={entry.tool.status}
+            >
+              <span class="ecosystem__fork-line" aria-hidden="true" />
+              <span class="ecosystem__dot" aria-hidden="true" />
+              <p class="ecosystem__ref">
+                {entry.tool.status === 'secret' ? (
+                  <span class="ecosystem__redacted">
+                    <span class="sr-only">{entry.tool.title}</span>
+                  </span>
+                ) : (
+                  <span class="ecosystem__title">{entry.tool.title}</span>
+                )}
+                <span class="ecosystem__decoration">
+                  (<span class="ecosystem__branch">tool</span>,{' '}
+                  <span class="ecosystem__status">
+                    {entry.tool.status === 'secret' ? 'coming soon' : entry.tool.status}
+                  </span>
+                  )
+                </span>
+              </p>
+              <p class="ecosystem__message">{entry.tool.description}</p>
+            </li>
+          )
+        )
+      }
+      {
+        highlight.details.map((detail) => (
+          <li class="ecosystem__commit ecosystem__commit--tag">
+            <span class="ecosystem__dot" aria-hidden="true" />
+            <p class="ecosystem__ref">
+              <span class="ecosystem__decoration">
+                (<span class="ecosystem__tag">tag: community</span>)
+              </span>
+            </p>
+            <p class="ecosystem__message">{detail}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</article>
+
+<style is:global>
+  .ecosystem {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    padding: clamp(1.2rem, 3vw, 1.8rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background:
+      linear-gradient(color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--border) 55%, transparent) 1px,
+        transparent 1px
+      ),
+      var(--surface);
+    background-size: 2rem 2rem;
+  }
+
+  .ecosystem__copy {
+    min-width: 0;
+  }
+
+  .ecosystem h3 {
+    margin: 0.8rem 0 0.6rem;
+    font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+
+  .ecosystem__copy > p:not(.eyebrow) {
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 0.86rem;
+    line-height: 1.7;
+  }
+
+  .ecosystem__stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 1.1rem 0 0;
+    list-style: none;
+  }
+
+  .ecosystem__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.1rem;
+    padding: 0;
+    margin: 1.4rem 0 0;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    list-style: none;
+  }
+
+  .ecosystem__legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .ecosystem__legend li::before {
+    width: 0.6rem;
+    height: 0.6rem;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    content: '';
+  }
+
+  .ecosystem__legend [data-legend='upstream']::before {
+    background: var(--accent);
+  }
+
+  .ecosystem__legend [data-legend='tool']::before {
+    border-color: var(--success);
+  }
+
+  .ecosystem__legend [data-legend='tag']::before {
+    border-color: var(--term-gold);
+    border-radius: 0.1rem;
+    transform: rotate(45deg) scale(0.85);
+  }
+
+  .ecosystem__log {
+    min-width: 0;
+    padding: 1rem 1.1rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+
+  .ecosystem__command {
+    margin: 0 0 0.9rem;
+    overflow: hidden;
+    color: var(--text-soft);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ecosystem__prompt {
+    color: var(--success);
+    font-weight: 700;
+  }
+
+  /* A git graph: one trunk, with tools drawn as commits on branches forked from it. */
+  .ecosystem__graph {
+    --trunk: 0.4rem;
+    --branch: 1.75rem;
+    position: relative;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .ecosystem__commit {
+    position: relative;
+    padding: 0 0 1rem 1.6rem;
+  }
+
+  /* The trunk runs through every commit, ending at the last one's dot. */
+  .ecosystem__commit::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--trunk);
+    border-left: 2px solid var(--accent);
+    content: '';
+  }
+
+  .ecosystem__commit:first-child::before {
+    top: 0.5rem;
+  }
+
+  .ecosystem__commit:last-child::before {
+    bottom: auto;
+    height: 0.5rem;
+  }
+
+  .ecosystem__commit--tool {
+    padding-left: 3rem;
+  }
+
+  .ecosystem__dot {
+    position: absolute;
+    z-index: 1;
+    top: 0.18rem;
+    left: calc(var(--trunk) - 0.3rem);
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: var(--surface);
+  }
+
+  .ecosystem__commit--upstream .ecosystem__dot {
+    background: var(--accent);
+  }
+
+  .ecosystem__commit--tool .ecosystem__dot {
+    left: calc(var(--branch) - 0.3rem);
+    border-color: var(--success);
+  }
+
+  .ecosystem__commit--tag .ecosystem__dot {
+    border-color: var(--term-gold);
+    border-radius: 0.15rem;
+    transform: rotate(45deg) scale(0.9);
+  }
+
+  /* The fork: a curve from the trunk out to the tool's branch. */
+  .ecosystem__fork-line {
+    position: absolute;
+    top: -0.55rem;
+    left: var(--trunk);
+    width: calc(var(--branch) - var(--trunk) + 1px);
+    height: 0.95rem;
+    border-top: 2px solid var(--success);
+    border-right: 2px solid var(--success);
+    border-top-right-radius: 0.6rem;
+    transform: translateX(1px);
+  }
+
+  .ecosystem__ref {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.5rem;
+    margin: 0;
+  }
+
+  .ecosystem__ref a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--text);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .ecosystem__ref a:hover {
+    color: var(--accent-text);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .ecosystem__title {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .ecosystem__status {
+    color: var(--term-violet);
+    font-weight: 700;
+  }
+
+  /* An unannounced tool: its name stays blacked out, with a slow shimmer. */
+  .ecosystem__redacted {
+    display: inline-block;
+    width: 7.5rem;
+    height: 0.85em;
+    border-radius: 0.15rem;
+    background:
+      linear-gradient(
+          100deg,
+          transparent 30%,
+          color-mix(in srgb, var(--term-violet) 55%, transparent) 50%,
+          transparent 70%
+        ) -150%
+        0 / 60% 100% no-repeat,
+      var(--border-strong);
+    vertical-align: -0.08em;
+    animation: ecosystem-redacted 3.2s ease-in-out infinite;
+  }
+
+  @keyframes ecosystem-redacted {
+    to {
+      background-position:
+        250% 0,
+        0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ecosystem__redacted {
+      animation: none;
+    }
+  }
+
+  /* A tool without a public repository yet: a dashed branch and a hollow commit. */
+  .ecosystem__commit--pending .ecosystem__fork-line {
+    border-style: dashed;
+  }
+
+  .ecosystem__commit--pending .ecosystem__dot {
+    border-style: dashed;
+    border-color: var(--term-violet);
+  }
+
+  .ecosystem__ref a svg {
+    color: var(--text-faint);
+  }
+
+  .ecosystem__decoration {
+    color: var(--term-amber);
+  }
+
+  .ecosystem__head {
+    color: var(--term-cyan);
+    font-weight: 700;
+  }
+
+  .ecosystem__branch {
+    color: var(--success);
+    font-weight: 700;
+  }
+
+  .ecosystem__tag {
+    color: var(--term-gold);
+    font-weight: 700;
+  }
+
+  .ecosystem__message {
+    margin: 0.3rem 0 0;
+    color: var(--text-soft);
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    line-height: 1.55;
+  }
+
+  .ecosystem__fork {
+    display: block;
+    width: fit-content;
+    margin-top: 0.4rem;
+    color: var(--accent-text);
+    font-size: 0.64rem;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent-text) 35%, transparent);
+    text-underline-offset: 0.2em;
+  }
+
+  .ecosystem__nowrap {
+    white-space: nowrap;
+  }
+
+  .ecosystem__fork svg {
+    display: inline;
+    margin-left: 0.3rem;
+    vertical-align: -0.1em;
+  }
+
+  .ecosystem__fork:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .ecosystem__icons {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0;
+    margin: 0.45rem 0 0;
+    list-style: none;
+  }
+
+  .ecosystem__icons li {
+    padding: 0.3rem;
+  }
+
+  @media (max-width: 60rem) {
+    .ecosystem {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .ecosystem__redacted {
+      background: CanvasText;
+    }
+
+    .ecosystem__commit::before,
+    .ecosystem__dot,
+    .ecosystem__fork-line {
+      border-color: CanvasText;
+    }
+  }
+</style>

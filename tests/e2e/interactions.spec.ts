@@ -2,85 +2,106 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations } from './helpers';
 
-const konamiSequence = [
-  'ArrowUp',
-  'ArrowUp',
-  'ArrowDown',
-  'ArrowDown',
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowLeft',
-  'ArrowRight',
-  'b',
-  'a'
-] as const;
+const paletteDialog = (page: Page) => page.getByRole('dialog', { name: 'Command palette' });
+const paletteSearch = (page: Page) =>
+  paletteDialog(page).getByRole('combobox', { name: 'Search pages and views' });
 
 async function openPalette(page: Page): Promise<void> {
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('dialog', { name: 'Search and run a command' })).toBeVisible();
-}
-
-async function runPaletteCommand(page: Page, query: string, name: string): Promise<void> {
-  await openPalette(page);
-  const dialog = page.getByRole('dialog', { name: 'Search and run a command' });
-  await dialog.getByRole('searchbox', { name: 'Filter commands' }).fill(query);
-  await dialog.getByRole('button', { name: new RegExp(name, 'i') }).click();
+  await expect(paletteDialog(page)).toBeVisible();
+  await expect(paletteSearch(page)).toBeFocused();
 }
 
 test.describe('command palette', () => {
-  test('opens with both platform shortcuts, navigates by arrows, and restores focus', async ({
+  test('opens with both platform shortcuts, restores focus, and opens the best match', async ({
     page
   }) => {
     await page.goto('/about');
     const opener = page.getByRole('button', { name: 'Open command palette' });
     await opener.focus();
 
-    await page.keyboard.press('Control+k');
-    const dialog = page.getByRole('dialog', { name: 'Search and run a command' });
-    const search = dialog.getByRole('searchbox', { name: 'Filter commands' });
-    await expect(dialog).toBeVisible();
-    await expect(search).toBeFocused();
+    await openPalette(page);
     await expect(page.locator('body')).toHaveAttribute('data-modal-open', 'true');
 
     await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await expect(paletteDialog(page)).toBeHidden();
     await expect(opener).toBeFocused();
     await expect(page.locator('body')).not.toHaveAttribute('data-modal-open');
 
     await page.keyboard.press('Meta+k');
-    await expect(dialog).toBeVisible();
-    await search.fill('projects');
-    await page.keyboard.press('ArrowDown');
-    const projects = dialog.getByRole('link', { name: /Open Projects/ });
-    await expect(projects).toBeFocused();
+    await expect(paletteDialog(page)).toBeVisible();
+    await paletteSearch(page).fill('proj');
+    await expect(paletteDialog(page).getByRole('option', { selected: true })).toHaveAccessibleName(
+      /^Projects/
+    );
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/projects\/?$/);
   });
 
-  test('keeps the open palette accessible', async ({ page }) => {
+  test('groups pages and views, marks the current page, and moves with the arrows', async ({
+    page
+  }) => {
+    await page.goto('/about');
+    await openPalette(page);
+    const dialog = paletteDialog(page);
+    const search = paletteSearch(page);
+
+    await expect(dialog.getByRole('group', { name: 'Pages' })).toBeVisible();
+    await expect(dialog.getByRole('group', { name: 'Views' })).toBeVisible();
+    await expect(dialog.getByRole('option', { name: /^About/ })).toContainText('here');
+
+    const selected = dialog.getByRole('option', { selected: true });
+    await expect(selected).toHaveAccessibleName(/^About/);
+    await expect(search).toHaveAttribute('aria-activedescendant', 'command-about');
+
+    await page.keyboard.press('ArrowDown');
+    await expect(selected).toHaveAccessibleName(/^Projects/);
+    await expect(search).toBeFocused();
+
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await expect(selected).toHaveAccessibleName(/^Research view/);
+
+    await search.fill('checkout research');
+    await expect(dialog.getByRole('option')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/research\/?$/);
+  });
+
+  test('explains an empty search and keeps it accessible', async ({ page }) => {
     await page.goto('/');
     await openPalette(page);
     await expectNoAxeViolations(page);
+
+    await paletteSearch(page).fill('zzz');
+    await expect(paletteDialog(page).getByRole('option')).toHaveCount(0);
+    await expect(paletteDialog(page)).toContainText('cd: no such page: zzz');
+    await expect(paletteSearch(page)).not.toHaveAttribute('aria-activedescendant');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/$/);
+    await expectNoAxeViolations(page);
   });
 
-  test('centers the command palette in the viewport', async ({ page }) => {
+  test('stays horizontally centred and keeps its prompt in place while filtering', async ({
+    page
+  }) => {
     await page.goto('/');
     await openPalette(page);
 
-    const geometry = await page
-      .getByRole('dialog', { name: 'Search and run a command' })
-      .evaluate((dialog) => {
-        const rect = dialog.getBoundingClientRect();
+    const geometry = () =>
+      paletteSearch(page).evaluate((search) => {
+        const dialog = search.closest('dialog')!.getBoundingClientRect();
         return {
-          dialogCenterX: rect.left + rect.width / 2,
-          dialogCenterY: rect.top + rect.height / 2,
-          viewportCenterX: window.innerWidth / 2,
-          viewportCenterY: window.innerHeight / 2
+          promptTop: search.getBoundingClientRect().top,
+          centerOffset: Math.abs(dialog.left + dialog.width / 2 - window.innerWidth / 2)
         };
       });
 
-    expect(Math.abs(geometry.dialogCenterX - geometry.viewportCenterX)).toBeLessThanOrEqual(2);
-    expect(Math.abs(geometry.dialogCenterY - geometry.viewportCenterY)).toBeLessThanOrEqual(2);
+    const before = await geometry();
+    expect(before.centerOffset).toBeLessThanOrEqual(2);
+    await paletteSearch(page).fill('cv');
+    const after = await geometry();
+    expect(Math.abs(after.promptTop - before.promptTop)).toBeLessThanOrEqual(1);
   });
 
   test('hands off cleanly from the mobile navigation dialog', async ({ page, isMobile }) => {
@@ -92,111 +113,13 @@ test.describe('command palette', () => {
     await page.keyboard.press('Control+k');
 
     await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
-    await expect(page.getByRole('dialog', { name: 'Search and run a command' })).toBeVisible();
+    await expect(paletteDialog(page)).toBeVisible();
     await expect(page.locator('body')).not.toHaveAttribute('data-menu-open');
     await expect(page.locator('body')).toHaveAttribute('data-modal-open', 'true');
 
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Search and run a command' })).toBeHidden();
+    await expect(paletteDialog(page)).toBeHidden();
     await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeFocused();
-  });
-});
-
-test.describe('Portfolio Diagnostics', () => {
-  test('runs from the palette without a network request and restores focus', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(() => performance.clearResourceTimings());
-    const sockets: string[] = [];
-    page.on('websocket', (socket) => sockets.push(socket.url()));
-
-    const opener = page.getByRole('button', { name: 'Open command palette' });
-    await opener.focus();
-    await runPaletteCommand(page, 'diagnostics', 'Run diagnostics');
-
-    const diagnostics = page.getByRole('dialog', { name: 'Portfolio Diagnostics' });
-    await expect(diagnostics).toBeVisible();
-    await expect(diagnostics.getByText('Simulated portfolio diagnostic')).toBeVisible();
-    await expect(diagnostics.locator('[data-diagnostic-step]').last()).toHaveAttribute(
-      'data-state',
-      'ready',
-      { timeout: 6_000 }
-    );
-    await expect(
-      diagnostics.getByText(/Portfolio verification passed\. Simulation complete\./)
-    ).toBeVisible();
-    const runtimeRequests = await page.evaluate(() =>
-      performance
-        .getEntriesByType('resource')
-        .filter((entry) =>
-          ['fetch', 'xmlhttprequest'].includes((entry as PerformanceResourceTiming).initiatorType)
-        )
-        .map((entry) => entry.name)
-    );
-    // Lazy local artwork can be revalidated while a modal is promoted to the
-    // top layer. Diagnostics itself must not call an application endpoint.
-    expect(
-      runtimeRequests.filter((url) => {
-        const path = new URL(url).pathname;
-        return !/\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(path);
-      })
-    ).toEqual([]);
-    expect(sockets).toEqual([]);
-
-    await page.keyboard.press('Escape');
-    await expect(diagnostics).toBeHidden();
-    await expect(opener).toBeFocused();
-  });
-
-  test('opens through Konami but ignores the sequence in an editable field', async ({ page }) => {
-    await page.goto('/projects');
-    const search = page.getByRole('searchbox', { name: 'Search repositories' });
-    await search.focus();
-    await search.evaluate((element, keys) => {
-      keys.forEach((key) => {
-        element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-      });
-    }, konamiSequence);
-    await expect(page.getByRole('dialog', { name: 'Portfolio Diagnostics' })).toBeHidden();
-
-    await page.evaluate((keys) => {
-      keys.forEach((key) => {
-        document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-      });
-    }, konamiSequence);
-    await expect(page.getByRole('dialog', { name: 'Portfolio Diagnostics' })).toBeVisible();
-  });
-
-  test('shows its final static state immediately for reduced-motion users', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
-    await runPaletteCommand(page, 'diagnostics', 'Run diagnostics');
-
-    const diagnostics = page.getByRole('dialog', { name: 'Portfolio Diagnostics' });
-    await expect(diagnostics.locator('[data-diagnostic-step][data-state="ready"]')).toHaveCount(5);
-    await expectNoAxeViolations(page);
-  });
-});
-
-test.describe('Lab Mode', () => {
-  test('is session-scoped, persists across reloads, and has a visible disable control', async ({
-    page
-  }) => {
-    await page.goto('/');
-    await runPaletteCommand(page, 'lab mode', 'Toggle Lab Mode');
-
-    await expect(page.locator('html')).toHaveAttribute('data-lab-mode', 'true');
-    expect(await page.evaluate(() => sessionStorage.getItem('ldc-lab-mode'))).toBe('1');
-    expect(await page.evaluate(() => localStorage.getItem('ldc-lab-mode'))).toBeNull();
-
-    const disable = page.getByRole('button', { name: /Lab Mode on Disable/ });
-    await expect(disable).toBeVisible();
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-lab-mode', 'true');
-
-    await page.getByRole('button', { name: /Lab Mode on Disable/ }).click();
-    await expect(page.locator('html')).not.toHaveAttribute('data-lab-mode');
-    expect(await page.evaluate(() => sessionStorage.getItem('ldc-lab-mode'))).toBeNull();
   });
 });
 
@@ -209,7 +132,7 @@ test.describe('failed-route experience', () => {
     await expect(page.locator('[data-missing-path]')).toHaveText('/missing-interaction-test-route');
 
     await page.getByRole('button', { name: 'Search the site' }).click();
-    await expect(page.getByRole('dialog', { name: 'Search and run a command' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Rerun navigation check' }).click();
@@ -217,18 +140,4 @@ test.describe('failed-route experience', () => {
       '/missing-interaction-test-route is not a published route'
     );
   });
-});
-
-test('developer console greeting prints once per browser session', async ({ page }) => {
-  const greetings: string[] = [];
-  page.on('console', (message) => {
-    if (message.text().includes('Test suite discovered one curious engineer.')) {
-      greetings.push(message.text());
-    }
-  });
-
-  await page.goto('/');
-  await page.reload();
-  await page.goto('/about');
-  expect(greetings).toHaveLength(1);
 });

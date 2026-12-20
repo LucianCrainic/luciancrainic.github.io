@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Add Blog Code Block'
+  short_description: 'Author accessible highlighted code examples'
+  default_prompt: 'Use $add-blog-code-block to add a polished code example to this blog article.'

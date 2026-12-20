@@ -1,0 +1,307 @@
+---
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  FileText,
+  FlaskConical,
+  FolderGit2,
+  GraduationCap,
+  Newspaper
+} from '@lucide/astro';
+import type { SiteConfig } from '@/config/schema';
+import type { SiteView } from '@/types/view';
+
+interface Props {
+  workView: SiteView;
+  researchView: SiteView;
+  study?: SiteConfig['education'][number];
+  /** The current role, shown on the work side of the split. */
+  role: string;
+  company: string;
+  workProjectCount: number;
+  researchProjectCount: number;
+  latestPost?: { title: string; url: string; published: Date };
+  postCount: number;
+}
+
+const {
+  workView,
+  researchView,
+  study,
+  role,
+  company,
+  workProjectCount,
+  researchProjectCount,
+  latestPost,
+  postCount
+} = Astro.props;
+const workProjectsHref =
+  workView.navigation.find((item) => item.href.includes('projects'))?.href ?? workView.home;
+const cvHref = workView.navigation.find((item) => item.href.includes('cv'))?.href ?? '/cv';
+const projectsHref =
+  researchView.navigation.find((item) => item.href.includes('projects'))?.href ?? researchView.home;
+const blogHref =
+  researchView.navigation.find((item) => item.href.includes('blog'))?.href ?? '/blog';
+const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' });
+---
+
+<div class="bridge" data-view-crosslink="research">
+  <div class="bridge__pane bridge__pane--work">
+    <p class="bridge__label">
+      <BriefcaseBusiness aria-hidden="true" size={15} />
+      {workView.label}
+      <span class="bridge__here">you are here</span>
+    </p>
+    <p class="bridge__headline">{role}</p>
+    <p class="bridge__meta">{company} · {workView.description}</p>
+
+    <ul class="bridge__links bridge__links--work">
+      <li>
+        <a href={workProjectsHref}>
+          <FolderGit2 aria-hidden="true" size={16} />
+          <span>
+            <strong>Engineering projects</strong>
+            <small>{workProjectCount} repositories</small>
+          </span>
+        </a>
+      </li>
+      <li>
+        <a href={cvHref}>
+          <FileText aria-hidden="true" size={16} />
+          <span>
+            <strong>Curriculum vitae</strong>
+            <small>The full background as a PDF</small>
+          </span>
+        </a>
+      </li>
+    </ul>
+  </div>
+
+  <div class="bridge__seam" aria-hidden="true">
+    <span>⇄</span>
+  </div>
+
+  <div class="bridge__pane bridge__pane--research">
+    <p class="bridge__label">
+      <FlaskConical aria-hidden="true" size={15} />
+      {researchView.label}
+    </p>
+    {study && <p class="bridge__headline">{study.thesis.title || study.degree}</p>}
+    {
+      study && (
+        <p class="bridge__meta">
+          {study.degree} · {study.institution}
+        </p>
+      )
+    }
+
+    <ul class="bridge__links">
+      <li>
+        <a href={`${researchView.home}#education`}>
+          <GraduationCap aria-hidden="true" size={16} />
+          <span>
+            <strong>Open the research view</strong>
+            <small>Studies, thesis, and HPC work</small>
+          </span>
+        </a>
+      </li>
+      <li>
+        <a href={projectsHref}>
+          <FolderGit2 aria-hidden="true" size={16} />
+          <span>
+            <strong>Research projects</strong>
+            <small>{researchProjectCount} repositories</small>
+          </span>
+        </a>
+      </li>
+      <li>
+        <a href={latestPost?.url ?? blogHref}>
+          <Newspaper aria-hidden="true" size={16} />
+          <span>
+            <strong>{latestPost ? latestPost.title : 'Blog'}</strong>
+            <small>
+              {
+                latestPost
+                  ? `Latest post · ${dateFormat.format(latestPost.published)}`
+                  : `${postCount} posts`
+              }
+            </small>
+          </span>
+        </a>
+      </li>
+    </ul>
+
+    <a class="button" href={researchView.home}>
+      Switch to {researchView.label}
+      <ArrowRight aria-hidden="true" size={16} />
+    </a>
+  </div>
+</div>
+
+<style>
+  .bridge {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) auto minmax(0, 1.15fr);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .bridge__pane {
+    min-width: 0;
+    padding: clamp(1.2rem, 3.5vw, 2rem);
+  }
+
+  .bridge__pane--work {
+    background: var(--page-soft);
+  }
+
+  .bridge__pane--research {
+    background:
+      linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--term-violet) 8%, transparent),
+        transparent 60%
+      ),
+      var(--surface);
+  }
+
+  .bridge__seam {
+    display: grid;
+    width: 3rem;
+    place-items: center;
+    border-inline: 1px dashed var(--border-strong);
+    color: var(--text-faint);
+    font-size: 1.1rem;
+  }
+
+  .bridge__label {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .bridge__pane--research .bridge__label {
+    color: var(--term-violet);
+  }
+
+  .bridge__here {
+    padding: 0.1rem 0.4rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text-faint);
+    font-size: 0.56rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+
+  .bridge__headline {
+    margin: 0.8rem 0 0;
+    color: var(--text);
+    font-size: clamp(1.1rem, 2.4vw, 1.4rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+
+  .bridge__meta {
+    margin: 0.45rem 0 0;
+    color: var(--text-soft);
+    font-size: 0.8rem;
+    line-height: 1.55;
+  }
+
+  .bridge__links {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0;
+    margin: 1.2rem 0;
+    list-style: none;
+  }
+
+  .bridge__links a {
+    display: flex;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    transition:
+      border-color var(--duration-fast) ease,
+      transform var(--duration-fast) ease;
+  }
+
+  .bridge__links a:hover {
+    border-color: var(--term-violet);
+    transform: translateX(3px);
+  }
+
+  .bridge__links a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .bridge__links--work a:hover {
+    border-color: var(--accent);
+  }
+
+  .bridge__links :global(svg) {
+    flex: none;
+    color: var(--term-violet);
+  }
+
+  .bridge__links--work :global(svg) {
+    color: var(--accent-text);
+  }
+
+  .bridge__links span {
+    display: grid;
+    min-width: 0;
+  }
+
+  .bridge__links strong {
+    overflow: hidden;
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bridge__links small {
+    color: var(--text-faint);
+    font-size: 0.68rem;
+  }
+
+  @media (max-width: 52rem) {
+    .bridge {
+      grid-template-columns: 1fr;
+    }
+
+    .bridge__seam {
+      width: auto;
+      height: 2.2rem;
+      border-block: 1px dashed var(--border-strong);
+      border-inline: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bridge__links a,
+    .bridge__links a:hover {
+      transition: none;
+      transform: none;
+    }
+  }
+</style>

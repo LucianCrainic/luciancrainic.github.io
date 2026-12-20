@@ -1,0 +1,743 @@
+---
+import { ArrowRight, ChevronDown } from '@lucide/astro';
+import TechIcon from '@/components/common/TechIcon.astro';
+import type { Experience } from '@/config/schema';
+import {
+  abbreviate,
+  chronological,
+  improvementTrajectories,
+  logBarPercent,
+  shortRole
+} from '@/lib/career';
+import { formatMonthDate, toMonthDateAttribute } from '@/lib/utils/date';
+
+interface Props {
+  experience: Experience[];
+}
+
+const { experience } = Astro.props;
+const path = chronological(experience);
+const current = path.find((role) => role.current) ?? path.at(-1);
+/* Panels lead with the latest role, so the no-JavaScript reading order starts with the present. */
+const panels = [...path].reverse();
+const trajectories = improvementTrajectories(experience);
+const allAbbreviations = experience.flatMap((role) => role.abbreviations);
+---
+
+<div class="career" id="career" data-career>
+  <ol
+    class="career__rail"
+    data-tab-list
+    data-orientation="horizontal"
+    aria-label="Roles over time"
+    style={`--steps: ${path.length}`}
+  >
+    {
+      path.map((role, index) => (
+        <li class="career__step" data-current={role.current ? 'true' : undefined}>
+          <button
+            type="button"
+            class="career__tab"
+            data-tab={role.id}
+            data-default={role.id === current?.id ? '' : undefined}
+          >
+            <span class="career__index" aria-hidden="true">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span class="career__period">
+              {formatMonthDate(role.start_date)}
+              {role.current ? ' – now' : ''}
+            </span>
+            <span class="career__role">{shortRole(role.role)}</span>
+            {role.team && <span class="career__team">{role.team}</span>}
+          </button>
+        </li>
+      ))
+    }
+  </ol>
+
+  <div class="career__panels">
+    {
+      panels.map((role) => (
+        <div class="career__panel" data-tab-panel={role.id} data-role={role.id}>
+          <header class="career__heading">
+            <div>
+              <p class="career__company">
+                {role.company} · {role.location}
+              </p>
+              <h3>{role.role}</h3>
+              {role.team && <p class="career__team-line">{role.team}</p>}
+            </div>
+            <p class="career__dates">
+              <time datetime={toMonthDateAttribute(role.start_date)}>
+                {formatMonthDate(role.start_date)}
+              </time>
+              <span aria-hidden="true">→</span>
+              {role.current ? (
+                <span class="career__present">Present</span>
+              ) : (
+                role.end_date && (
+                  <time datetime={toMonthDateAttribute(role.end_date)}>
+                    {formatMonthDate(role.end_date)}
+                  </time>
+                )
+              )}
+            </p>
+          </header>
+
+          <p class="career__summary">
+            {abbreviate(role.summary, allAbbreviations).map((segment) =>
+              segment.expansion ? (
+                <abbr title={segment.expansion}>{segment.text}</abbr>
+              ) : (
+                segment.text
+              )
+            )}
+          </p>
+
+          {role.metrics.length > 0 && (
+            <dl class="career__metrics">
+              {role.metrics.map((metric) => (
+                <div>
+                  <dt>{metric.label}</dt>
+                  <dd>{metric.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          {role.improvements.length > 0 && (
+            <ul class="career__improvements" aria-label={`What changed as ${shortRole(role.role)}`}>
+              {role.improvements.map((improvement) => (
+                <li>
+                  <span class="career__subject">{improvement.subject}</span>
+                  <span class="career__change">
+                    <span class="career__before">{improvement.before}</span>
+                    <ArrowRight aria-hidden="true" size={14} />
+                    <span class="sr-only">to</span>
+                    <span class="career__after">{improvement.after}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <details class="career__details">
+            <summary>
+              <ChevronDown aria-hidden="true" size={15} />
+              What I did ({role.responsibilities.length})
+            </summary>
+            <ul class="responsibility-list">
+              {role.responsibilities.map((item) => (
+                <li>
+                  {abbreviate(item, allAbbreviations).map((segment) =>
+                    segment.expansion ? (
+                      <abbr title={segment.expansion}>{segment.text}</abbr>
+                    ) : (
+                      segment.text
+                    )
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+
+          <ul class="career__stack" aria-label={`${shortRole(role.role)} tools and practices`}>
+            {role.technologies.map((technology) => (
+              <li class="tech-chip">
+                <TechIcon label={technology} size={13} />
+                {technology}
+              </li>
+            ))}
+            {[...role.practices, ...role.standards].map((item) => (
+              <li class="tech-chip career__chip--practice">{item}</li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+
+  {
+    trajectories.map((trajectory) => {
+      const max = Math.max(...trajectory.points.map((point) => point.hours));
+      return (
+        <figure class="trajectory" data-trajectory={trajectory.id}>
+          <figcaption>
+            <span class="trajectory__eyebrow">Same suite, measured over time</span>
+            <span class="trajectory__title">{trajectory.subject}</span>
+          </figcaption>
+          <ol class="trajectory__rows">
+            {trajectory.points.map((point) => (
+              <li class="trajectory__row" data-role={point.roleId ?? 'baseline'}>
+                <span class="trajectory__who">{point.role ?? 'Before'}</span>
+                <span class="trajectory__track" aria-hidden="true">
+                  <span
+                    class="trajectory__bar"
+                    style={`--bar: ${logBarPercent(point.hours, max)}%`}
+                  />
+                </span>
+                <span class="trajectory__value">{point.label}</span>
+              </li>
+            ))}
+          </ol>
+          <p class="trajectory__note">Logarithmic scale, wall-clock time.</p>
+        </figure>
+      );
+    })
+  }
+</div>
+
+<script>
+  import { enhanceTabs } from '@/lib/tabs';
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-career]')) {
+    enhanceTabs(root, (id) => {
+      /* Light the selected role's row in the trajectory below the panels. */
+      for (const row of root.querySelectorAll<HTMLElement>('.trajectory__row')) {
+        row.toggleAttribute('data-active', row.dataset.role === id);
+      }
+    });
+    const trajectory = root.querySelector<HTMLElement>('.trajectory');
+    if (trajectory && 'IntersectionObserver' in window) {
+      trajectory.dataset.armed = 'true';
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            trajectory.dataset.visible = 'true';
+            observer.disconnect();
+          }
+        },
+        { threshold: 0.4 }
+      );
+      observer.observe(trajectory);
+    }
+  }
+</script>
+
+<style is:global>
+  .career {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  /* The rail: three steps joined by one line, the latest marked live. */
+  .career__rail {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--steps, 3), minmax(0, 1fr));
+    grid-auto-flow: column;
+    gap: 0.75rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .career__rail::before {
+    position: absolute;
+    top: 1.35rem;
+    right: 1rem;
+    left: 1rem;
+    border-top: 2px dashed var(--border-strong);
+    content: '';
+  }
+
+  .career__step {
+    position: relative;
+    min-width: 0;
+  }
+
+  .career__tab {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    align-content: start;
+    gap: 0.2rem;
+    padding: 0 0.9rem 0.95rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-soft);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    transition:
+      background var(--duration-fast) ease,
+      border-color var(--duration-fast) ease;
+  }
+
+  .career__tab:hover {
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+
+  .career__tab[aria-selected='true'] {
+    border-color: var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--text);
+  }
+
+  .career__tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .career__index {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    width: 2.7rem;
+    height: 2.7rem;
+    margin-bottom: 0.55rem;
+    place-items: center;
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--page);
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  .career__tab[aria-selected='true'] .career__index {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+
+  .career__step[data-current] .career__index::after {
+    position: absolute;
+    top: -0.1rem;
+    right: -0.1rem;
+    width: 0.65rem;
+    height: 0.65rem;
+    border: 2px solid var(--page);
+    border-radius: 50%;
+    background: var(--success);
+    content: '';
+  }
+
+  .career__period {
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .career__role {
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .career__team {
+    color: var(--accent-text);
+    font-size: 0.72rem;
+  }
+
+  /* Without JavaScript every panel shows, latest first; the rail stays as an overview. */
+  .career__panels {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .career__panel {
+    min-width: 0;
+    padding: clamp(1.2rem, 3vw, 1.9rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .career__panel:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  [data-tabs-ready] .career__panel:not([hidden]) {
+    animation: career-panel-in var(--duration) ease-out;
+  }
+
+  /* Position only: fading the text would briefly lower its contrast. */
+  @keyframes career-panel-in {
+    from {
+      transform: translateY(0.4rem);
+    }
+  }
+
+  .career__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 0.6rem 1.5rem;
+  }
+
+  .career__company {
+    margin: 0;
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .career__heading h3 {
+    margin: 0.35rem 0 0;
+    font-size: clamp(1.1rem, 2.4vw, 1.4rem);
+    letter-spacing: -0.03em;
+  }
+
+  .career__team-line {
+    margin: 0.2rem 0 0;
+    color: var(--text-soft);
+    font-size: 0.8rem;
+  }
+
+  .career__dates {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+  }
+
+  .career__present {
+    color: var(--success);
+    font-weight: 700;
+  }
+
+  .career__summary {
+    max-width: 48rem;
+    margin: 1rem 0 0;
+    color: var(--text-soft);
+    line-height: 1.65;
+  }
+
+  .career abbr {
+    text-decoration: underline dotted var(--border-strong);
+    text-underline-offset: 0.2em;
+  }
+
+  .career__metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 0.6rem;
+    margin: 1.3rem 0 0;
+  }
+
+  .career__metrics div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: start;
+    gap: 0.25rem;
+    padding: 0.85rem 0.95rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--page-soft);
+  }
+
+  .career__metrics dd {
+    margin: 0;
+    color: var(--text);
+    font-size: clamp(1.35rem, 3vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .career__metrics dt {
+    color: var(--text-soft);
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+
+  .career__improvements {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0;
+    margin: 1.1rem 0 0;
+    list-style: none;
+  }
+
+  .career__improvements li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.3rem 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .career__subject {
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  .career__change {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+
+  .career__change svg {
+    color: var(--text-faint);
+  }
+
+  .career__before {
+    color: var(--text-faint);
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--danger) 60%, transparent);
+  }
+
+  .career__after {
+    padding: 0.12rem 0.4rem;
+    border-radius: 0.3rem;
+    background: var(--success-soft);
+    color: var(--success);
+    font-weight: 700;
+  }
+
+  .career__details {
+    margin-top: 1.1rem;
+  }
+
+  .career__details summary {
+    display: inline-flex;
+    min-height: 2.25rem;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--accent-text);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 650;
+    list-style: none;
+  }
+
+  .career__details summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .career__details summary svg {
+    transition: transform var(--duration-fast) ease;
+  }
+
+  .career__details[open] summary svg {
+    transform: rotate(180deg);
+  }
+
+  .career__details .responsibility-list {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.3rem 0 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .career__details .responsibility-list li {
+    position: relative;
+    max-width: 52rem;
+    padding-left: 1.1rem;
+    color: var(--text-soft);
+    font-size: 0.84rem;
+    line-height: 1.65;
+  }
+
+  .career__details .responsibility-list li::before {
+    position: absolute;
+    top: 0.75em;
+    left: 0;
+    width: 0.4rem;
+    height: 1px;
+    background: var(--accent);
+    content: '';
+  }
+
+  .career__stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 1.2rem 0 0;
+    list-style: none;
+  }
+
+  .career__chip--practice {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  /* The trajectory: one regression suite across roles, on a log scale. */
+  .trajectory {
+    margin: 0.5rem 0 0;
+    padding: clamp(1.1rem, 3vw, 1.6rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--page-soft);
+  }
+
+  .trajectory figcaption {
+    display: grid;
+    gap: 0.25rem;
+    margin-bottom: 1rem;
+  }
+
+  .trajectory__eyebrow {
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .trajectory__title {
+    color: var(--text);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .trajectory__rows {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .trajectory__row {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr) 8rem;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.3rem 0.45rem;
+    border-radius: var(--radius-sm);
+    transition: background var(--duration-fast) ease;
+  }
+
+  .trajectory__row[data-active] {
+    background: var(--accent-soft);
+  }
+
+  .trajectory__who {
+    color: var(--text-soft);
+    font-size: 0.76rem;
+    font-weight: 650;
+  }
+
+  .trajectory__track {
+    height: 0.7rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--surface-inset);
+  }
+
+  .trajectory__bar {
+    display: block;
+    width: var(--bar);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+
+  .trajectory__row[data-role='baseline'] .trajectory__bar {
+    background: var(--border-strong);
+  }
+
+  .trajectory__row:last-child .trajectory__bar {
+    background: var(--success);
+  }
+
+  /* Bars grow in once, when the chart scrolls into view. */
+  .trajectory[data-armed]:not([data-visible]) .trajectory__bar {
+    width: 0;
+  }
+
+  .trajectory[data-armed] .trajectory__bar {
+    transition: width 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .trajectory__row:nth-child(2) .trajectory__bar {
+    transition-delay: 150ms;
+  }
+
+  .trajectory__row:nth-child(3) .trajectory__bar {
+    transition-delay: 300ms;
+  }
+
+  .trajectory__value {
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .trajectory__note {
+    margin: 0.85rem 0 0;
+    color: var(--text-faint);
+    font-size: 0.66rem;
+  }
+
+  @media (max-width: 44rem) {
+    .career__rail {
+      grid-template-columns: 1fr;
+      grid-auto-flow: row;
+      gap: 0.35rem;
+    }
+
+    .career__rail::before {
+      top: 1rem;
+      bottom: 1rem;
+      left: 2.25rem;
+      right: auto;
+      border-top: 0;
+      border-left: 2px dashed var(--border-strong);
+    }
+
+    .career__tab {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 0.85rem;
+      padding: 0.55rem 0.9rem;
+    }
+
+    .career__index {
+      grid-row: span 3;
+      margin: 0;
+    }
+
+    .trajectory__row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .trajectory__track {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-tabs-ready] .career__panel:not([hidden]) {
+      animation: none;
+    }
+
+    .trajectory[data-armed] .trajectory__bar {
+      transition: none;
+    }
+
+    .trajectory[data-armed]:not([data-visible]) .trajectory__bar {
+      width: var(--bar);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .trajectory__bar {
+      background: CanvasText;
+    }
+  }
+</style>

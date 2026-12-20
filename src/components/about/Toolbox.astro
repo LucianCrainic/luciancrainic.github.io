@@ -1,0 +1,215 @@
+---
+import TechIcon from '@/components/common/TechIcon.astro';
+import type { Experience, SiteConfig } from '@/config/schema';
+import { chronological, rolesUsing, shortRole } from '@/lib/career';
+
+interface Props {
+  groups: SiteConfig['skills'];
+  experience: Experience[];
+}
+
+const { groups, experience } = Astro.props;
+const roles = chronological(experience);
+const filters = [
+  { id: 'all', label: 'Everything' },
+  ...roles.map((role) => ({ id: role.id, label: shortRole(role.role) }))
+];
+---
+
+<div class="toolbox" data-toolbox data-filter="all">
+  <div class="toolbox__filter" role="group" aria-label="Highlight the tools used in a role" hidden>
+    <span class="toolbox__filter-label" aria-hidden="true">Used as</span>
+    {
+      filters.map((filter) => (
+        <button
+          type="button"
+          data-filter-value={filter.id}
+          aria-pressed={filter.id === 'all' ? 'true' : 'false'}
+        >
+          {filter.label}
+        </button>
+      ))
+    }
+  </div>
+  <p class="sr-only" aria-live="polite" data-toolbox-status></p>
+
+  <div class="toolbox__grid">
+    {
+      groups.map((group) => (
+        <article class="toolbox__group" data-skill-group={group.id}>
+          <h3>{group.label}</h3>
+          <ul aria-label={group.label}>
+            {group.items.map((item) => {
+              const used = rolesUsing(item, experience);
+              return (
+                <li class="tech-chip toolbox__tool" data-roles={used.join(' ')}>
+                  <TechIcon label={item} size={13} />
+                  {item}
+                </li>
+              );
+            })}
+          </ul>
+        </article>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-toolbox]')) {
+    const filter = root.querySelector<HTMLElement>('.toolbox__filter');
+    const status = root.querySelector<HTMLElement>('[data-toolbox-status]');
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-filter-value]')];
+    const tools = [...root.querySelectorAll<HTMLElement>('.toolbox__tool')];
+    if (!filter) continue;
+    filter.hidden = false;
+
+    const apply = (value: string, label: string): void => {
+      root.dataset.filter = value;
+      let matches = 0;
+      for (const tool of tools) {
+        const match = value === 'all' || (tool.dataset.roles ?? '').split(' ').includes(value);
+        tool.toggleAttribute('data-match', match && value !== 'all');
+        if (match) matches += 1;
+      }
+      for (const button of buttons) {
+        button.setAttribute('aria-pressed', String(button.dataset.filterValue === value));
+      }
+      if (status) {
+        status.textContent =
+          value === 'all'
+            ? `Showing all ${tools.length} tools.`
+            : `${matches} tools highlighted for ${label}.`;
+      }
+    };
+
+    for (const button of buttons) {
+      button.addEventListener('click', () =>
+        apply(button.dataset.filterValue ?? 'all', button.textContent?.trim() ?? '')
+      );
+    }
+  }
+</script>
+
+<style is:global>
+  .toolbox__filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 1.2rem;
+  }
+
+  .toolbox__filter[hidden] {
+    display: none;
+  }
+
+  .toolbox__filter-label {
+    margin-right: 0.3rem;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .toolbox__filter button {
+    min-height: 2.25rem;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-soft);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  .toolbox__filter button:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .toolbox__filter button[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+
+  .toolbox__filter button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .toolbox__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.8rem;
+  }
+
+  @media (max-width: 62rem) {
+    .toolbox__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .toolbox__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .toolbox__group {
+    padding: 1.05rem 1.1rem 1.15rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .toolbox__group h3 {
+    margin: 0 0 0.85rem;
+    color: var(--text);
+    font-size: 0.84rem;
+  }
+
+  .toolbox__group ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .toolbox__tool {
+    font-size: 0.64rem;
+    transition:
+      opacity var(--duration) ease,
+      border-color var(--duration) ease,
+      background var(--duration) ease;
+  }
+
+  .toolbox:not([data-filter='all']) .toolbox__tool {
+    opacity: 0.4;
+  }
+
+  .toolbox:not([data-filter='all']) .toolbox__tool[data-match] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text);
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toolbox__tool {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .toolbox:not([data-filter='all']) .toolbox__tool[data-match] {
+      outline: 2px solid Highlight;
+    }
+  }
+</style>

@@ -1,0 +1,104 @@
+---
+import { Cpu, TestTubeDiagonal } from '@lucide/astro';
+import type { SiteConfig } from '@/config/schema';
+
+interface Props {
+  groups: SiteConfig['skills'];
+}
+
+const { groups } = Astro.props;
+---
+
+<div class="skills-grid">
+  {
+    groups.map((group, index) => (
+      <article>
+        <div class="skills-grid__heading">
+          {group.context === 'academic' ? (
+            <Cpu aria-hidden="true" size={18} />
+          ) : (
+            <TestTubeDiagonal aria-hidden="true" size={18} />
+          )}
+          <span>{group.context === 'academic' ? 'Current academic work' : 'CV background'}</span>
+          <span class="mono">{String(index + 1).padStart(2, '0')}</span>
+        </div>
+        <h3>{group.label}</h3>
+        <ul>
+          {group.items.map((item) => (
+            <li>{item}</li>
+          ))}
+        </ul>
+      </article>
+    ))
+  }
+</div>
+
+<style>
+  .skills-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+  }
+
+  .skills-grid article {
+    min-height: 16rem;
+    padding: 1.2rem;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .skills-grid__heading {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--accent-text);
+  }
+
+  .skills-grid__heading span {
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .skills-grid h3 {
+    margin: 1.1rem 0 0.8rem;
+    font-size: 0.92rem;
+  }
+
+  .skills-grid ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .skills-grid li {
+    padding: 0.3rem 0.48rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-soft);
+    font-size: 0.66rem;
+  }
+
+  @media (max-width: 64rem) {
+    .skills-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 38rem) {
+    .skills-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .skills-grid article {
+      min-height: auto;
+    }
+  }
+</style>

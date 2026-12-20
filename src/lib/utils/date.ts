@@ -31,3 +31,24 @@ export function toIsoDate(value: string | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
 }
+
+export interface MonthDate {
+  year: number;
+  month: number;
+}
+
+const monthDateFormatter = new Intl.DateTimeFormat('en', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC'
+});
+
+/** Formats a configured month, such as `{ year: 2024, month: 10 }`, as "October 2024". */
+export function formatMonthDate(date: MonthDate): string {
+  return monthDateFormatter.format(new Date(Date.UTC(date.year, date.month - 1, 1)));
+}
+
+/** Returns the `<time datetime>` value for a configured month, such as "2024-10". */
+export function toMonthDateAttribute(date: MonthDate): string {
+  return `${date.year}-${String(date.month).padStart(2, '0')}`;
+}

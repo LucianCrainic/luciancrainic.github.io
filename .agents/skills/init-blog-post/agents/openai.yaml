@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Initialize Blog Post'
+  short_description: 'Create a validated draft blog post folder'
+  default_prompt: 'Use $init-blog-post to initialize a new draft article in the blogs repository.'

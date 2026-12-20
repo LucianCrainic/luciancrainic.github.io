@@ -1,15 +1,11 @@
 ---
 import { ArrowUpRight, ContactRound, GitBranch, Mail } from '@lucide/astro';
 import BrandLockup from '@/components/brand/BrandLockup.astro';
-
-interface NavigationItem {
-  label: string;
-  href: string;
-}
+import type { SiteView } from '@/types/view';
 
 interface Props {
   siteName: string;
-  navigation: NavigationItem[];
+  views: SiteView[];
   location?: string;
   social?: {
     github?: string;
@@ -18,8 +14,10 @@ interface Props {
   };
 }
 
-const { siteName, navigation, location, social = {} } = Astro.props;
+const { siteName, views, location, social = {} } = Astro.props;
 const year = new Date().getFullYear();
+const releaseTag = import.meta.env.PUBLIC_RELEASE_TAG?.trim();
+const releaseLabel = releaseTag ? `Release ${releaseTag}` : 'Development build';
 const emailHref = social.email
   ? social.email.startsWith('mailto:')
     ? social.email
@@ -34,18 +32,20 @@ const emailHref = social.email
       <p>Software quality, systems performance, and careful technical experimentation.</p>
     </div>
 
-    <nav aria-label="Footer navigation">
-      <p class="footer-label">Explore</p>
-      <ul>
-        {
-          navigation.map((item) => (
-            <li>
-              <a href={item.href}>{item.label}</a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
+    {
+      views.map((view) => (
+        <nav aria-label={`${view.label} footer navigation`} data-footer-view={view.id}>
+          <p class="footer-label">{view.label}</p>
+          <ul>
+            {view.navigation.map((item) => (
+              <li>
+                <a href={item.href}>{item.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))
+    }
 
     <div>
       <p class="footer-label">Elsewhere</p>
@@ -88,7 +88,12 @@ const emailHref = social.email
 
   <div class="shell footer-bottom">
     <p>© {year} {siteName}. Built as static HTML with Astro.</p>
-    {location && <p class="mono">{location}</p>}
+    <div class="footer-meta">
+      {location && <p class="mono">{location}</p>}
+      <p class="mono footer-release" data-release-tag={releaseTag ?? 'development'}>
+        {releaseLabel}
+      </p>
+    </div>
   </div>
 </footer>
 
@@ -101,7 +106,7 @@ const emailHref = social.email
 
   .footer-grid {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(8rem, 0.7fr));
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(8rem, 0.7fr));
     gap: 2rem;
     padding-bottom: 3rem;
   }
@@ -167,6 +172,27 @@ const emailHref = social.email
     margin: 0;
   }
 
+  .footer-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .footer-release {
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--border);
+  }
+
+  @media (max-width: 52rem) {
+    .footer-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .footer-intro {
+      grid-column: 1 / -1;
+    }
+  }
+
   @media (max-width: 42rem) {
     .footer-grid {
       grid-template-columns: repeat(2, 1fr);
@@ -179,6 +205,17 @@ const emailHref = social.email
     .footer-bottom {
       align-items: start;
       flex-direction: column;
+    }
+
+    .footer-meta {
+      align-items: start;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .footer-release {
+      padding-left: 0;
+      border-left: 0;
     }
   }
 </style>

@@ -1,0 +1,110 @@
+---
+import {
+  ClipboardList,
+  Cpu,
+  FileCheck,
+  FlaskConical,
+  GitMerge,
+  ListChecks,
+  Radar,
+  Workflow
+} from '@lucide/astro';
+import { isNeutralBrandColor, normalizeTechLabel, resolveBrandMark } from '@/lib/tech-icons';
+
+interface Props {
+  /** A technology label or GitHub topic, such as "Robot Framework", "C++", or "nextjs". */
+  label: string;
+  /** Rendered size in pixels. */
+  size?: number;
+  class?: string;
+}
+
+/** Generic practices that have no brand mark use a matching Lucide glyph instead. */
+const PRACTICE_ICONS = {
+  testplans: ClipboardList,
+  testcases: ListChecks,
+  systemsimulators: Radar,
+  simulators: Radar,
+  embedded: Cpu,
+  traceability: GitMerge,
+  evidence: FileCheck,
+  testing: FlaskConical,
+  cicd: Workflow
+} as const;
+
+const { label, size = 14, class: className = '' } = Astro.props;
+const mark = resolveBrandMark(label);
+const PracticeIcon = mark
+  ? null
+  : (PRACTICE_ICONS[normalizeTechLabel(label) as keyof typeof PRACTICE_ICONS] ?? null);
+const neutral = mark ? isNeutralBrandColor(mark.hex) : true;
+---
+
+{
+  mark ? (
+    <svg
+      class:list={['tech-icon', { 'tech-icon--neutral': neutral }, className]}
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      focusable="false"
+      data-tech-icon={mark.title}
+      style={neutral ? undefined : `--tech-color: ${mark.hex}`}
+    >
+      <path fill="currentColor" d={mark.path} />
+    </svg>
+  ) : PracticeIcon ? (
+    <PracticeIcon
+      class:list={['tech-icon', 'tech-icon--practice', className]}
+      aria-hidden="true"
+      size={size}
+      stroke-width={1.8}
+      data-tech-icon={label}
+    />
+  ) : null
+}
+
+<style is:global>
+  /* A technology label with its mark, shared by the Work home's panes and panels. */
+  .tech-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.22rem 0.5rem 0.22rem 0.42rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-raised);
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    line-height: 1.3;
+  }
+
+  .tech-icon {
+    flex: none;
+    color: var(--tech-color, currentColor);
+  }
+
+  .tech-icon--neutral,
+  .tech-icon--practice {
+    color: currentColor;
+  }
+
+  /* Brand blues and oranges are lifted toward the text colour so they stay legible at night. */
+  :root[data-theme='dark'] .tech-icon:not(.tech-icon--neutral, .tech-icon--practice) {
+    color: color-mix(in oklab, var(--tech-color) 64%, var(--text));
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .tech-icon:not(.tech-icon--neutral, .tech-icon--practice) {
+      color: color-mix(in oklab, var(--tech-color) 64%, var(--text));
+    }
+  }
+
+  @media (forced-colors: active) {
+    .tech-icon {
+      color: CanvasText;
+    }
+  }
+</style>

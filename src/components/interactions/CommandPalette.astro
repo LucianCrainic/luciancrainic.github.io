@@ -1,218 +1,603 @@
 ---
-import { Search, X } from '@lucide/astro';
-import type { PaletteCommand } from '@/lib/interactions/commands';
+import { ArrowUpRight, X } from '@lucide/astro';
+import {
+  buildPaletteCommands,
+  COMMAND_GROUP_LABELS,
+  commandSearchText,
+  type CommandGroup
+} from '@/lib/interactions/commands';
+import type { SiteView } from '@/types/view';
 
 interface Props {
-  commands: PaletteCommand[];
+  views: SiteView[];
 }
 
-const { commands } = Astro.props;
+const { views } = Astro.props;
+const commands = buildPaletteCommands(views);
+const groups = (Object.keys(COMMAND_GROUP_LABELS) as CommandGroup[])
+  .map((group) => ({
+    id: group,
+    label: COMMAND_GROUP_LABELS[group],
+    commands: commands.filter((command) => command.group === group)
+  }))
+  .filter((group) => group.commands.length > 0);
+const currentPath = Astro.url.pathname.replace(/(.)\/$/, '$1');
 ---
 
 <dialog
-  class="command-palette"
+  class="palette"
   id="command-palette"
   aria-labelledby="command-palette-title"
-  aria-describedby="command-palette-help"
   data-command-palette
 >
-  <div class="command-palette__panel">
-    <div class="command-palette__header">
-      <div>
-        <p class="mono">LDC / command line</p>
-        <h2 id="command-palette-title">Search and run a command</h2>
-      </div>
-      <button
-        class="button button--ghost"
-        type="button"
-        aria-label="Close command palette"
-        data-command-palette-close
-      >
-        <X aria-hidden="true" size={19} />
-      </button>
-    </div>
-
-    <label class="command-palette__search" for="command-palette-search">
-      <Search aria-hidden="true" size={18} />
-      <span class="sr-only">Filter commands</span>
-      <input
-        id="command-palette-search"
-        type="search"
-        placeholder="Type a command…"
-        autocomplete="off"
-        spellcheck="false"
-        aria-controls="command-palette-list"
-        data-command-search
-      />
-    </label>
-
-    <p class="sr-only" id="command-palette-help">
-      Type to filter. Use the up and down arrow keys to move between commands and Enter to run one.
-    </p>
-
-    <div class="command-palette__results">
-      <span class="sr-only" data-command-result-count aria-live="polite">
-        {commands.length} commands
-      </span>
-      <ul id="command-palette-list" aria-label="Available commands" data-command-list>
-        {
-          commands.map((command) => (
-            <li
-              data-command-item
-              data-command-id={command.id}
-              data-command-search-text={[
-                command.label,
-                command.description,
-                ...command.keywords
-              ].join(' ')}
-            >
-              {command.kind === 'link' ? (
-                <a
-                  href={command.href}
-                  target={command.external ? '_blank' : undefined}
-                  rel={command.external ? 'noreferrer' : undefined}
-                  data-command-control
-                  data-command-link
-                >
-                  <span>
-                    <strong>{command.label}</strong>
-                    <small>{command.description}</small>
-                  </span>
-                </a>
-              ) : (
-                <button type="button" data-command-control data-command-action={command.action}>
-                  <span>
-                    <strong>{command.label}</strong>
-                    <small>{command.description}</small>
-                  </span>
-                </button>
-              )}
-            </li>
-          ))
-        }
-      </ul>
-      <p class="command-palette__empty" data-command-empty hidden>No commands match that search.</p>
-    </div>
+  <div class="palette__bar">
+    <span class="palette__dots" aria-hidden="true"><span></span><span></span><span></span></span>
+    <h2 class="mono" id="command-palette-title">Command palette</h2>
+    <button
+      class="palette__close"
+      type="button"
+      aria-label="Close command palette"
+      data-command-palette-close
+    >
+      <kbd class="mono" aria-hidden="true">esc</kbd>
+      <X aria-hidden="true" size={15} />
+    </button>
   </div>
+
+  <div class="palette__prompt">
+    <span class="mono" aria-hidden="true"><span class="palette__caret">❯</span> cd</span>
+    <input
+      id="command-palette-search"
+      class="mono"
+      type="text"
+      role="combobox"
+      aria-label="Search pages and views"
+      aria-autocomplete="list"
+      aria-expanded="true"
+      aria-controls="command-palette-list"
+      placeholder="a page or view…"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      enterkeyhint="go"
+      data-command-search
+    />
+  </div>
+
+  <div class="palette__results">
+    <div
+      id="command-palette-list"
+      class="palette__list"
+      role="listbox"
+      aria-label="Pages and views"
+      tabindex="0"
+      data-command-list
+    >
+      {
+        groups.map((group) => (
+          <div
+            class="palette__group"
+            role="group"
+            aria-labelledby={`command-group-${group.id}`}
+            data-command-group
+          >
+            <div
+              class="palette__group-label mono"
+              id={`command-group-${group.id}`}
+              role="presentation"
+            >
+              {group.label}
+            </div>
+            {group.commands.map((command) => (
+              <a
+                class="palette__option"
+                id={`command-${command.id}`}
+                role="option"
+                aria-selected="false"
+                aria-describedby={`command-${command.id}-description`}
+                tabindex="-1"
+                href={command.href}
+                target={command.external ? '_blank' : undefined}
+                rel={command.external ? 'noreferrer' : undefined}
+                data-command-item
+                data-command-label={command.label}
+                data-command-search-text={commandSearchText(command)}
+              >
+                <span class="palette__label">
+                  {command.label}
+                  {command.href === currentPath && <span class="palette__here mono">here</span>}
+                </span>
+                <span class="palette__description" id={`command-${command.id}-description`}>
+                  {command.description}
+                </span>
+                <span class="palette__hint mono" aria-hidden="true">
+                  {command.hint}
+                  {command.external && <ArrowUpRight size={12} />}
+                </span>
+              </a>
+            ))}
+          </div>
+        ))
+      }
+    </div>
+    <p class="palette__empty mono" data-command-empty hidden>
+      cd: no such page: <span data-command-empty-query></span>
+    </p>
+  </div>
+
+  <div class="palette__footer mono" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+    <span><kbd>↵</kbd> open</span>
+    <span><kbd>esc</kbd> close</span>
+    <span class="palette__count" data-command-count>{commands.length} results</span>
+  </div>
+  <p class="sr-only" aria-live="polite" data-command-status></p>
 </dialog>
 
+<script>
+  import { scoreCommand } from '@/lib/interactions/commands';
+
+  interface PaletteWindow extends Window {
+    __ldcPaletteAbort?: AbortController;
+  }
+
+  const paletteWindow = window as PaletteWindow;
+
+  function initializePalette() {
+    const palette = document.querySelector<HTMLDialogElement>('[data-command-palette]');
+    const search = palette?.querySelector<HTMLInputElement>('[data-command-search]');
+    if (!palette || !search || palette.dataset.initialized === 'true') return;
+    palette.dataset.initialized = 'true';
+
+    paletteWindow.__ldcPaletteAbort?.abort();
+    const controller = new AbortController();
+    paletteWindow.__ldcPaletteAbort = controller;
+    const { signal } = controller;
+
+    const items = [...palette.querySelectorAll<HTMLAnchorElement>('[data-command-item]')];
+    const groups = [...palette.querySelectorAll<HTMLElement>('[data-command-group]')];
+    const empty = palette.querySelector<HTMLElement>('[data-command-empty]');
+    const emptyQuery = palette.querySelector<HTMLElement>('[data-command-empty-query]');
+    const count = palette.querySelector<HTMLElement>('[data-command-count]');
+    const status = palette.querySelector<HTMLElement>('[data-command-status]');
+    const list = palette.querySelector<HTMLElement>('[data-command-list]');
+
+    let active: HTMLAnchorElement | null = null;
+    let restoreTarget: HTMLElement | null = null;
+
+    const visibleItems = () => items.filter((item) => !item.hidden);
+
+    const setActive = (item: HTMLAnchorElement | null, scroll = true) => {
+      active?.setAttribute('aria-selected', 'false');
+      active = item;
+      if (item) {
+        item.setAttribute('aria-selected', 'true');
+        search.setAttribute('aria-activedescendant', item.id);
+        list?.setAttribute('aria-activedescendant', item.id);
+        if (scroll) item.scrollIntoView({ block: 'nearest' });
+      } else {
+        search.removeAttribute('aria-activedescendant');
+        list?.removeAttribute('aria-activedescendant');
+      }
+    };
+
+    /** Shows the matches, keeping list order, and makes the best-ranked one active. */
+    const filter = () => {
+      let best: HTMLAnchorElement | null = null;
+      let bestScore = Number.POSITIVE_INFINITY;
+      let visible = 0;
+
+      items.forEach((item) => {
+        const score = scoreCommand(
+          item.dataset.commandLabel ?? '',
+          item.dataset.commandSearchText ?? '',
+          search.value
+        );
+        item.hidden = score === null;
+        if (score === null) return;
+        visible += 1;
+        if (score < bestScore) {
+          best = item;
+          bestScore = score;
+        }
+      });
+      groups.forEach((group) => {
+        group.hidden = !group.querySelector('[data-command-item]:not([hidden])');
+      });
+
+      const label = `${visible} ${visible === 1 ? 'result' : 'results'}`;
+      if (count) count.textContent = label;
+      if (status) status.textContent = label;
+      if (empty) empty.hidden = visible > 0;
+      if (emptyQuery) emptyQuery.textContent = search.value.trim();
+      setActive(best);
+    };
+
+    const move = (direction: 1 | -1) => {
+      const visible = visibleItems();
+      if (visible.length === 0) return;
+      const index = active ? visible.indexOf(active) : -1;
+      setActive(visible[(index + direction + visible.length) % visible.length] ?? null);
+    };
+
+    const syncModalState = () => {
+      if (document.querySelector('dialog[open]')) {
+        document.body.dataset.modalOpen = 'true';
+      } else {
+        delete document.body.dataset.modalOpen;
+      }
+    };
+
+    const close = (shouldRestoreFocus = true) => {
+      if (!palette.open) return;
+      palette.close();
+      syncModalState();
+      const target = restoreTarget;
+      if (shouldRestoreFocus && target?.isConnected) queueMicrotask(() => target.focus());
+    };
+
+    const open = (trigger?: HTMLElement | null) => {
+      if (palette.open) {
+        search.focus();
+        return;
+      }
+
+      // An opener inside another dialog (the mobile menu) closes with it, so focus returns to
+      // the control that opened that dialog instead.
+      const focused =
+        trigger ??
+        (document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+          ? document.activeElement
+          : null);
+      const hostDialog = focused?.closest<HTMLDialogElement>('dialog');
+      restoreTarget = hostDialog?.id
+        ? (document.querySelector<HTMLElement>(`[aria-controls="${hostDialog.id}"]`) ?? focused)
+        : (focused ?? null);
+
+      window.dispatchEvent(new CustomEvent('ldc:close-overlays', { detail: { source: palette } }));
+      document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((dialog) => {
+        if (dialog !== palette) dialog.close();
+      });
+      search.value = '';
+      filter();
+      palette.showModal();
+      syncModalState();
+      queueMicrotask(() => search.focus());
+    };
+
+    search.addEventListener('input', filter, { signal });
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        move(event.key === 'ArrowDown' ? 1 : -1);
+      } else if (event.key === 'Enter' && active && !event.isComposing) {
+        event.preventDefault();
+        active.click();
+      }
+    };
+    search.addEventListener('keydown', onKeydown, { signal });
+    list?.addEventListener('keydown', onKeydown, { signal });
+
+    items.forEach((item) => {
+      item.addEventListener('pointermove', () => item !== active && setActive(item, false), {
+        signal
+      });
+      item.addEventListener('click', () => close(item.target === '_blank'), { signal });
+    });
+
+    palette.addEventListener(
+      'cancel',
+      (event) => {
+        event.preventDefault();
+        close();
+      },
+      { signal }
+    );
+    palette.addEventListener(
+      'click',
+      (event) => {
+        if (event.target === palette) close();
+      },
+      { signal }
+    );
+    palette
+      .querySelector('[data-command-palette-close]')
+      ?.addEventListener('click', () => close(), { signal });
+
+    document.querySelectorAll<HTMLElement>('[data-command-palette-open]').forEach((button) => {
+      button.addEventListener('click', () => open(button), { signal });
+    });
+
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (
+          (event.metaKey || event.ctrlKey) &&
+          !event.altKey &&
+          event.key.toLocaleLowerCase() === 'k'
+        ) {
+          event.preventDefault();
+          open();
+        }
+      },
+      { signal }
+    );
+
+    window.addEventListener('ldc:open-command-palette', () => open(), { signal });
+    window.addEventListener(
+      'ldc:close-overlays',
+      (event) => {
+        const source = (event as CustomEvent<{ source?: unknown } | null>).detail?.source;
+        if (source !== palette) close(false);
+      },
+      { signal }
+    );
+  }
+
+  initializePalette();
+  document.addEventListener('astro:page-load', initializePalette);
+</script>
+
 <style>
-  .command-palette {
-    width: min(42rem, calc(100% - 1.25rem));
+  /* Anchored near the top so the prompt stays put while the results shrink and grow. */
+  .palette {
+    width: min(40rem, calc(100% - 1.25rem));
     max-width: none;
+    margin: min(14vh, 8rem) auto auto;
     padding: 0;
     border: 1px solid var(--border-strong);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-lg);
     background: var(--surface-raised);
     box-shadow: 0 24px 80px rgb(0 0 0 / 0.24);
     color: var(--text);
     overflow: hidden;
   }
 
-  .command-palette::backdrop {
+  .palette[open] {
+    display: grid;
+    max-height: min(34rem, calc(100dvh - min(14vh, 8rem) - 1rem));
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  .palette::backdrop {
     background: color-mix(in srgb, var(--text) 36%, transparent);
   }
 
-  .command-palette__panel {
+  .palette__bar {
     display: grid;
-    max-height: min(42rem, calc(100dvh - 2rem));
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-
-  .command-palette__header {
-    display: flex;
-    justify-content: space-between;
-    padding: 1rem 1rem 0.8rem 1.1rem;
-  }
-
-  .command-palette__header p {
-    margin: 0 0 0.2rem;
-    color: var(--accent-text);
-    font-size: 0.62rem;
-  }
-
-  .command-palette__header h2 {
-    margin: 0;
-    font-size: 1.05rem;
-  }
-
-  .command-palette__search {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    min-height: 2.6rem;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 0.7rem;
-    padding: 0 1rem;
-    border-block: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text-soft);
+    padding: 0 0.5rem 0 0.9rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--page-soft);
   }
 
-  .command-palette__search input {
-    width: 100%;
-    padding: 0.85rem 0;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    color: var(--text);
+  .palette__dots {
+    display: flex;
+    gap: 0.35rem;
   }
 
-  .command-palette__results {
-    padding: 0.55rem;
-    overflow-y: auto;
+  .palette__dots span {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--border-strong);
   }
 
-  ul {
-    padding: 0;
+  .palette__dots span:first-child {
+    background: var(--accent);
+  }
+
+  .palette__bar h2 {
     margin: 0;
-    list-style: none;
+    color: var(--text-faint);
+    font-size: 0.66rem;
+    font-weight: 600;
   }
 
-  li[hidden],
-  .command-palette__empty[hidden] {
-    display: none;
-  }
-
-  li a,
-  li button {
-    display: grid;
-    width: 100%;
-    padding: 0.65rem 0.75rem;
+  .palette__close {
+    display: inline-flex;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.35rem;
+    justify-self: end;
+    padding: 0 0.45rem;
     border: 0;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: transparent;
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    text-decoration: none;
+    color: var(--text-faint);
     cursor: pointer;
   }
 
-  li a:hover,
-  li button:hover {
+  .palette__close:hover {
+    background: var(--surface-inset);
+    color: var(--text);
+  }
+
+  .palette__prompt {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0 1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--term-cyan);
+    font-size: 0.85rem;
+  }
+
+  .palette__caret {
+    color: var(--success);
+  }
+
+  .palette__prompt input {
+    min-width: 0;
+    flex: 1;
+    padding: 0.95rem 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    caret-color: var(--accent);
+    color: var(--text);
+    font-size: 0.85rem;
+  }
+
+  .palette__prompt input::placeholder {
+    color: var(--text-faint);
+  }
+
+  .palette__results {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+  }
+
+  .palette__list {
+    min-height: 0;
+    padding: 0.35rem 0.5rem 0.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    outline-offset: -3px;
+  }
+
+  .palette__group[hidden],
+  .palette__option[hidden],
+  .palette__empty[hidden] {
+    display: none;
+  }
+
+  .palette__group-label {
+    padding: 0.7rem 0.6rem 0.3rem;
+    color: var(--accent-text);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .palette__option {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.9rem;
+    padding: 0.55rem 0.6rem 0.55rem 0.75rem;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .palette__option::before {
+    position: absolute;
+    top: 0.4rem;
+    bottom: 0.4rem;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: transparent;
+    content: '';
+  }
+
+  .palette__option[aria-selected='true'] {
     background: var(--accent-soft);
   }
 
-  li strong,
-  li small {
-    display: block;
+  .palette__option[aria-selected='true']::before {
+    background: var(--accent);
   }
 
-  li strong {
-    font-size: 0.84rem;
+  .palette__label {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    font-size: 0.86rem;
     font-weight: 720;
+    white-space: nowrap;
   }
 
-  li small {
-    margin-top: 0.12rem;
+  .palette__here {
+    color: var(--success);
+    font-size: 0.6rem;
+    font-weight: 600;
+  }
+
+  .palette__here::before {
+    content: '● ';
+  }
+
+  .palette__description {
+    overflow: hidden;
     color: var(--text-soft);
-    font-size: 0.7rem;
-    line-height: 1.35;
+    font-size: 0.74rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .command-palette__empty {
+  .palette__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    color: var(--text-faint);
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+
+  .palette__option[aria-selected='true'] .palette__description,
+  .palette__option[aria-selected='true'] .palette__hint {
+    color: var(--text-soft);
+  }
+
+  .palette__empty {
     margin: 0;
-    padding: 2rem 1rem;
+    padding: 1.6rem 0.75rem;
+    color: var(--warning);
+    font-size: 0.78rem;
+  }
+
+  .palette__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    padding: 0.55rem 1rem;
+    border-top: 1px solid var(--border);
+    background: var(--page-soft);
+    color: var(--text-faint);
+    font-size: 0.62rem;
+  }
+
+  .palette__footer kbd,
+  .palette__close kbd {
+    display: inline-grid;
+    min-width: 1.2rem;
+    place-items: center;
+    padding: 0.05rem 0.25rem;
+    margin-right: 0.15rem;
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    background: var(--surface);
     color: var(--text-soft);
-    text-align: center;
+    font: inherit;
+    font-size: 0.6rem;
+  }
+
+  .palette__count {
+    margin-left: auto;
+  }
+
+  @media (max-width: 34rem) {
+    .palette__option {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.1rem;
+    }
+
+    .palette__description {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .palette__footer span:not(.palette__count),
+    .palette__close kbd {
+      display: none;
+    }
   }
 </style>

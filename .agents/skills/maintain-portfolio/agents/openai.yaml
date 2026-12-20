@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Maintain Portfolio'
+  short_description: 'Work safely across the portfolio codebase'
+  default_prompt: 'Use $maintain-portfolio to implement and verify this portfolio change.'

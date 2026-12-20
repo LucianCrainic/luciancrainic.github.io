@@ -21,6 +21,11 @@ export {
   applyRepositoryOverride,
   normalizeRepository
 } from './normalize';
+export {
+  GITHUB_LANGUAGE_COLORS,
+  LANGUAGE_COLOR_FALLBACK,
+  getLanguageColor
+} from './language-colors';
 export { REPOSITORY_CATEGORY_LABELS } from './labels';
 export { filterRepositories, getRepositoryFacets, sortRepositories } from './repositories';
 export {

@@ -7,12 +7,19 @@ import { loadSiteConfig } from '../src/lib/config';
 const PROJECT_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DEFAULT_TIMEOUT_MS = 30_000;
 const PDF_SIGNATURE = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]);
+export const CV_THEMES = ['light', 'dark'] as const;
+
+export type CvTheme = (typeof CV_THEMES)[number];
+
+export interface CvDocumentConfig {
+  source_path: string;
+  output_filename: string;
+}
 
 export interface CvConfig {
   repository: string;
   branch: string;
-  source_path: string;
-  output_filename: string;
+  themes: Record<CvTheme, CvDocumentConfig>;
 }
 
 export interface SyncCvOptions {
@@ -22,12 +29,14 @@ export interface SyncCvOptions {
   timeoutMs?: number;
 }
 
-export type SyncCvResult =
-  | { status: 'downloaded'; outputPath: string; bytes: number }
-  | { status: 'reused'; outputPath: string }
-  | { status: 'unavailable'; outputPath: string };
+export type SyncCvThemeResult =
+  | { status: 'downloaded'; theme: CvTheme; outputPath: string; bytes: number }
+  | { status: 'reused'; theme: CvTheme; outputPath: string }
+  | { status: 'unavailable'; theme: CvTheme; outputPath: string };
 
-function requireNonEmpty(value: string, key: keyof CvConfig): string {
+export type SyncCvResult = Record<CvTheme, SyncCvThemeResult>;
+
+function requireNonEmpty(value: string, key: string): string {
   const normalized = value.trim();
 
   if (!normalized) {
@@ -40,39 +49,56 @@ function requireNonEmpty(value: string, key: keyof CvConfig): string {
 export function validateCvConfig(config: CvConfig): CvConfig {
   const repository = requireNonEmpty(config.repository, 'repository');
   const branch = requireNonEmpty(config.branch, 'branch');
-  const sourcePath = requireNonEmpty(config.source_path, 'source_path');
-  const outputFilename = requireNonEmpty(config.output_filename, 'output_filename');
 
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
     throw new Error('cv.repository must use the "owner/repository" format.');
   }
 
-  if (
-    sourcePath.startsWith('/') ||
-    sourcePath.split('/').some((segment) => segment === '..' || segment === '')
-  ) {
-    throw new Error('cv.source_path must be a safe repository-relative path.');
-  }
+  const themes = Object.fromEntries(
+    CV_THEMES.map((theme) => {
+      const document = config.themes[theme];
+      const sourcePath = requireNonEmpty(document.source_path, `themes.${theme}.source_path`);
+      const outputFilename = requireNonEmpty(
+        document.output_filename,
+        `themes.${theme}.output_filename`
+      );
 
-  if (
-    outputFilename !== path.basename(outputFilename) ||
-    !outputFilename.toLowerCase().endsWith('.pdf')
-  ) {
-    throw new Error('cv.output_filename must be a plain filename ending in .pdf.');
+      if (
+        sourcePath.startsWith('/') ||
+        sourcePath.split('/').some((segment) => segment === '..' || segment === '')
+      ) {
+        throw new Error(`cv.themes.${theme}.source_path must be a safe repository-relative path.`);
+      }
+
+      if (
+        outputFilename !== path.basename(outputFilename) ||
+        !outputFilename.toLowerCase().endsWith('.pdf')
+      ) {
+        throw new Error(
+          `cv.themes.${theme}.output_filename must be a plain filename ending in .pdf.`
+        );
+      }
+
+      return [theme, { source_path: sourcePath, output_filename: outputFilename }];
+    })
+  ) as Record<CvTheme, CvDocumentConfig>;
+
+  if (themes.light.output_filename === themes.dark.output_filename) {
+    throw new Error('cv theme output filenames must be unique.');
   }
 
   return {
     repository,
     branch,
-    source_path: sourcePath,
-    output_filename: outputFilename
+    themes
   };
 }
 
-export function createCvApiUrl(config: CvConfig): URL {
+export function createCvApiUrl(config: CvConfig, theme: CvTheme): URL {
   const validated = validateCvConfig(config);
+  const document = validated.themes[theme];
   const [owner, repository] = validated.repository.split('/') as [string, string];
-  const encodedPath = validated.source_path
+  const encodedPath = document.source_path
     .split('/')
     .map((segment) => encodeURIComponent(segment))
     .join('/');
@@ -122,6 +148,7 @@ function safeErrorMessage(error: unknown): string {
 
 async function downloadCv(
   config: CvConfig,
+  theme: CvTheme,
   fetchImplementation: typeof fetch,
   token: string | undefined,
   timeoutMs: number
@@ -136,7 +163,7 @@ async function downloadCv(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetchImplementation(createCvApiUrl(config), {
+  const response = await fetchImplementation(createCvApiUrl(config, theme), {
     headers,
     redirect: 'follow',
     signal: AbortSignal.timeout(timeoutMs)
@@ -180,37 +207,44 @@ export async function syncCv(
   const config = validateCvConfig(rawConfig);
   const projectRoot = options.projectRoot ?? PROJECT_ROOT;
   const outputDirectory = path.join(projectRoot, 'public', 'cv');
-  const outputPath = path.join(outputDirectory, config.output_filename);
   const fetchImplementation = options.fetchImplementation ?? fetch;
   const token = options.token ?? process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
 
   await mkdir(outputDirectory, { recursive: true });
 
-  try {
-    const bytes = await downloadCv(
-      config,
-      fetchImplementation,
-      token,
-      options.timeoutMs ?? DEFAULT_TIMEOUT_MS
-    );
-    await writeAtomically(outputPath, bytes);
-    console.info(
-      `[sync:cv] Saved ${config.repository}/${config.source_path} as public/cv/${config.output_filename} (${bytes.byteLength.toLocaleString()} bytes).`
-    );
-    return { status: 'downloaded', outputPath, bytes: bytes.byteLength };
-  } catch (error) {
-    if (await isUsablePdf(outputPath)) {
-      console.warn(
-        `[sync:cv] ${safeErrorMessage(error)} Reusing public/cv/${config.output_filename}.`
-      );
-      return { status: 'reused', outputPath };
-    }
+  const results = await Promise.all(
+    CV_THEMES.map(async (theme): Promise<[CvTheme, SyncCvThemeResult]> => {
+      const document = config.themes[theme];
+      const outputPath = path.join(outputDirectory, document.output_filename);
 
-    console.warn(
-      `[sync:cv] ${safeErrorMessage(error)} No cached CV is available; the site will use its unavailable-document fallback.`
-    );
-    return { status: 'unavailable', outputPath };
-  }
+      try {
+        const bytes = await downloadCv(
+          config,
+          theme,
+          fetchImplementation,
+          token,
+          options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+        );
+        await writeAtomically(outputPath, bytes);
+        console.info(
+          `[sync:cv] Saved ${theme} theme from ${config.repository}/${document.source_path} as public/cv/${document.output_filename} (${bytes.byteLength.toLocaleString()} bytes).`
+        );
+        return [theme, { status: 'downloaded', theme, outputPath, bytes: bytes.byteLength }];
+      } catch (error) {
+        if (await isUsablePdf(outputPath)) {
+          console.warn(
+            `[sync:cv] ${safeErrorMessage(error)} Reusing the cached ${theme} theme at public/cv/${document.output_filename}.`
+          );
+          return [theme, { status: 'reused', theme, outputPath }];
+        }
+
+        console.warn(`[sync:cv] ${safeErrorMessage(error)} No cached ${theme} CV is available.`);
+        return [theme, { status: 'unavailable', theme, outputPath }];
+      }
+    })
+  );
+
+  return Object.fromEntries(results) as SyncCvResult;
 }
 
 async function main(): Promise<void> {
