@@ -22,15 +22,26 @@ test.describe('CV page', () => {
 
     const lightUrl = viewerUrl(cvDocuments.light);
     const darkUrl = viewerUrl(cvDocuments.dark);
-    await expect(page.getByRole('link', { name: 'Open Light PDF', exact: true })).toHaveAttribute(
+    const files = page.getByRole('region', { name: /CV files/ });
+    await expect(files.getByRole('link', { name: 'Open Light PDF', exact: true })).toHaveAttribute(
       'href',
       lightUrl
     );
-    await expect(page.getByRole('link', { name: 'Open Dark PDF', exact: true })).toBeHidden();
+    await expect(files.getByRole('link', { name: 'Open Dark PDF', exact: true })).toHaveAttribute(
+      'href',
+      darkUrl
+    );
+    const lightFile = files.locator('[data-cv-file-theme="light"]');
+    const darkFile = files.locator('[data-cv-file-theme="dark"]');
+    await expect(lightFile.getByText('in preview')).toBeVisible();
+    await expect(darkFile.getByText('in preview')).toBeHidden();
+    await expect(
+      files.getByRole('link', { name: 'LucianCrainic/curriculumvitae' })
+    ).toHaveAttribute('href', 'https://github.com/LucianCrainic/curriculumvitae');
 
     for (const [theme, filename] of Object.entries(cvDocuments)) {
-      const label = `${theme[0]?.toUpperCase()}${theme.slice(1)} PDF`;
-      const download = page.getByRole('link', { name: label, exact: true });
+      const label = `Download ${theme[0]?.toUpperCase()}${theme.slice(1)} PDF`;
+      const download = files.getByRole('link', { name: label, exact: true });
       await expect(download).toHaveAttribute('href', `/cv/${filename}`);
       await expect(download).toHaveAttribute('download', filename);
 
@@ -59,13 +70,16 @@ test.describe('CV page', () => {
       await expect(
         page.getByRole('heading', { level: 2, name: 'Open the dark PDF' })
       ).toBeVisible();
+      await expect(darkFile.getByText('in preview')).toBeVisible();
+      await expect(lightFile.getByText('in preview')).toBeHidden();
     } else {
       await expect(lightFrame).toBeVisible();
       await expect(darkFrame).toBeHidden();
       await page.getByRole('button', { name: 'Use dark theme' }).click();
       await expect(lightFrame).toBeHidden();
       await expect(darkFrame).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Open Dark PDF', exact: true })).toBeVisible();
+      await expect(darkFile.getByText('in preview')).toBeVisible();
+      await expect(lightFile.getByText('in preview')).toBeHidden();
     }
   });
 });

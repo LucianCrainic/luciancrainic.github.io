@@ -894,6 +894,14 @@ The script:
 Authentication is sent only in the server-side request header and is never placed in the
 URL, logs, public directory, or browser output.
 
+The `/cv` page lists the synchronized PDFs in the hero as a terminal-style `ls -lh ~/cv` panel:
+one row per available theme with its filename, size, an open link, and a download link, followed
+by the source repository and branch and the date of the newest local copy. The row whose PDF the
+embedded preview shows is highlighted with an "in preview" marker. It follows the site theme with
+CSS alone, so switching theme moves the highlight and the preview together. When only one PDF is
+available, that row is always highlighted. Below the hero, the preview window embeds the PDF on
+wide screens; small screens get a card that opens it in a new tab instead.
+
 ## Replacing profile and site media
 
 ### Profile image
