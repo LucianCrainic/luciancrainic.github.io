@@ -1,9 +1,11 @@
 ---
 import {
   BriefcaseBusiness,
+  ChevronDown,
   ContactRound,
   FlaskConical,
   GitBranch,
+  GitFork,
   Mail,
   Menu,
   Monitor,
@@ -52,29 +54,45 @@ const emailHref = social.email
     <div class="header-start">
       <BrandLockup displayName={siteName} href="/" mode="compact" class="header-brand" />
 
-      <nav
-        class="view-switch"
-        aria-label="Site view"
-        data-view-switch
-        data-active-view={currentView.id}
-      >
-        <span class="view-switch__indicator" aria-hidden="true"></span>
-        {
-          views.map((view) => {
-            const Icon = viewIcons[view.id];
-            return (
-              <a
-                href={view.home}
-                data-view-link={view.id}
-                aria-current={viewCurrent(view)}
-                title={view.description}
-              >
-                <Icon aria-hidden="true" size={14} stroke-width={1.9} />
-                <span>{view.label}</span>
-              </a>
-            );
-          })
-        }
+      <nav class="branch-switch" aria-label="Site view" data-view-switch>
+        <details class="branch-switch__details" data-branch-menu>
+          <summary
+            class="branch-switch__chip"
+            aria-label={`Current view: ${currentView.label}. Switch view`}
+            title="Switch between the work and research views"
+          >
+            <GitFork aria-hidden="true" size={14} stroke-width={1.9} />
+            <span class="branch-switch__current" aria-hidden="true">{currentView.label}</span>
+            <ChevronDown
+              class="branch-switch__chevron"
+              aria-hidden="true"
+              size={13}
+              stroke-width={2}
+            />
+          </summary>
+
+          <div class="branch-switch__panel">
+            <p class="branch-switch__command" aria-hidden="true">
+              <span class="branch-switch__prompt">$</span>
+              <span data-branch-command>git branch</span>
+            </p>
+            <ul>
+              {
+                views.map((view) => (
+                  <li>
+                    <a href={view.home} data-view-link={view.id} aria-current={viewCurrent(view)}>
+                      <span class="branch-switch__marker" aria-hidden="true">
+                        {view.id === currentView.id ? '*' : ''}
+                      </span>
+                      <span class="branch-switch__name">{view.label}</span>
+                      <span class="branch-switch__description">{view.description}</span>
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
+        </details>
       </nav>
     </div>
 
@@ -317,6 +335,7 @@ const emailHref = social.email
     header.dataset.initialized = 'true';
 
     applyTheme(getMode(), false);
+    initializeBranchMenu(header);
 
     header.querySelectorAll<HTMLButtonElement>('[data-theme-value]').forEach((button) => {
       button.addEventListener('click', () => {
@@ -393,6 +412,103 @@ const emailHref = social.email
     dialog?.addEventListener('click', (event) => {
       if (event.target === dialog) closeMenu();
     });
+  }
+
+  /**
+   * Enhances the native <details> view switch (which already opens without JavaScript) with
+   * menu-like behaviour: Escape, outside clicks, and focus leaving close it; arrow keys move
+   * between branches; and the panel's command line previews `git checkout <view>`.
+   */
+  let branchMenuLifecycle: AbortController | undefined;
+
+  function initializeBranchMenu(header: HTMLElement) {
+    // The header is re-rendered on client-side navigation; drop listeners from the old one.
+    branchMenuLifecycle?.abort();
+    branchMenuLifecycle = new AbortController();
+    const { signal } = branchMenuLifecycle;
+
+    const menu = header.querySelector<HTMLDetailsElement>('[data-branch-menu]');
+    const summary = menu?.querySelector<HTMLElement>('summary');
+    const command = menu?.querySelector<HTMLElement>('[data-branch-command]');
+    if (!menu || !summary) return;
+    const links = [...menu.querySelectorAll<HTMLAnchorElement>('[data-view-link]')];
+    const defaultCommand = command?.textContent ?? 'git branch';
+
+    const close = (restoreFocus: boolean) => {
+      if (!menu.open) return;
+      menu.open = false;
+      if (restoreFocus) summary.focus();
+    };
+
+    menu.addEventListener('toggle', () => {
+      if (command) command.textContent = defaultCommand;
+      if (menu.open) {
+        window.dispatchEvent(new CustomEvent('ldc:close-overlays', { detail: { source: menu } }));
+      }
+    });
+
+    menu.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menu.open) {
+        event.preventDefault();
+        close(true);
+        return;
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      event.preventDefault();
+      if (!menu.open) menu.open = true;
+      const index = links.indexOf(document.activeElement as HTMLAnchorElement);
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      const next =
+        index === -1
+          ? event.key === 'ArrowDown'
+            ? 0
+            : links.length - 1
+          : (index + step + links.length) % links.length;
+      links[next]?.focus();
+    });
+
+    menu.addEventListener('focusout', (event) => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && !menu.contains(next)) close(false);
+    });
+
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (menu.open && !menu.contains(event.target as Node)) close(false);
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      'ldc:close-overlays',
+      (event) => {
+        // Another overlay (the command palette or the mobile menu) is opening.
+        const source = (event as CustomEvent<{ source?: unknown } | null>).detail?.source;
+        if (source !== menu) close(false);
+      },
+      { signal }
+    );
+
+    for (const link of links) {
+      const preview = () => {
+        if (!command) return;
+        const isCurrent = link.hasAttribute('aria-current');
+        command.textContent = isCurrent
+          ? defaultCommand
+          : `git checkout ${link.dataset.viewLink ?? ''}`;
+      };
+      const reset = () => {
+        if (command) command.textContent = defaultCommand;
+      };
+      link.addEventListener('pointerenter', preview);
+      link.addEventListener('focus', preview);
+      link.addEventListener('pointerleave', reset);
+      link.addEventListener('blur', reset);
+      link.addEventListener('click', () => {
+        menu.open = false;
+      });
+    }
   }
 
   function initializePageProgress() {
@@ -485,59 +601,158 @@ const emailHref = social.email
     min-width: max-content;
   }
 
-  .view-switch {
+  /* View switch: a git-style branch chip that opens a `git branch` listing. */
+  .branch-switch {
     position: relative;
-    display: grid;
     flex: none;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 0.18rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    isolation: isolate;
   }
 
-  .view-switch__indicator {
-    position: absolute;
-    z-index: -1;
-    top: 0.18rem;
-    bottom: 0.18rem;
-    left: 0.18rem;
-    width: calc((100% - 0.36rem) / 2);
-    border-radius: 999px;
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
-  }
-
-  .view-switch[data-active-view='research'] .view-switch__indicator {
-    transform: translateX(100%);
-  }
-
-  .view-switch a {
+  .branch-switch__chip {
     display: inline-flex;
-    min-height: 2rem;
+    height: 1.9rem;
     align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    padding: 0 0.7rem;
-    border-radius: 999px;
-    color: var(--text-faint);
-    font-size: 0.74rem;
-    font-weight: 700;
-    text-decoration: none;
-    transition: color var(--duration-fast);
+    gap: 0.4rem;
+    padding: 0 0.5rem 0 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    color: var(--accent-text);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    list-style: none;
+    user-select: none;
+    transition:
+      border-color var(--duration-fast),
+      background-color var(--duration-fast);
   }
 
-  .view-switch a:hover {
+  .branch-switch__chip::-webkit-details-marker {
+    display: none;
+  }
+
+  .branch-switch__chip:hover,
+  .branch-switch__details[open] > .branch-switch__chip {
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+    background: var(--accent-soft);
+  }
+
+  .branch-switch__chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .branch-switch__current,
+  .branch-switch__name {
+    text-transform: lowercase;
+  }
+
+  .branch-switch__current {
     color: var(--text);
   }
 
-  .view-switch a[aria-current] {
+  .branch-switch__chip :global(.branch-switch__chevron) {
+    color: var(--text-faint);
+    transition: transform var(--duration-fast);
+  }
+
+  .branch-switch__details[open] :global(.branch-switch__chevron) {
+    transform: rotate(180deg);
+  }
+
+  .branch-switch__panel {
+    position: absolute;
+    z-index: 60;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    width: min(19rem, calc(100vw - 2rem));
+    padding: 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-md);
+    transform-origin: top left;
+  }
+
+  .branch-switch__details[open] .branch-switch__panel {
+    animation: branch-panel-in var(--duration-fast) ease-out;
+  }
+
+  @keyframes branch-panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(-0.25rem) scale(0.98);
+    }
+  }
+
+  .branch-switch__command {
+    display: flex;
+    gap: 0.45rem;
+    margin: 0 0 0.4rem;
+    padding: 0.1rem 0.45rem 0.45rem;
+    border-bottom: 1px dashed var(--border);
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .branch-switch__prompt {
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  .branch-switch ul {
+    display: grid;
+    gap: 0.15rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .branch-switch a {
+    display: grid;
+    grid-template-columns: 0.9rem minmax(0, 1fr);
+    column-gap: 0.3rem;
+    padding: 0.45rem 0.45rem 0.5rem;
+    border-radius: var(--radius-sm);
+    color: var(--text-soft);
+    text-decoration: none;
+    transition: background-color var(--duration-fast);
+  }
+
+  .branch-switch a:hover,
+  .branch-switch a:focus-visible {
+    background: var(--page-soft);
+    color: var(--text);
+  }
+
+  .branch-switch a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .branch-switch a[aria-current] {
     color: var(--accent-text);
   }
 
-  .view-switch a:focus-visible {
-    outline-offset: 1px;
+  .branch-switch__marker,
+  .branch-switch__name {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .branch-switch__marker {
+    color: var(--success);
+  }
+
+  .branch-switch__description {
+    grid-column: 2;
+    margin-top: 0.15rem;
+    color: var(--text-faint);
+    font-size: 0.72rem;
+    line-height: 1.4;
   }
 
   .desktop-nav {
@@ -890,41 +1105,34 @@ const emailHref = social.email
   }
 
   @media (forced-colors: active) {
-    .view-switch__indicator {
-      display: none;
-    }
-
-    .view-switch a[aria-current] {
+    .branch-switch a[aria-current] {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }
   }
 
-  /* Narrow headers keep an icon-only switch; the labels stay available to assistive tech. */
   @media (max-width: 30rem) {
     .header-start {
       gap: 0.5rem;
     }
+  }
 
-    .view-switch a {
-      width: 2.1rem;
-      min-height: 2.1rem;
-      padding: 0;
-    }
-
-    .view-switch a span {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
+  /* Below 23rem the mobile menu's view cards take over. */
+  @media (max-width: 23rem) {
+    .branch-switch {
+      display: none;
     }
   }
 
-  @media (max-width: 23rem) {
-    .view-switch {
-      display: none;
+  @media (prefers-reduced-motion: reduce) {
+    .branch-switch__details[open] .branch-switch__panel {
+      animation: none;
+    }
+
+    .branch-switch__chip,
+    .branch-switch__chip :global(.branch-switch__chevron),
+    .branch-switch a {
+      transition: none;
     }
   }
 

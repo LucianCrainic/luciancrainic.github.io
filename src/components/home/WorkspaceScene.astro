@@ -1,15 +1,19 @@
 ---
-import { Building2, House } from '@lucide/astro';
+import { Building2, GitBranch, House } from '@lucide/astro';
 import {
-  SCREEN_STATUS_COPY,
   WORKSPACE_LOCATIONS,
   WORKSPACE_LOCATION_COPY,
-  WORKSPACE_STILL_TIME,
-  getScreenFrame
+  WORKSPACE_PROMPT,
+  otherWorkspaceLocation
 } from '@/lib/workspace-scene/timeline';
 
+interface Props {
+  /** Git branch shown in the prompt; the homepage passes its site view (`work`). */
+  branch: string;
+}
+
+const { branch } = Astro.props;
 const initialLocation = 'home';
-const initialPhase = getScreenFrame(WORKSPACE_STILL_TIME).phase;
 const icons = { home: House, office: Building2 } as const;
 ---
 
@@ -30,27 +34,66 @@ const icons = { home: House, office: Building2 } as const;
     </div>
 
     <div class="workspace-toolbar">
-      <p class="workspace-status" aria-hidden="true">
-        <span class="workspace-status__dot"></span>
-        <span data-workspace-path>{WORKSPACE_LOCATION_COPY[initialLocation].path}</span>
-        <span class="workspace-status__phase" data-workspace-phase>
-          {SCREEN_STATUS_COPY[initialPhase]}
-        </span>
-      </p>
+      <form class="workspace-terminal" data-workspace-terminal data-status="ok">
+        {/* A Starship-style two-line prompt: context modules, then the ❯ input line. */}
+        <p class="starship" aria-hidden="true">
+          <span class="starship__module">
+            <span class="starship__user">{WORKSPACE_PROMPT.user}</span>
+          </span>
+          <span class="starship__module">
+            in
+            <span class="starship__directory" data-workspace-path>
+              {WORKSPACE_LOCATION_COPY[initialLocation].path}
+            </span>
+          </span>
+          <span class="starship__module">
+            on
+            <span class="starship__branch">
+              <GitBranch size={12} stroke-width={2.2} />
+              {branch}
+            </span>
+          </span>
+          <span class="starship__module">
+            via
+            <span class="starship__python">
+              🐍 {WORKSPACE_PROMPT.python} ({WORKSPACE_PROMPT.virtualenv})
+            </span>
+          </span>
+        </p>
+        <label class="workspace-terminal__prompt">
+          <span class="starship__character" aria-hidden="true">❯</span>
+          <input
+            type="text"
+            name="command"
+            aria-label="Workspace terminal: type cd home or cd office"
+            placeholder={`cd ${otherWorkspaceLocation(initialLocation)}`}
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            enterkeyhint="go"
+            maxlength="64"
+            disabled
+            data-workspace-input
+          />
+        </label>
+        <p class="workspace-terminal__output" aria-hidden="true" data-workspace-output hidden></p>
+      </form>
 
       <div class="workspace-switch" role="group" aria-label="Workspace location">
         {
           WORKSPACE_LOCATIONS.map((location) => {
             const Icon = icons[location];
+            const { label } = WORKSPACE_LOCATION_COPY[location];
             return (
               <button
                 type="button"
                 data-workspace-location={location}
+                aria-label={label}
+                title={label}
                 aria-pressed={location === initialLocation ? 'true' : 'false'}
                 disabled
               >
-                <Icon aria-hidden="true" size={14} stroke-width={1.8} />
-                <span>{WORKSPACE_LOCATION_COPY[location].label}</span>
+                <Icon aria-hidden="true" size={16} stroke-width={1.8} />
               </button>
             );
           })
@@ -64,16 +107,25 @@ const icons = { home: House, office: Building2 } as const;
 
 <script>
   import {
-    SCREEN_STATUS_COPY,
     WORKSPACE_LOCATION_COPY,
     WORKSPACE_STILL_TIME,
+    otherWorkspaceLocation,
     parseWorkspaceLocation,
+    runWorkspaceCommand,
     type WorkspaceLocation,
     type WorkspaceTheme
   } from '@/lib/workspace-scene/timeline';
   import type { WorkspaceSceneController } from '@/lib/workspace-scene/workspace-scene-renderer';
 
   const COMPONENT_NAME = 'workspace-scene';
+  /** How long a command's output stays under the prompt. */
+  const OUTPUT_HOLD_MS = 4200;
+  /** Horizontal travel, in CSS pixels, that counts as a swipe or a drag across the scene. */
+  const SWIPE_DISTANCE = 48;
+  /** Accumulated horizontal wheel delta that counts as a trackpad swipe. */
+  const WHEEL_DISTANCE = 70;
+  /** Quiet time that ends one trackpad gesture, including its inertia tail. */
+  const WHEEL_SETTLE_MS = 260;
 
   function resolveTheme(): WorkspaceTheme {
     const explicit = document.documentElement.dataset.theme;
@@ -112,7 +164,9 @@ const icons = { home: House, office: Building2 } as const;
         const stage = this.querySelector<HTMLElement>('[data-workspace-stage]');
         const canvas = this.querySelector<HTMLCanvasElement>('[data-workspace-canvas]');
         const path = this.querySelector<HTMLElement>('[data-workspace-path]');
-        const phase = this.querySelector<HTMLElement>('[data-workspace-phase]');
+        const output = this.querySelector<HTMLElement>('[data-workspace-output]');
+        const terminal = this.querySelector<HTMLFormElement>('[data-workspace-terminal]');
+        const input = this.querySelector<HTMLInputElement>('[data-workspace-input]');
         const announcement = this.querySelector<HTMLElement>('[data-workspace-announcement]');
         const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-workspace-location]')];
         if (!stage || !canvas) return;
@@ -124,11 +178,39 @@ const icons = { home: House, office: Building2 } as const;
 
         const isActive = () => this.intersecting && !document.hidden;
 
+        /*
+         * Command output appears briefly under the prompt. Like Starship, a failed command turns
+         * the ❯ character red until the next successful one.
+         */
+        let outputTimer = 0;
+        const clearOutput = () => {
+          window.clearTimeout(outputTimer);
+          if (output) {
+            output.hidden = true;
+            output.textContent = '';
+          }
+        };
+        const setStatus = (status: 'ok' | 'error') => {
+          if (terminal) terminal.dataset.status = status;
+        };
+        const showOutput = (text: string, status: 'ok' | 'error') => {
+          setStatus(status);
+          if (announcement) announcement.textContent = text;
+          if (!output) return;
+          window.clearTimeout(outputTimer);
+          output.textContent = text;
+          output.dataset.tone = status;
+          output.hidden = false;
+          outputTimer = window.setTimeout(clearOutput, OUTPUT_HOLD_MS);
+        };
+        signal.addEventListener('abort', () => window.clearTimeout(outputTimer));
+
         const showLocation = (next: WorkspaceLocation, announce: boolean) => {
           location = next;
           this.dataset.location = next;
           stage.setAttribute('aria-label', WORKSPACE_LOCATION_COPY[next].description);
           if (path) path.textContent = WORKSPACE_LOCATION_COPY[next].path;
+          if (input) input.placeholder = `cd ${otherWorkspaceLocation(next)}`;
           for (const button of buttons) {
             button.setAttribute('aria-pressed', String(button.dataset.workspaceLocation === next));
           }
@@ -161,9 +243,6 @@ const icons = { home: House, office: Building2 } as const;
               location,
               theme: resolveTheme(),
               reducedMotion: reducedMotion.matches,
-              onPhaseChange: (screenPhase) => {
-                if (phase) phase.textContent = SCREEN_STATUS_COPY[screenPhase];
-              },
               onTransitionChange: (running) => {
                 this.dataset.transition = running ? 'running' : 'idle';
               }
@@ -195,6 +274,111 @@ const icons = { home: House, office: Building2 } as const;
           );
         }
         if (location !== 'home') showLocation(location, false);
+
+        /* Terminal: `cd office`, `cd home`, `ls`, `pwd`, `help`, `clear`. */
+        const history: string[] = [];
+        let historyIndex = 0;
+        if (terminal && input) {
+          input.disabled = false;
+          terminal.addEventListener(
+            'submit',
+            (event) => {
+              event.preventDefault();
+              const line = input.value;
+              input.value = '';
+              if (line.trim()) history.push(line.trim());
+              historyIndex = history.length;
+
+              const result = runWorkspaceCommand(line, location);
+              if (!result) return;
+              if (result.kind === 'cd' || result.kind === 'clear') {
+                clearOutput();
+                setStatus('ok');
+                if (result.kind === 'cd' && result.location !== location) {
+                  showLocation(result.location, true);
+                }
+              } else {
+                showOutput(result.text, result.kind === 'error' ? 'error' : 'ok');
+              }
+            },
+            { signal }
+          );
+          input.addEventListener(
+            'keydown',
+            (event) => {
+              if (event.key === 'ArrowUp' && historyIndex > 0) {
+                event.preventDefault();
+                historyIndex -= 1;
+                input.value = history[historyIndex] ?? '';
+              } else if (event.key === 'ArrowDown' && historyIndex < history.length) {
+                event.preventDefault();
+                historyIndex += 1;
+                input.value = history[historyIndex] ?? '';
+              } else if (event.key === 'Escape' && input.value) {
+                event.preventDefault();
+                input.value = '';
+              }
+            },
+            { signal }
+          );
+        }
+
+        /* Gestures: a horizontal drag, swipe, or trackpad scroll across the scene. */
+        const toggleLocation = () => {
+          if (this.dataset.transition === 'running') return;
+          showLocation(otherWorkspaceLocation(location), true);
+        };
+
+        let drag: { id: number; x: number; y: number } | null = null;
+        stage.addEventListener(
+          'pointerdown',
+          (event) => {
+            if (event.button !== 0) return;
+            drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+          },
+          { signal }
+        );
+        stage.addEventListener(
+          'pointerup',
+          (event) => {
+            if (!drag || drag.id !== event.pointerId) return;
+            const dx = event.clientX - drag.x;
+            const dy = event.clientY - drag.y;
+            drag = null;
+            if (Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) {
+              toggleLocation();
+            }
+          },
+          { signal }
+        );
+        stage.addEventListener('pointercancel', () => (drag = null), { signal });
+
+        let wheelTravel = 0;
+        let wheelLocked = false;
+        let wheelTimer = 0;
+        stage.addEventListener(
+          'wheel',
+          (event) => {
+            // Vertical scrolling always belongs to the page.
+            if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+            // Stops the browser's horizontal "swipe back" history gesture over the scene.
+            event.preventDefault();
+            window.clearTimeout(wheelTimer);
+            wheelTimer = window.setTimeout(() => {
+              wheelTravel = 0;
+              wheelLocked = false;
+            }, WHEEL_SETTLE_MS);
+            if (wheelLocked) return;
+            wheelTravel += event.deltaX;
+            if (Math.abs(wheelTravel) >= WHEEL_DISTANCE) {
+              wheelLocked = true;
+              toggleLocation();
+            }
+          },
+          { signal, passive: false }
+        );
+        signal.addEventListener('abort', () => window.clearTimeout(wheelTimer));
+        this.dataset.gestures = 'ready';
 
         canvas.addEventListener(
           'webglcontextlost',
@@ -278,13 +462,11 @@ const icons = { home: House, office: Building2 } as const;
     min-width: 0;
   }
 
+  /* No card: the transparent canvas sits directly on the page's dot-grid wall. */
   .workspace-frame {
+    position: relative;
     min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    box-shadow: var(--shadow-md);
+    isolation: isolate;
   }
 
   workspace-scene {
@@ -316,13 +498,31 @@ const icons = { home: House, office: Building2 } as const;
   .workspace-stage {
     position: relative;
     aspect-ratio: 6 / 5;
-    background:
-      radial-gradient(
-        circle at 50% 58%,
-        color-mix(in srgb, var(--accent) 10%, transparent),
-        transparent 62%
-      ),
-      color-mix(in srgb, var(--page-soft) 70%, var(--surface));
+    /* Horizontal swipes switch rooms; vertical panning still scrolls the page. */
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  /* A soft pool of light behind the diorama that fades into the page instead of a box. */
+  .workspace-stage::after {
+    position: absolute;
+    z-index: -1;
+    inset: 8% 4% 2%;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--accent) 9%, transparent),
+      transparent
+    );
+    content: '';
+    pointer-events: none;
+  }
+
+  workspace-scene[data-gestures='ready'][data-renderer='webgl'] .workspace-stage {
+    cursor: grab;
+  }
+
+  workspace-scene[data-gestures='ready'][data-renderer='webgl'] .workspace-stage:active {
+    cursor: grabbing;
   }
 
   /* Static poster: shown without JavaScript, without WebGL, and until the first 3D frame. */
@@ -354,67 +554,192 @@ const icons = { home: House, office: Building2 } as const;
 
   .workspace-toolbar {
     display: flex;
-    min-height: 2.75rem;
-    align-items: center;
+    min-width: 0;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.45rem 0.55rem 0.45rem 0.85rem;
-    border-top: 1px solid var(--border);
-    background: var(--surface-raised);
+    margin-top: 0.4rem;
+    padding-inline: clamp(0.25rem, 4%, 2rem);
   }
 
-  .workspace-status {
+  /* Starship's default palette, tuned per theme for contrast on the page background. */
+  workspace-scene {
+    --starship-user: #a35a00;
+    --starship-directory: #0b7285;
+    --starship-branch: #8a2fc4;
+    --starship-python: #8a6a00;
+    --starship-ok: var(--success);
+    --starship-error: var(--danger);
+  }
+
+  :root[data-theme='dark'] workspace-scene {
+    --starship-user: #f7b955;
+    --starship-directory: #5fd7e8;
+    --starship-branch: #cf8cff;
+    --starship-python: #f2d65a;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) workspace-scene {
+      --starship-user: #f7b955;
+      --starship-directory: #5fd7e8;
+      --starship-branch: #cf8cff;
+      --starship-python: #f2d65a;
+    }
+  }
+
+  .workspace-terminal {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 0.2rem;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+
+  .starship {
     display: flex;
     min-width: 0;
-    align-items: center;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.5em;
     margin: 0;
-    color: var(--text-soft);
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
+    color: var(--text-faint);
+    line-height: 1.5;
+  }
+
+  .starship__module {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5em;
     white-space: nowrap;
   }
 
-  .workspace-status__dot {
-    width: 0.45rem;
-    height: 0.45rem;
-    flex: none;
-    background: var(--success);
+  .starship__user,
+  .starship__directory,
+  .starship__branch,
+  .starship__python,
+  .starship__character {
+    font-weight: 700;
   }
 
-  .workspace-status__phase {
+  .starship__user {
+    color: var(--starship-user);
+  }
+
+  .starship__directory {
+    color: var(--starship-directory);
+  }
+
+  .starship__branch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    color: var(--starship-branch);
+  }
+
+  .starship__branch svg {
+    align-self: center;
+  }
+
+  .starship__python {
+    color: var(--starship-python);
+  }
+
+  .starship__character {
+    color: var(--starship-ok);
+    transition: color var(--duration-fast);
+  }
+
+  .workspace-terminal[data-status='error'] .starship__character {
+    color: var(--starship-error);
+  }
+
+  .workspace-terminal__prompt {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.15rem 0;
+    border-bottom: 1px dashed transparent;
+    cursor: text;
+    transition: border-color var(--duration-fast);
+  }
+
+  .workspace-terminal__prompt:hover,
+  .workspace-terminal__prompt:focus-within {
+    border-bottom-color: var(--border-strong);
+  }
+
+  /* Output floats below the prompt so it never shifts the hero layout. */
+  .workspace-terminal__output {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    max-width: 100%;
+    margin: 0;
     overflow: hidden;
-    color: var(--text-faint);
+    color: var(--text-soft);
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .workspace-status__phase::before {
-    content: '· ';
+  .workspace-terminal__output[data-tone='error'] {
+    color: var(--starship-error);
+  }
+
+  .workspace-terminal input {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    caret-color: var(--accent);
+    color: var(--text);
+    font: inherit;
+  }
+
+  .workspace-terminal input::placeholder {
+    color: var(--text-faint);
+    opacity: 0.7;
+  }
+
+  .workspace-terminal input:focus {
+    outline: none;
+  }
+
+  .workspace-terminal input:disabled {
+    cursor: default;
+  }
+
+  .workspace-terminal__prompt:has(input:focus-visible) {
+    border-bottom-color: var(--accent);
+    border-bottom-style: solid;
   }
 
   .workspace-switch {
     display: inline-flex;
     flex: none;
-    padding: 0.18rem;
+    gap: 0.15rem;
+    padding: 0.15rem;
     border: 1px solid var(--border);
     border-radius: 999px;
-    background: var(--surface-inset);
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
   }
 
   .workspace-switch button {
-    display: inline-flex;
-    min-height: 2rem;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0 0.75rem;
+    display: inline-grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    padding: 0;
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: var(--text-soft);
+    color: var(--text-faint);
     cursor: pointer;
-    font: inherit;
-    font-size: 0.72rem;
-    font-weight: 650;
     transition:
       background-color var(--duration-fast),
       color var(--duration-fast);
@@ -425,9 +750,9 @@ const icons = { home: House, office: Building2 } as const;
   }
 
   .workspace-switch button[aria-pressed='true'] {
-    background: var(--surface-raised);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
     color: var(--accent-text);
-    box-shadow: var(--shadow-sm);
   }
 
   .workspace-switch button:disabled {
@@ -439,13 +764,10 @@ const icons = { home: House, office: Building2 } as const;
     outline-offset: 1px;
   }
 
-  @media (max-width: 25rem) {
-    .workspace-status__phase {
-      display: none;
-    }
-
-    .workspace-switch button {
-      padding-inline: 0.6rem;
+  /* iOS zooms into inputs under 16px; keep touch devices at a readable, non-zooming size. */
+  @media (pointer: coarse) {
+    .workspace-terminal input {
+      font-size: 1rem;
     }
   }
 
@@ -454,13 +776,15 @@ const icons = { home: House, office: Building2 } as const;
       outline: 2px solid CanvasText;
     }
 
-    .workspace-status__dot {
-      background: CanvasText;
+    .workspace-terminal__prompt:focus-within {
+      border-bottom-color: Highlight;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .workspace-switch button {
+    .workspace-switch button,
+    .workspace-terminal__prompt,
+    .starship__character {
       transition: none;
     }
   }

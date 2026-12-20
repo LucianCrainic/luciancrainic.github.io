@@ -16,6 +16,7 @@ import {
   otherWorkspaceLocation,
   parseWorkspaceLocation,
   patrolLoopDuration,
+  runWorkspaceCommand,
   screenLoopDuration,
   transitionDuration
 } from '@/lib/workspace-scene/timeline';
@@ -38,6 +39,43 @@ describe('workspace scene locations', () => {
       expect(copy.path).toBe(`~/${location}`);
     }
     expect(WORKSPACE_LOCATION_COPY.home.description).toMatch(/two cats/);
+  });
+});
+
+describe('workspace terminal commands', () => {
+  it('changes location with cd and its shell-style shortcuts', () => {
+    expect(runWorkspaceCommand('cd office', 'home')).toEqual({ kind: 'cd', location: 'office' });
+    expect(runWorkspaceCommand('  CD   ~/office/ ', 'home')).toEqual({
+      kind: 'cd',
+      location: 'office'
+    });
+    expect(runWorkspaceCommand('cd home', 'office')).toEqual({ kind: 'cd', location: 'home' });
+    expect(runWorkspaceCommand('cd', 'office')).toEqual({ kind: 'cd', location: 'home' });
+    expect(runWorkspaceCommand('cd ~', 'office')).toEqual({ kind: 'cd', location: 'home' });
+    expect(runWorkspaceCommand('cd ..', 'office')).toEqual({ kind: 'cd', location: 'home' });
+    expect(runWorkspaceCommand('cd -', 'home')).toEqual({ kind: 'cd', location: 'office' });
+    expect(runWorkspaceCommand('cd .', 'office')).toEqual({ kind: 'cd', location: 'office' });
+    expect(runWorkspaceCommand('office', 'home')).toEqual({ kind: 'cd', location: 'office' });
+  });
+
+  it('answers ls, pwd, help, and clear', () => {
+    expect(runWorkspaceCommand('ls', 'home')).toEqual({ kind: 'output', text: 'home/  office/' });
+    expect(runWorkspaceCommand('pwd', 'office')).toEqual({ kind: 'output', text: '~/office' });
+    expect(runWorkspaceCommand('help', 'home')).toMatchObject({ kind: 'output' });
+    expect(runWorkspaceCommand('clear', 'home')).toEqual({ kind: 'clear' });
+  });
+
+  it('ignores blank input and reports unknown commands and directories', () => {
+    expect(runWorkspaceCommand('   ', 'home')).toBeNull();
+    expect(runWorkspaceCommand('cd garage', 'home')).toEqual({
+      kind: 'error',
+      text: 'cd: no such directory: garage'
+    });
+    expect(runWorkspaceCommand('cd home office', 'home')).toMatchObject({ kind: 'error' });
+    expect(runWorkspaceCommand('rm -rf /', 'home')).toMatchObject({
+      kind: 'error',
+      text: expect.stringMatching(/^rm: command not found/)
+    });
   });
 });
 

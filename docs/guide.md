@@ -224,7 +224,7 @@ limits are deliberately conservative for a content-heavy static portfolio:
 - Initial client JavaScript: 40 KB
 - Deferred 3D workspace scene JavaScript (`workspace-scene-renderer.*.js`, mostly three.js):
   600 KB uncompressed, roughly 140 KB gzipped
-- Total emitted CSS: 140 KB
+- Total emitted CSS: 150 KB
 - Largest generated HTML document: 180 KB
 - Largest inline client script: 32 KB
 
@@ -296,9 +296,13 @@ The site has two views. Each owns a home page and its own primary navigation:
 | Work     | `/`         | `/`, `/projects`, `/about`, `/cv`            | Current role, engineering projects, experience, CV skills, CV       |
 | Research | `/research` | `/research`, `/research/projects`, `/blog/*` | Current research, education, research projects, side projects, blog |
 
-Work is the default view, so the site opens on it. The header shows a Work/Research switch
-next to the wordmark (icon-only on narrow phones, hidden below 23rem, where the mobile menu's
-view cards take over). The footer lists both views, the command palette offers
+Work is the default view, so the site opens on it. Next to the wordmark, the header shows the
+current view as a git-style branch chip (for example `work ▾`). It opens a small `git branch`
+listing of both views with their descriptions, and its command line previews
+`git checkout <view>` for the hovered or focused branch. The chip is a native `<details>`
+disclosure, so it works without JavaScript; the header script adds Escape, arrow-key,
+outside-click, and focus-out handling. It is hidden below 23rem, where the mobile menu's view
+cards take over. The footer lists both views, the command palette offers
 "Switch to … view" commands, and each view's home ends with a band linking to the other
 view.
 
@@ -694,8 +698,22 @@ not replace it with a fictional or stock portrait.
 ### Hero and default artwork
 
 The homepage hero uses `src/components/home/WorkspaceScene.astro`, a low-poly, pixel-art
-three.js diorama of Lucian writing and running software tests at a standing desk. Visitors
-switch between the home room (with the two cats) and the office. Four static posters,
+three.js diorama of Lucian writing and running software tests at a standing desk. It has no
+card: the transparent canvas sits directly on the page's dot-grid background. Visitors switch
+between the home room (with the two cats) and the office in three ways:
+
+- the icon-only home/office buttons under the scene;
+- the Starship-style terminal prompt under the scene. Its first line shows the user, the
+  current directory (`~/home` or `~/office`), the git branch (the page's site view, passed as
+  the component's `branch` prop), and the Python version with the `robotframework` virtualenv
+  (`WORKSPACE_PROMPT` in `src/lib/workspace-scene/timeline.ts`). The `❯` line accepts `cd home`,
+  `cd office`, `cd -`, `ls`, `pwd`, `help`, and `clear`, parsed by `runWorkspaceCommand`.
+  Output appears briefly under the prompt, and an error turns `❯` red until the next
+  successful command;
+- a horizontal drag or touch swipe across the scene, or a horizontal trackpad scroll. Vertical
+  scrolling is never captured, so the page still scrolls normally over the scene.
+
+`?workspace=office` deep-links to the office. Four static posters,
 `workspace-{home,office}-{light,dark}.webp` in `public/images/artwork/`, are captured from
 the real renderer, and `media.hero` points at the light home poster for non-interactive
 contexts. The CPU/HBM research story, with its `ComputeTopology` illustration, now opens the

@@ -28,11 +28,13 @@ test.describe('homepage redesign', () => {
       await expect(staticPage.locator('#current-role')).toContainText(
         'Python · C++ · Robot Framework · GitLab · Docker · Kubernetes'
       );
-      await expect(
-        staticPage.getByRole('navigation', { name: 'Site view' }).getByRole('link', {
-          name: 'Research'
-        })
-      ).toHaveAttribute('href', '/research');
+      // The view menu is a native <details> disclosure, so it opens without JavaScript.
+      const viewSwitch = staticPage.getByRole('navigation', { name: 'Site view' });
+      await viewSwitch.locator('summary').click();
+      await expect(viewSwitch.getByRole('link', { name: 'Research' })).toHaveAttribute(
+        'href',
+        '/research'
+      );
     } finally {
       await context.close();
     }

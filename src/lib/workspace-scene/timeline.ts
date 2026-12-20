@@ -42,6 +42,79 @@ export function otherWorkspaceLocation(location: WorkspaceLocation): WorkspaceLo
 }
 
 /* -------------------------------------------------------------------------------------------- */
+/* Terminal commands                                                                             */
+/* -------------------------------------------------------------------------------------------- */
+
+/** Context shown in the scene's Starship-style prompt. */
+export const WORKSPACE_PROMPT = {
+  user: 'lucian',
+  python: 'v3.12.7',
+  virtualenv: 'robotframework'
+} as const;
+
+export type WorkspaceCommandResult =
+  | { kind: 'cd'; location: WorkspaceLocation }
+  | { kind: 'output'; text: string }
+  | { kind: 'clear' }
+  | { kind: 'error'; text: string };
+
+export const WORKSPACE_COMMAND_HELP = 'try: cd home · cd office · ls · pwd';
+
+/** Resolves a `cd` target such as `office`, `~/office/`, `..`, `-`, or `~`. */
+function resolveCdTarget(
+  target: string | undefined,
+  current: WorkspaceLocation
+): WorkspaceLocation | null {
+  // `~` and `..` both lead back to the default room; `cd -` toggles like a real shell.
+  if (target === undefined || ['~', '~/', '..', '../'].includes(target)) return 'home';
+  if (target === '-') return otherWorkspaceLocation(current);
+  if (target === '.' || target === './') return current;
+  const name = target
+    .replace(/^~\//, '')
+    .replace(/^\.\.\//, '')
+    .replace(/^\.\//, '')
+    .replace(/\/+$/, '');
+  return parseWorkspaceLocation(name);
+}
+
+/**
+ * Interprets one line typed into the scene's terminal. Only a tiny, shell-flavoured vocabulary is
+ * understood; everything else returns a friendly error so the prompt never throws.
+ */
+export function runWorkspaceCommand(
+  input: string,
+  current: WorkspaceLocation
+): WorkspaceCommandResult | null {
+  const [command, ...args] = input.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!command) return null;
+
+  switch (command) {
+    case 'cd': {
+      if (args.length > 1) return { kind: 'error', text: 'cd: too many arguments' };
+      const location = resolveCdTarget(args[0], current);
+      return location
+        ? { kind: 'cd', location }
+        : { kind: 'error', text: `cd: no such directory: ${args[0]}` };
+    }
+    case 'ls':
+      return { kind: 'output', text: WORKSPACE_LOCATIONS.map((name) => `${name}/`).join('  ') };
+    case 'pwd':
+      return { kind: 'output', text: WORKSPACE_LOCATION_COPY[current].path };
+    case 'clear':
+      return { kind: 'clear' };
+    case 'help':
+    case '?':
+      return { kind: 'output', text: WORKSPACE_COMMAND_HELP };
+    default: {
+      // Typing a bare location name is a forgivable shortcut for `cd <name>`.
+      const location = parseWorkspaceLocation(command);
+      if (location && args.length === 0) return { kind: 'cd', location };
+      return { kind: 'error', text: `${command}: command not found — ${WORKSPACE_COMMAND_HELP}` };
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------------------------- */
 /* Easing                                                                                        */
 /* -------------------------------------------------------------------------------------------- */
 

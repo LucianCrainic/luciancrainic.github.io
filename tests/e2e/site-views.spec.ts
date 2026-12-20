@@ -3,13 +3,22 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectSuccessfulDocument } from './helpers';
 
 const viewSwitch = (page: Page) => page.getByRole('navigation', { name: 'Site view' });
+const branchChip = (page: Page) => viewSwitch(page).locator('summary');
+
+/** Opens the header's `git branch` view menu and returns the site-view navigation. */
+async function openViewSwitch(page: Page) {
+  await branchChip(page).click();
+  await expect(viewSwitch(page).locator('details')).toHaveAttribute('open', '');
+  return viewSwitch(page);
+}
 
 test.describe('work and research views', () => {
   test('opens in the work view and switches to research from the header', async ({ page }) => {
     await expectSuccessfulDocument(page, '/');
     await expect(page.locator('html')).toHaveAttribute('data-view', 'work');
 
-    const switcher = viewSwitch(page);
+    await expect(branchChip(page)).toHaveAccessibleName('Current view: Work. Switch view');
+    const switcher = await openViewSwitch(page);
     await expect(switcher.getByRole('link', { name: 'Work' })).toHaveAttribute(
       'aria-current',
       'page'
@@ -22,7 +31,8 @@ test.describe('work and research views', () => {
     await switcher.getByRole('link', { name: 'Research' }).click();
     await expect(page).toHaveURL(/\/research\/?$/);
     await expect(page.locator('html')).toHaveAttribute('data-view', 'research');
-    await expect(viewSwitch(page).getByRole('link', { name: 'Research' })).toHaveAttribute(
+    await expect(branchChip(page)).toHaveAccessibleName('Current view: Research. Switch view');
+    await expect(viewSwitch(page).locator('[data-view-link="research"]')).toHaveAttribute(
       'aria-current',
       'page'
     );
@@ -30,7 +40,7 @@ test.describe('work and research views', () => {
       page.getByRole('heading', { level: 1, name: 'Studying systems. Measuring inference.' })
     ).toBeVisible();
 
-    await viewSwitch(page).getByRole('link', { name: 'Work' }).click();
+    await (await openViewSwitch(page)).getByRole('link', { name: 'Work' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('html')).toHaveAttribute('data-view', 'work');
   });
@@ -65,10 +75,38 @@ test.describe('work and research views', () => {
     }
 
     await page.goto('/blog/understanding-llm-inference-bottlenecks');
-    await expect(viewSwitch(page).getByRole('link', { name: 'Research' })).toHaveAttribute(
+    await expect(viewSwitch(page).locator('[data-view-link="research"]')).toHaveAttribute(
       'aria-current',
       'true'
     );
+  });
+
+  test('operates the branch menu with the keyboard', async ({ page, isMobile }) => {
+    test.skip(Boolean(isMobile), 'Keyboard navigation is covered in the desktop project.');
+    await page.goto('/');
+    const menu = viewSwitch(page).locator('details');
+    const command = viewSwitch(page).locator('[data-branch-command]');
+
+    await branchChip(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveAttribute('open', '');
+    await expect(command).toHaveText('git branch');
+
+    await page.keyboard.press('ArrowDown');
+    await expect(viewSwitch(page).getByRole('link', { name: 'Work' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    const research = viewSwitch(page).getByRole('link', { name: 'Research' });
+    await expect(research).toBeFocused();
+    await expect(command).toHaveText('git checkout research');
+
+    await page.keyboard.press('Escape');
+    await expect(menu).not.toHaveAttribute('open');
+    await expect(branchChip(page)).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveAttribute('open', '');
+    await page.mouse.click(5, 400);
+    await expect(menu).not.toHaveAttribute('open');
   });
 
   test('splits repositories between the two project directories', async ({ page }) => {

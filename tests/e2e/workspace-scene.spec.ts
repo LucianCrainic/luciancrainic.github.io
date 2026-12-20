@@ -35,6 +35,7 @@ test.describe('homepage workspace scene', () => {
       ).toBeVisible();
       await expect(staticPage.getByRole('button', { name: 'Home', exact: true })).toBeDisabled();
       await expect(staticPage.getByRole('button', { name: 'Office', exact: true })).toBeDisabled();
+      await expect(staticPage.getByRole('textbox', { name: /Workspace terminal/ })).toBeDisabled();
       expect(await posterUrl(staticPage)).toContain('workspace-home-dark.webp');
     } finally {
       await context.close();
@@ -67,6 +68,69 @@ test.describe('homepage workspace scene', () => {
     await expect(scene(page)).toHaveAttribute('data-location', 'home');
     await expect(home).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('img', { name: /two cats/ })).toBeVisible();
+  });
+
+  test('switches locations from the terminal prompt', async ({ page }) => {
+    await page.goto('/');
+    await waitForRenderer(page);
+
+    const terminal = page.getByRole('textbox', { name: /Workspace terminal/ });
+    await expect(terminal).toBeEnabled();
+    await expect(terminal).toHaveAttribute('placeholder', 'cd office');
+    await expect(page.locator('.starship')).toHaveText(
+      /lucian\s*in\s*~\/home\s*on\s*work\s*via\s*🐍 v[\d.]+ \(robotframework\)/
+    );
+    const form = page.locator('[data-workspace-terminal]');
+    await expect(form).toHaveAttribute('data-status', 'ok');
+
+    await terminal.fill('cd office');
+    await terminal.press('Enter');
+    await expect(scene(page)).toHaveAttribute('data-location', 'office');
+    await expect(page.locator('[data-workspace-path]')).toHaveText('~/office');
+    await expect(terminal).toHaveValue('');
+    await expect(terminal).toHaveAttribute('placeholder', 'cd home');
+    await expect(page.getByRole('button', { name: 'Office', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await terminal.fill('cd garage');
+    await terminal.press('Enter');
+    await expect(page.locator('[data-workspace-output]')).toHaveText(
+      'cd: no such directory: garage'
+    );
+    await expect(form).toHaveAttribute('data-status', 'error');
+    await expect(scene(page)).toHaveAttribute('data-location', 'office');
+
+    await terminal.press('ArrowUp');
+    await expect(terminal).toHaveValue('cd garage');
+    await terminal.fill('cd home');
+    await terminal.press('Enter');
+    await expect(scene(page)).toHaveAttribute('data-location', 'home');
+    await expect(form).toHaveAttribute('data-status', 'ok');
+    await expect(page.locator('[data-workspace-output]')).toBeHidden();
+  });
+
+  test('switches locations with a horizontal drag across the scene', async ({ page, isMobile }) => {
+    test.skip(Boolean(isMobile), 'Playwright mouse drags are not delivered as touch pointers.');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await waitForRenderer(page);
+
+    const box = (await stage(page).boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width * 0.7, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.3, y + 6, { steps: 6 });
+    await page.mouse.up();
+    await expect(scene(page)).toHaveAttribute('data-location', 'office');
+
+    // A short vertical movement is not a swipe.
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, y + 30, { steps: 4 });
+    await page.mouse.up();
+    await expect(scene(page)).toHaveAttribute('data-location', 'office');
   });
 
   test('deep-links to the office scene', async ({ page }) => {
