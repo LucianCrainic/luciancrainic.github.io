@@ -49,7 +49,9 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 ## Technology
 
 - Astro with TypeScript strict mode and static output
-- Tailwind CSS through the Tailwind Vite integration
+- Tailwind CSS through the Tailwind Vite integration, for its theme and Preflight reset only:
+  components use scoped CSS, so `global.css` imports Tailwind with `source(none)` and no utility
+  classes are generated. Add an `@source` line before relying on a Tailwind utility class.
 - Astro Content Collections, Markdown, and MDX
 - Zod and YAML for configuration and content validation
 - Expressive Code, GitHub-flavored Markdown, and heading anchors

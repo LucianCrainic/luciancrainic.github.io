@@ -1,6 +1,10 @@
 @import '@fontsource-variable/manrope';
 @import '@fontsource-variable/jetbrains-mono';
-@import 'tailwindcss';
+/*
+ * Tailwind supplies the theme and Preflight reset only. Components use scoped CSS, so automatic
+ * source detection is off: otherwise words in the docs, README, and tests become utility classes.
+ */
+@import 'tailwindcss' source(none);
 
 @layer base {
   dialog {
