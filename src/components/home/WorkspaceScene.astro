@@ -1,0 +1,467 @@
+---
+import { Building2, House } from '@lucide/astro';
+import {
+  SCREEN_STATUS_COPY,
+  WORKSPACE_LOCATIONS,
+  WORKSPACE_LOCATION_COPY,
+  WORKSPACE_STILL_TIME,
+  getScreenFrame
+} from '@/lib/workspace-scene/timeline';
+
+const initialLocation = 'home';
+const initialPhase = getScreenFrame(WORKSPACE_STILL_TIME).phase;
+const icons = { home: House, office: Building2 } as const;
+---
+
+<workspace-scene
+  class="workspace-scene"
+  data-location={initialLocation}
+  data-renderer="static"
+  data-transition="idle"
+>
+  <div class="workspace-frame">
+    <div
+      class="workspace-stage"
+      role="img"
+      aria-label={WORKSPACE_LOCATION_COPY[initialLocation].description}
+      data-workspace-stage
+    >
+      <canvas class="workspace-canvas" aria-hidden="true" data-workspace-canvas></canvas>
+    </div>
+
+    <div class="workspace-toolbar">
+      <p class="workspace-status" aria-hidden="true">
+        <span class="workspace-status__dot"></span>
+        <span data-workspace-path>{WORKSPACE_LOCATION_COPY[initialLocation].path}</span>
+        <span class="workspace-status__phase" data-workspace-phase>
+          {SCREEN_STATUS_COPY[initialPhase]}
+        </span>
+      </p>
+
+      <div class="workspace-switch" role="group" aria-label="Workspace location">
+        {
+          WORKSPACE_LOCATIONS.map((location) => {
+            const Icon = icons[location];
+            return (
+              <button
+                type="button"
+                data-workspace-location={location}
+                aria-pressed={location === initialLocation ? 'true' : 'false'}
+                disabled
+              >
+                <Icon aria-hidden="true" size={14} stroke-width={1.8} />
+                <span>{WORKSPACE_LOCATION_COPY[location].label}</span>
+              </button>
+            );
+          })
+        }
+      </div>
+    </div>
+
+    <p class="sr-only" aria-live="polite" data-workspace-announcement></p>
+  </div>
+</workspace-scene>
+
+<script>
+  import {
+    SCREEN_STATUS_COPY,
+    WORKSPACE_LOCATION_COPY,
+    WORKSPACE_STILL_TIME,
+    parseWorkspaceLocation,
+    type WorkspaceLocation,
+    type WorkspaceTheme
+  } from '@/lib/workspace-scene/timeline';
+  import type { WorkspaceSceneController } from '@/lib/workspace-scene/workspace-scene-renderer';
+
+  const COMPONENT_NAME = 'workspace-scene';
+
+  function resolveTheme(): WorkspaceTheme {
+    const explicit = document.documentElement.dataset.theme;
+    if (explicit === 'dark' || explicit === 'light') return explicit;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
+  function supportsWebGL2(): boolean {
+    try {
+      return Boolean(document.createElement('canvas').getContext('webgl2'));
+    } catch {
+      return false;
+    }
+  }
+
+  if (!customElements.get(COMPONENT_NAME)) {
+    class WorkspaceSceneElement extends HTMLElement {
+      private lifecycle?: AbortController;
+      private controller?: WorkspaceSceneController;
+      private intersecting = false;
+      private loading = false;
+
+      /** Development-only hook used by `pnpm generate:workspace-posters`. */
+      captureFrame?: (
+        location: WorkspaceLocation,
+        theme: WorkspaceTheme,
+        width: number,
+        height: number
+      ) => string | null;
+
+      connectedCallback(): void {
+        if (this.lifecycle) return;
+        this.lifecycle = new AbortController();
+        const { signal } = this.lifecycle;
+
+        const stage = this.querySelector<HTMLElement>('[data-workspace-stage]');
+        const canvas = this.querySelector<HTMLCanvasElement>('[data-workspace-canvas]');
+        const path = this.querySelector<HTMLElement>('[data-workspace-path]');
+        const phase = this.querySelector<HTMLElement>('[data-workspace-phase]');
+        const announcement = this.querySelector<HTMLElement>('[data-workspace-announcement]');
+        const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-workspace-location]')];
+        if (!stage || !canvas) return;
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const params = new URLSearchParams(window.location.search);
+        let location: WorkspaceLocation = parseWorkspaceLocation(params.get('workspace')) ?? 'home';
+        this.dataset.motion = reducedMotion.matches ? 'reduced' : 'full';
+
+        const isActive = () => this.intersecting && !document.hidden;
+
+        const showLocation = (next: WorkspaceLocation, announce: boolean) => {
+          location = next;
+          this.dataset.location = next;
+          stage.setAttribute('aria-label', WORKSPACE_LOCATION_COPY[next].description);
+          if (path) path.textContent = WORKSPACE_LOCATION_COPY[next].path;
+          for (const button of buttons) {
+            button.setAttribute('aria-pressed', String(button.dataset.workspaceLocation === next));
+          }
+          if (announce && announcement) {
+            announcement.textContent = `Showing the ${WORKSPACE_LOCATION_COPY[next].label.toLowerCase()} workspace.`;
+          }
+          this.controller?.setLocation(next);
+        };
+
+        const fallBackToPoster = () => {
+          this.controller?.dispose();
+          this.controller = undefined;
+          this.dataset.renderer = 'unsupported';
+        };
+
+        const load = async () => {
+          if (this.loading || this.controller || signal.aborted) return;
+          this.loading = true;
+          if (!supportsWebGL2()) {
+            fallBackToPoster();
+            return;
+          }
+
+          try {
+            const { createWorkspaceScene } =
+              await import('@/lib/workspace-scene/workspace-scene-renderer');
+            if (signal.aborted) return;
+            this.controller = createWorkspaceScene({
+              canvas,
+              location,
+              theme: resolveTheme(),
+              reducedMotion: reducedMotion.matches,
+              onPhaseChange: (screenPhase) => {
+                if (phase) phase.textContent = SCREEN_STATUS_COPY[screenPhase];
+              },
+              onTransitionChange: (running) => {
+                this.dataset.transition = running ? 'running' : 'idle';
+              }
+            });
+          } catch {
+            fallBackToPoster();
+            return;
+          }
+
+          const resize = () => {
+            const rect = stage.getBoundingClientRect();
+            this.controller?.resize(rect.width, rect.height);
+          };
+          resize();
+          new ResizeObserver(resize).observe(stage);
+          this.controller.setActive(isActive());
+          this.dataset.renderer = 'webgl';
+        };
+
+        for (const button of buttons) {
+          button.disabled = false;
+          button.addEventListener(
+            'click',
+            () => {
+              const next = parseWorkspaceLocation(button.dataset.workspaceLocation);
+              if (next && next !== location) showLocation(next, true);
+            },
+            { signal }
+          );
+        }
+        if (location !== 'home') showLocation(location, false);
+
+        canvas.addEventListener(
+          'webglcontextlost',
+          (event) => {
+            event.preventDefault();
+            fallBackToPoster();
+          },
+          { signal }
+        );
+
+        const observer = new IntersectionObserver(
+          ([entry]) => {
+            this.intersecting = Boolean(entry?.isIntersecting);
+            if (this.intersecting) void load();
+            this.controller?.setActive(isActive());
+          },
+          { rootMargin: '160px 0px' }
+        );
+        observer.observe(this);
+        signal.addEventListener('abort', () => observer.disconnect());
+
+        reducedMotion.addEventListener(
+          'change',
+          () => {
+            this.dataset.motion = reducedMotion.matches ? 'reduced' : 'full';
+            this.controller?.setReducedMotion(reducedMotion.matches);
+          },
+          { signal }
+        );
+
+        const themeObserver = new MutationObserver(() => this.controller?.setTheme(resolveTheme()));
+        themeObserver.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+        signal.addEventListener('abort', () => themeObserver.disconnect());
+        window
+          .matchMedia('(prefers-color-scheme: dark)')
+          .addEventListener('change', () => this.controller?.setTheme(resolveTheme()), { signal });
+
+        document.addEventListener(
+          'visibilitychange',
+          () => this.controller?.setActive(isActive()),
+          { signal }
+        );
+        window.addEventListener(
+          'pagehide',
+          (event) => {
+            if (event.persisted) this.controller?.setActive(false);
+            else this.disconnectedCallback();
+          },
+          { signal }
+        );
+        document.addEventListener('astro:before-swap', () => this.disconnectedCallback(), {
+          signal
+        });
+
+        if (import.meta.env.DEV) {
+          this.captureFrame = (captureLocation, theme, width, height) => {
+            if (!this.controller) return null;
+            showLocation(captureLocation, false);
+            this.controller.setTheme(theme);
+            return this.controller.capture(width, height, WORKSPACE_STILL_TIME);
+          };
+        }
+      }
+
+      disconnectedCallback(): void {
+        this.controller?.dispose();
+        this.lifecycle?.abort();
+        this.controller = undefined;
+        this.lifecycle = undefined;
+        this.loading = false;
+      }
+    }
+
+    customElements.define(COMPONENT_NAME, WorkspaceSceneElement);
+  }
+</script>
+
+<style is:global>
+  workspace-scene {
+    display: block;
+    min-width: 0;
+  }
+
+  .workspace-frame {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+  }
+
+  workspace-scene {
+    --workspace-poster: url('/images/artwork/workspace-home-light.webp');
+  }
+
+  workspace-scene[data-location='office'] {
+    --workspace-poster: url('/images/artwork/workspace-office-light.webp');
+  }
+
+  :root[data-theme='dark'] workspace-scene {
+    --workspace-poster: url('/images/artwork/workspace-home-dark.webp');
+  }
+
+  :root[data-theme='dark'] workspace-scene[data-location='office'] {
+    --workspace-poster: url('/images/artwork/workspace-office-dark.webp');
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) workspace-scene {
+      --workspace-poster: url('/images/artwork/workspace-home-dark.webp');
+    }
+
+    :root:not([data-theme]) workspace-scene[data-location='office'] {
+      --workspace-poster: url('/images/artwork/workspace-office-dark.webp');
+    }
+  }
+
+  .workspace-stage {
+    position: relative;
+    aspect-ratio: 6 / 5;
+    background:
+      radial-gradient(
+        circle at 50% 58%,
+        color-mix(in srgb, var(--accent) 10%, transparent),
+        transparent 62%
+      ),
+      color-mix(in srgb, var(--page-soft) 70%, var(--surface));
+  }
+
+  /* Static poster: shown without JavaScript, without WebGL, and until the first 3D frame. */
+  .workspace-stage::before {
+    position: absolute;
+    inset: 0;
+    background: var(--workspace-poster) center / 100% 100% no-repeat;
+    content: '';
+    image-rendering: pixelated;
+  }
+
+  workspace-scene[data-renderer='webgl'] .workspace-stage::before {
+    display: none;
+  }
+
+  .workspace-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    opacity: 0;
+  }
+
+  workspace-scene[data-renderer='webgl'] .workspace-canvas {
+    opacity: 1;
+  }
+
+  .workspace-toolbar {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.45rem 0.55rem 0.45rem 0.85rem;
+    border-top: 1px solid var(--border);
+    background: var(--surface-raised);
+  }
+
+  .workspace-status {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    white-space: nowrap;
+  }
+
+  .workspace-status__dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    flex: none;
+    background: var(--success);
+  }
+
+  .workspace-status__phase {
+    overflow: hidden;
+    color: var(--text-faint);
+    text-overflow: ellipsis;
+  }
+
+  .workspace-status__phase::before {
+    content: '· ';
+  }
+
+  .workspace-switch {
+    display: inline-flex;
+    flex: none;
+    padding: 0.18rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-inset);
+  }
+
+  .workspace-switch button {
+    display: inline-flex;
+    min-height: 2rem;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-soft);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 650;
+    transition:
+      background-color var(--duration-fast),
+      color var(--duration-fast);
+  }
+
+  .workspace-switch button:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .workspace-switch button[aria-pressed='true'] {
+    background: var(--surface-raised);
+    color: var(--accent-text);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .workspace-switch button:disabled {
+    cursor: default;
+  }
+
+  .workspace-switch button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  @media (max-width: 25rem) {
+    .workspace-status__phase {
+      display: none;
+    }
+
+    .workspace-switch button {
+      padding-inline: 0.6rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .workspace-switch button[aria-pressed='true'] {
+      outline: 2px solid CanvasText;
+    }
+
+    .workspace-status__dot {
+      background: CanvasText;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .workspace-switch button {
+      transition: none;
+    }
+  }
+</style>

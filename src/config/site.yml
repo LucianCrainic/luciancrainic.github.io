@@ -371,8 +371,8 @@ media:
     src: /images/profile/lucian-crainic.webp
     alt: Portrait of Lucian Dorin Crainic wearing a dark suit and tie
   hero:
-    src: /images/artwork/robot-test-execution.svg
-    alt: Robot Framework BDD test procedure beside its Python keyword implementation and passing terminal output
+    src: /images/artwork/workspace-home-light.webp
+    alt: Low-poly pixel-art room where Lucian writes and runs software tests at a standing desk while his two cats keep him company
     enabled: true
   default_project:
     src: /images/artwork/project-category.svg

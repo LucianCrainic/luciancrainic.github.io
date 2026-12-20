@@ -19,6 +19,7 @@
     "validate": "tsx scripts/validate-content.ts",
     "check:budgets": "tsx scripts/check-performance-budget.ts",
     "generate:icons": "tsx scripts/generate-icons.ts",
+    "generate:workspace-posters": "tsx scripts/generate-workspace-posters.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -41,6 +42,7 @@
     "astro-expressive-code": "0.44.1",
     "rehype-autolink-headings": "7.1.0",
     "rehype-slug": "6.0.0",
+    "three": "0.187.0",
     "yaml": "2.9.0",
     "zod": "4.4.3"
   },
@@ -50,6 +52,7 @@
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.62.0",
     "@types/node": "26.1.2",
+    "@types/three": "0.187.0",
     "eslint": "10.8.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-astro": "3.0.1",

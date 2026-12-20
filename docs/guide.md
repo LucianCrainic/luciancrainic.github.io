@@ -26,7 +26,9 @@ The project keeps authored content, external data, and presentation separate:
   and turn the containing folder into a stable article slug.
 - Astro renders static HTML for the main routes, RSS feed, sitemap, and metadata. Small
   client-side modules are used only for interactions such as filters, navigation, theme
-  preference, the command palette, and the user-triggered Robot test demonstration.
+  preference, the command palette, and the homepage workspace scene. The scene's three.js
+  renderer is a separately budgeted chunk that loads only when the hero approaches the
+  viewport and WebGL 2 is available; static posters cover every other case.
 - `.github/workflows/deploy.yml` synchronizes data, validates, tests, builds, and deploys the
   static artifact through GitHub Pages.
 
@@ -49,6 +51,7 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 - Expressive Code, GitHub-flavored Markdown, and heading anchors
 - Local variable fonts and Lucide Astro icons
 - Build-time Mermaid rendering with optimized light and dark SVG output
+- three.js for the lazily loaded, low-poly pixel-art homepage scene
 - Vitest for unit tests
 - Playwright and Axe for browser and accessibility tests
 - ESLint and Prettier
@@ -65,7 +68,7 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 ├── public/
 │   ├── cv/                        # Build-time CV output
 │   ├── images/
-│   │   ├── artwork/               # Branded SVG artwork and social preview
+│   │   ├── artwork/               # Branded artwork, workspace posters, social preview
 │   │   ├── placeholders/          # Profile load-failure fallback
 │   │   ├── profile/               # Optimized public profile photograph
 │   │   ├── projects/
@@ -81,13 +84,14 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 ├── scripts/
 │   ├── check-performance-budget.ts
 │   ├── generate-icons.ts
+│   ├── generate-workspace-posters.ts
 │   ├── sync-cv.ts
 │   ├── sync-github.ts
 │   └── validate-content.ts
 ├── src/
 │   ├── components/
 │   │   ├── brand/                 # LDC mark and lockups
-│   │   ├── home/                  # Homepage-specific test execution card
+│   │   ├── home/                  # Homepage workspace scene shell
 │   │   ├── illustrations/         # Theme-aware inline SVG system
 │   │   └── interactions/          # Palette, diagnostics, and Lab Mode
 │   ├── config/
@@ -159,25 +163,26 @@ git submodule update --init --recursive
 
 ## Commands
 
-| Command              | Purpose                                                                |
-| -------------------- | ---------------------------------------------------------------------- |
-| `pnpm dev`           | Start the Astro development server                                     |
-| `pnpm build`         | Synchronize external data, validate content, and build the static site |
-| `pnpm build:site`    | Build Astro without repeating synchronization or validation            |
-| `pnpm preview`       | Preview the generated `dist/` directory                                |
-| `pnpm sync`          | Run the GitHub repository and CV synchronization scripts               |
-| `pnpm sync:github`   | Refresh normalized GitHub repository data                              |
-| `pnpm sync:cv`       | Refresh the configured CV PDF                                          |
-| `pnpm validate`      | Validate site configuration, blog content, and generated inputs        |
-| `pnpm check:budgets` | Check built JavaScript, CSS, and HTML against performance budgets      |
-| `pnpm format`        | Format supported files                                                 |
-| `pnpm format:check`  | Check formatting without changing files                                |
-| `pnpm lint`          | Run ESLint                                                             |
-| `pnpm typecheck`     | Run Astro and TypeScript checks                                        |
-| `pnpm test`          | Run the Vitest unit suite once                                         |
-| `pnpm test:watch`    | Run Vitest in watch mode                                               |
-| `pnpm test:e2e`      | Run Playwright at desktop and mobile viewports                         |
-| `pnpm test:e2e:ui`   | Open the Playwright test UI                                            |
+| Command                           | Purpose                                                                |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm dev`                        | Start the Astro development server                                     |
+| `pnpm build`                      | Synchronize external data, validate content, and build the static site |
+| `pnpm build:site`                 | Build Astro without repeating synchronization or validation            |
+| `pnpm preview`                    | Preview the generated `dist/` directory                                |
+| `pnpm sync`                       | Run the GitHub repository and CV synchronization scripts               |
+| `pnpm sync:github`                | Refresh normalized GitHub repository data                              |
+| `pnpm sync:cv`                    | Refresh the configured CV PDF                                          |
+| `pnpm validate`                   | Validate site configuration, blog content, and generated inputs        |
+| `pnpm check:budgets`              | Check built JavaScript, CSS, and HTML against performance budgets      |
+| `pnpm generate:workspace-posters` | Recapture the workspace scene's static posters                         |
+| `pnpm format`                     | Format supported files                                                 |
+| `pnpm format:check`               | Check formatting without changing files                                |
+| `pnpm lint`                       | Run ESLint                                                             |
+| `pnpm typecheck`                  | Run Astro and TypeScript checks                                        |
+| `pnpm test`                       | Run the Vitest unit suite once                                         |
+| `pnpm test:watch`                 | Run Vitest in watch mode                                               |
+| `pnpm test:e2e`                   | Run Playwright at desktop and mobile viewports                         |
+| `pnpm test:e2e:ui`                | Open the Playwright test UI                                            |
 
 Pass `--content-dir` when validating another checkout of the blogs repository directly:
 
@@ -204,13 +209,17 @@ Tests use fixtures and local generated data; they do not depend on the live GitH
 `pnpm build:site` runs a small static-asset budget check after Astro finishes. The initial
 limits are deliberately conservative for a content-heavy static portfolio:
 
-- Total emitted client JavaScript: 40 KB
+- Initial client JavaScript: 40 KB
+- Deferred 3D workspace scene JavaScript (`workspace-scene-renderer.*.js`, mostly three.js):
+  600 KB uncompressed, roughly 140 KB gzipped
 - Total emitted CSS: 140 KB
 - Largest generated HTML document: 180 KB
 - Largest inline client script: 32 KB
 
 Run `pnpm check:budgets` after a build when adding a client-side dependency or a large
-configuration-driven dataset. Font, CV, and authored media files are tracked separately
+configuration-driven dataset. Only chunks listed in `DEFERRED_CHUNK_PREFIXES` in
+`scripts/check-performance-budget.ts` are excluded from the initial budget; add a prefix there
+only for code that is imported dynamically after the page is interactive. Font, CV, and authored media files are tracked separately
 because their sizes depend on the configured content.
 
 ## Environment variables
@@ -589,12 +598,20 @@ not replace it with a fictional or stock portrait.
 
 ### Hero and default artwork
 
-The homepage hero uses `src/components/home/RobotTestExecution.astro`, an inline,
-interactive and explicitly fictional Robot Framework test bench. Its static
-`robot-test-execution.svg` counterpart is configured for non-interactive contexts under
-`media.hero`. The professional hero is followed by the separate CPU/HBM research section
-and its “Different systems. The same discipline…” bridge. Update the component, state model,
-and configured artwork together when changing this visual language.
+The homepage hero uses `src/components/home/WorkspaceScene.astro`, a low-poly, pixel-art
+three.js diorama of Lucian writing and running software tests at a standing desk. Visitors
+switch between the home room (with the two cats) and the office. Four static posters,
+`workspace-{home,office}-{light,dark}.webp` in `public/images/artwork/`, are captured from
+the real renderer, and `media.hero` points at the light home poster for non-interactive
+contexts. The professional hero is followed by the separate CPU/HBM research section and its
+“Different systems. The same discipline…” bridge.
+
+After changing a model, palette, camera, or still pose, regenerate the posters (the script
+reuses a running `pnpm dev` server or starts one):
+
+```bash
+pnpm generate:workspace-posters
+```
 
 ### Social preview
 
@@ -663,46 +680,48 @@ pnpm generate:icons
 
 ### Homepage visualization architecture
 
-`RobotTestExecution.astro` combines a VS Code-inspired title bar, activity rail, project
-explorer, accessible source tabs, source editor, integrated terminal, and compact status bar:
+The workspace scene is split so that nothing heavy reaches the first paint:
 
 ```text
-test.robot ⇄ keywords.py
+WorkspaceScene.astro           static shell, poster, location switch, lifecycle (initial JS)
+└─ lib/workspace-scene/
+   ├─ timeline.ts              pure: locations, transition, cat patrol, screen script, resolution
+   ├─ textures.ts              2D canvas pixel textures: monitor, laptop, whiteboard, windows, floors
+   ├─ models.ts                three.js low-poly builders: people, cats, desk, home, office
+   └─ workspace-scene-renderer.ts  camera, lights, render loop, transitions (lazy chunk)
 ```
 
-`test.robot` shows the complete Given/When/Then T01-TC01 procedure and launches from a naked,
-keyboard-operable green play glyph immediately before the test title. The glyph becomes a spinner
-while running and returns to play for replay. A VS Code-style title toolbar finishes the active run
-or resets the workbench without adding visible text labels. Its
-illustrative `keywords.py` library delegates to a fictional
-`client.py`; none of the displayed code is imported or executed. Running the card only reveals
-preauthored terminal output. No Robot process, Python interpreter, C++ process, TCP socket,
-WebSocket, backend, or runtime request is created. `simulator:9001` is display text only.
-The Robot, Python, and C++ file marks are locally vendored Simple Icons SVG paths, so they add no
-runtime or CDN request.
+- **Shell.** The `<workspace-scene>` custom element renders a `role="img"` stage whose accessible
+  name describes the current location, a decorative status line (`~/home · writing tests`),
+  and a `Home` / `Office` button group using `aria-pressed`. Location changes are announced
+  through a polite live region. Without JavaScript the buttons stay disabled and the home
+  poster is shown. `?workspace=office` deep-links to the office.
+- **Loading.** An `IntersectionObserver` imports `workspace-scene-renderer.ts` only when the
+  hero is within 160 px of the viewport and `webgl2` is available. Until its first frame, and
+  permanently after a lost context or missing WebGL 2, the theme- and location-matched poster
+  is shown through a CSS custom property on `.workspace-stage::before`.
+- **Pixel look.** The scene renders at roughly 300 internal pixels wide
+  (`getPixelResolution`) with `antialias: false` and a `BasicShadowMap`, and the canvas is
+  upscaled with `image-rendering: pixelated`. Models are boxes and low-segment primitives with
+  flat-shaded Lambert materials. Screens, windows, floors, the rug, and the whiteboard are tiny
+  nearest-filtered canvas textures.
+- **Composition.** The standing desk, monitor, and Lucian persist across locations. Each
+  location owns its floor, walls, props, and up to two practical lights, which fill a fixed
+  pool of point lights so switching never recompiles shaders. Lucian's outfit changes from a
+  hoodie at home to a shirt at the office. Character, cat, and outfit colours live in
+  `LUCIAN_STYLE` and `CAT_STYLES` in `models.ts`.
+- **Life.** Typing bursts, breathing, and an occasional glance toward the cats or the
+  colleague; one cat sleeps in its bed while the other follows `HOME_CAT_ROUTE`, alternating
+  walking and sitting; the monitor loops through writing tests, running the suite, and
+  `8 passed`, while the office laptop shows the matching CI pipeline.
+- **Transition.** `getTransitionFrame` shrinks the outgoing props smallest-first, raises the
+  pixel size in half steps to 3×, swaps floors, lights, and outfit at the peak, then drops the
+  incoming props into place with a small overshoot (about 1.4 s in total).
+- **Theme.** Light mode is daylight; dark mode is night with a desk lamp, fairy lights, lit
+  skyline windows, and a stronger monitor glow. A `MutationObserver` on `data-theme` and the
+  colour-scheme media query keep the scene in sync with the site theme.
 
-`src/lib/robot-test-execution.ts` owns the typed state model, structured terminal lines,
-source-line mappings, standard and fault-recovery plans, delay scheduling, overlap guard,
-reset, finish-now behavior, and cleanup. The normal production sequence is:
-
-```text
-idle → starting → connecting → session-start → requesting → firmware-read
-→ receiving → asserting → logging → closing → passed
-```
-
-The source buttons progressively enhance into a keyboard-operable tablist with roving focus,
-while both files remain readable when JavaScript is unavailable. During a run, at most two short
-automatic switches reveal the matching Python keyword; manual selection immediately takes
-precedence and reduced-motion mode skips those switches. Only the current line receives the
-non-color running marker; terminal logs advance in synchronization, and replay resets the model
-before starting again. PASS evidence and the final summary remain in the terminal, while the status
-bar reports only the compact execution state. Desktop includes the activity rail and Explorer;
-mobile retains the colored window controls, title toolbar, tabs, editor, inline runner, terminal,
-and execution state. The icon-led status bar progressively hides encoding, indentation, branch,
-and communication details at narrower breakpoints. Both code
-surfaces scroll locally without creating page-level overflow.
-`ComputeTopology` remains the dedicated CPU/HBM visualization in Current Research. Static
-counterparts live in `public/images/artwork/`.
+`ComputeTopology` remains the dedicated CPU/HBM visualization in Current Research.
 
 Illustrations use shared theme tokens, unique SVG IDs, semantic titles/descriptions when
 informative, and `aria-hidden` when decorative. To add one, create a typed Astro component
@@ -714,9 +733,8 @@ and responsive coverage as relevant.
 
 Motion communicates state rather than decorating every element:
 
-- The keyboard-operable Robot test advances only after the visitor selects “Run T01-TC01.”
-  The roughly 7.6-second production sequence has no permanent loop, prevents overlapping runs, can
-  be finished immediately, reset, or replayed, and cancels timers when hidden or removed.
+- The homepage workspace scene animates only while it intersects the viewport and the tab is
+  visible; its `requestAnimationFrame` loop stops otherwise and is disposed on navigation.
 - A one-pixel progress line beneath the sticky homepage navigation follows native page
   scrolling through a passive, requestAnimationFrame-throttled update.
 - Verify, Simulate, and Measure cards reveal a short trace on hover or keyboard focus.
@@ -724,11 +742,11 @@ Motion communicates state rather than decorating every element:
 - Article pages show reading progress using a requestAnimationFrame-gated scroll update.
 - Portfolio Diagnostics runs a short, fictional five-stage verification sequence.
 
-Scripts avoid permanent animation loops and layout-property animation.
-`prefers-reduced-motion: reduce` reveals the complete log and passing state immediately,
-preserves the selected source tab, and keeps the controls, complete source, result, and
-status available. Playwright can use the development-only `?robot-test-speed=fast` query to
-shorten delays without changing production timing.
+Scripts avoid unbounded animation loops and layout-property animation; the workspace scene's
+render loop is the one continuous animation and is gated on visibility as described above.
+`prefers-reduced-motion: reduce` stops that loop, renders one deterministic still frame (the
+same pose as the posters, with the test suite passed), and makes location changes instant
+while keeping the switch, status, and accessible description fully available.
 
 ### Command palette and easter eggs
 

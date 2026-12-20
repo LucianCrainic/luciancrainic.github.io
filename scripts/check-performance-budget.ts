@@ -25,13 +25,28 @@ if (!fs.existsSync(DIST_DIRECTORY)) {
   throw new Error('Performance budget check requires a completed Astro build in dist/.');
 }
 
+/**
+ * Chunks loaded on demand after the page is interactive. They are budgeted separately so the
+ * initial JavaScript budget keeps guarding what every visitor downloads up front.
+ */
+const DEFERRED_CHUNK_PREFIXES = ['workspace-scene-renderer.'] as const;
+const isDeferredChunk = (file: string): boolean =>
+  DEFERRED_CHUNK_PREFIXES.some((prefix) => path.basename(file).startsWith(prefix));
+
 const files = listFiles(DIST_DIRECTORY);
 const htmlFiles = files.filter((file) => file.endsWith('.html'));
+const javascriptFiles = files.filter((file) => file.endsWith('.js'));
 const budgets: Budget[] = [
   {
-    label: 'Total client JavaScript',
+    label: 'Initial client JavaScript',
     limitBytes: 40 * 1024,
-    files: files.filter((file) => file.endsWith('.js')),
+    files: javascriptFiles.filter((file) => !isDeferredChunk(file)),
+    mode: 'total'
+  },
+  {
+    label: 'Deferred 3D workspace scene JavaScript',
+    limitBytes: 600 * 1024,
+    files: javascriptFiles.filter(isDeferredChunk),
     mode: 'total'
   },
   {
