@@ -90,6 +90,10 @@ const categoryLabel = new Map(categories.map((category) => [category.id, categor
     const clear = root.querySelector<HTMLButtonElement>('[data-blog-clear]');
     const empty = document.querySelector<HTMLElement>('[data-blog-empty]');
     if (!search || !category || !tag || !featured || !result) return;
+    /* Category tiles and tag chips elsewhere on the page: `category:<id>` or `tag:<id>`. */
+    const filterLinks = [
+      ...document.querySelectorAll<HTMLAnchorElement>('[data-blog-filter-link]')
+    ];
 
     const restore = () => {
       const params = new URLSearchParams(window.location.search);
@@ -115,6 +119,12 @@ const categoryLabel = new Map(categories.map((category) => [category.id, categor
       });
       result.textContent = `${visible} ${visible === 1 ? 'article' : 'articles'}`;
       if (empty) empty.hidden = cards.length === 0 || visible > 0;
+      for (const link of filterLinks) {
+        const [kind, value] = (link.dataset.blogFilterLink ?? '').split(':');
+        const current = kind === 'category' ? chosenCategory : kind === 'tag' ? chosenTag : '';
+        if (value && current === value) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      }
       const active = Boolean(q || chosenCategory || chosenTag || featured.checked);
       if (clear) clear.hidden = !active;
 
@@ -147,6 +157,21 @@ const categoryLabel = new Map(categories.map((category) => [category.id, categor
       apply();
       search.focus();
     });
+    for (const link of filterLinks) {
+      link.addEventListener('click', (event) => {
+        const [kind, value = ''] = (link.dataset.blogFilterLink ?? '').split(':');
+        const select = kind === 'category' ? category : kind === 'tag' ? tag : null;
+        if (!select || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+          return;
+        }
+        event.preventDefault();
+        // A second click on the active tile or chip clears that filter.
+        select.value = select.value === value ? '' : value;
+        apply();
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        root.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      });
+    }
     window.addEventListener('popstate', () => {
       restore();
       apply(false);

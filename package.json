@@ -19,7 +19,7 @@
     "validate": "tsx scripts/validate-content.ts",
     "check:budgets": "tsx scripts/check-performance-budget.ts",
     "generate:icons": "tsx scripts/generate-icons.ts",
-    "generate:workspace-posters": "tsx scripts/generate-workspace-posters.ts",
+    "generate:scene-posters": "tsx scripts/generate-scene-posters.ts",
     "generate:readme": "tsx scripts/generate-readme.ts",
     "lint": "eslint .",
     "format": "prettier --write .",

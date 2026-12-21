@@ -29,16 +29,9 @@ import {
   type LocationScene
 } from './models';
 import { DESK_TRAVEL } from './routines';
-import {
-  WORKSPACE_STILL_TIME,
-  getPixelResolution,
-  getScreenFrame,
-  getTransitionFrame,
-  type ScreenFrame,
-  type ScreenPhase,
-  type WorkspaceLocation,
-  type WorkspaceTheme
-} from './timeline';
+import { getPixelResolution, getTransitionFrame } from '../pixel-scene/motion';
+import { WORKSPACE_STILL_TIME, type WorkspaceLocation, type WorkspaceTheme } from './timeline';
+import { getScreenFrame, type ScreenFrame, type ScreenPhase } from './screen';
 
 export interface WorkspaceSceneOptions {
   canvas: HTMLCanvasElement;

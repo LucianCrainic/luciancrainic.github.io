@@ -116,3 +116,71 @@ test.describe('published blog article', () => {
     await expect(replay).toBeHidden();
   });
 });
+
+test.describe('blog index grid', () => {
+  test('lays articles out in a multi-column grid with a featured lead', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/blog');
+    await expect(page.locator('[data-blog-filter][data-initialized="true"]')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'All articles' })).toBeVisible();
+
+    const grid = page.locator('.blog-grid');
+    const columns = await grid.evaluate(
+      (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length
+    );
+    expect(columns).toBeGreaterThanOrEqual(3);
+
+    // The featured article spans two columns; the "more notes" tile completes the row.
+    const featured = grid.locator('.blog-card--featured');
+    const tile = grid.getByRole('complementary', { name: 'More notes are on the way.' });
+    const [featuredBox, tileBox] = [await featured.boundingBox(), await tile.boundingBox()];
+    expect(featuredBox!.width).toBeGreaterThan(tileBox!.width * 1.8);
+    expect(Math.abs(featuredBox!.y - tileBox!.y)).toBeLessThan(2);
+    await expect(tile.getByRole('link', { name: 'Subscribe to the feed' })).toHaveAttribute(
+      'href',
+      '/rss.xml'
+    );
+  });
+
+  test('stacks into one column on small screens', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/blog');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    const columns = await page
+      .locator('.blog-grid')
+      .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+    expect(columns).toBe(1);
+  });
+
+  test('filters from the category tiles and tag chips', async ({ page }) => {
+    await page.goto('/blog');
+    await expect(page.locator('[data-blog-filter][data-initialized="true"]')).toBeVisible();
+
+    const tiles = page.getByRole('navigation', { name: 'Browse by category' });
+    await expect(tiles.getByRole('link')).toHaveCount(1);
+    await expect(tiles).toContainText('Work');
+    const passion = tiles.getByRole('link', { name: /Passion/ });
+    await expect(passion).toHaveAttribute('href', '/blog?category=passion');
+
+    await passion.click();
+    await expect(page).toHaveURL(/\?category=passion$/);
+    await expect(passion).toHaveAttribute('aria-current', 'true');
+    await expect(page.locator('select[name="category"]')).toHaveValue('passion');
+    await expect(page.locator('[data-blog-result-count]')).toHaveText('1 article');
+
+    await passion.click();
+    await expect(page).toHaveURL(/\/blog$/);
+    await expect(passion).not.toHaveAttribute('aria-current', 'true');
+
+    const hpc = page
+      .getByRole('list', { name: 'Popular tags' })
+      .getByRole('link', { name: '#hpc' });
+    await hpc.click();
+    await expect(page).toHaveURL(/\?tag=hpc$/);
+    await expect(page.locator('select[name="tag"]')).toHaveValue('hpc');
+    await expect(hpc).toHaveAttribute('aria-current', 'true');
+  });
+});

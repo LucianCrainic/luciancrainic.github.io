@@ -1,0 +1,318 @@
+/*
+ * Shared chrome for the pixel-art three.js scenes (the Work home's workspace and the Research
+ * home's cluster): the poster-backed stage, the upscaled canvas, the Starship-style prompt, and
+ * the tmux status line. Each scene element sets `--scene-poster` for its location and theme.
+ */
+/* No card: the transparent canvas sits directly on the page's dot-grid wall. */
+.scene-frame {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+}
+
+.scene-stage {
+  position: relative;
+  aspect-ratio: 6 / 5;
+  /* Horizontal swipes switch rooms; vertical panning still scrolls the page. */
+  touch-action: pan-y;
+  user-select: none;
+}
+
+/* A soft pool of light behind the diorama that fades into the page instead of a box. */
+.scene-stage::after {
+  position: absolute;
+  z-index: -1;
+  inset: 8% 4% 2%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    transparent
+  );
+  content: '';
+  pointer-events: none;
+}
+
+[data-gestures='ready'][data-renderer='webgl'] .scene-stage {
+  cursor: grab;
+}
+
+[data-gestures='ready'][data-renderer='webgl'] .scene-stage:active {
+  cursor: grabbing;
+}
+
+/* Static poster: shown without JavaScript, without WebGL, and until the first 3D frame. */
+.scene-stage::before {
+  position: absolute;
+  inset: 0;
+  background: var(--scene-poster) center / 100% 100% no-repeat;
+  content: '';
+  image-rendering: pixelated;
+}
+
+[data-renderer='webgl'] .scene-stage::before {
+  display: none;
+}
+
+.scene-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  opacity: 0;
+}
+
+[data-renderer='webgl'] .scene-canvas {
+  opacity: 1;
+}
+
+.scene-toolbar {
+  display: grid;
+  min-width: 0;
+  gap: 0.55rem;
+  margin-top: 0.4rem;
+  padding-inline: clamp(0.25rem, 4%, 2rem);
+}
+
+/* Starship's default palette, from the shared terminal tokens tuned per theme. */
+.scene-terminal,
+.tmux {
+  --starship-user: var(--term-amber);
+  --starship-directory: var(--term-cyan);
+  --starship-branch: var(--term-violet);
+  --starship-python: var(--term-gold);
+  --starship-ok: var(--success);
+  --starship-error: var(--danger);
+}
+
+.scene-terminal {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0.2rem;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.starship {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5em;
+  margin: 0;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+
+.starship__module {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+  white-space: nowrap;
+}
+
+.starship__user,
+.starship__directory,
+.starship__branch,
+.starship__python,
+.starship__character {
+  font-weight: 700;
+}
+
+.starship__user {
+  color: var(--starship-user);
+}
+
+.starship__directory {
+  color: var(--starship-directory);
+}
+
+.starship__branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  color: var(--starship-branch);
+}
+
+.starship__branch svg {
+  align-self: center;
+}
+
+.starship__python {
+  color: var(--starship-python);
+}
+
+.starship__character {
+  color: var(--starship-ok);
+  transition: color var(--duration-fast);
+}
+
+.scene-terminal[data-status='error'] .starship__character {
+  color: var(--starship-error);
+}
+
+.scene-terminal__prompt {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.15rem 0;
+  cursor: text;
+}
+
+.scene-terminal input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  caret-color: var(--accent);
+  /* A block cursor, like a terminal's, where the browser supports it. */
+  caret-shape: block;
+  color: var(--text);
+  font: inherit;
+}
+
+.scene-terminal input::placeholder {
+  color: var(--text-faint);
+  opacity: 0.7;
+}
+
+/* No box or underline: like a terminal, the cursor itself shows where typing goes. */
+.scene-terminal input:focus {
+  outline: none;
+}
+
+.scene-terminal input:focus::placeholder {
+  opacity: 0.4;
+}
+
+.scene-terminal input:disabled {
+  cursor: default;
+}
+
+/* tmux status line: transparent and centred, with the active window index in amber. */
+.tmux {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 1.9rem;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tmux__windows {
+  display: flex;
+  min-width: 0;
+  gap: 0.15rem;
+  transition: opacity var(--duration-fast);
+}
+
+.tmux__window {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6ch;
+  padding: 0.3rem 0.45rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  font: inherit;
+  transition: color var(--duration-fast);
+}
+
+.tmux__window:hover:not(:disabled) {
+  color: var(--text-soft);
+}
+
+.tmux__window[aria-pressed='true'] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.tmux__window[aria-pressed='true'] .tmux__index {
+  color: var(--starship-user);
+}
+
+/* While the Ctrl+B prefix waits for a key, the other window indices light up as hints. */
+.tmux[data-prefix='true'] .tmux__window:not([aria-pressed='true']) .tmux__index {
+  color: var(--accent-text);
+}
+
+.tmux__window:disabled {
+  cursor: default;
+}
+
+.tmux__window:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+/* `display-message`: command output briefly takes over the status line, as in tmux. */
+.tmux[data-message='true'] .tmux__windows {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.tmux__message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  overflow: hidden;
+  color: var(--starship-user);
+  font-weight: 700;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  animation: tmux-message-in var(--duration-fast) ease-out;
+}
+
+.tmux__message[hidden] {
+  display: none;
+}
+
+.tmux__message[data-tone='error'] {
+  color: var(--starship-error);
+}
+
+@keyframes tmux-message-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* iOS zooms into inputs under 16px; keep touch devices at a readable, non-zooming size. */
+@media (pointer: coarse) {
+  .scene-terminal input {
+    font-size: 1rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .tmux__window[aria-pressed='true'] {
+    outline: 2px solid CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tmux__windows,
+  .tmux__window,
+  .starship__character {
+    transition: none;
+  }
+
+  .tmux__message {
+    animation: none;
+  }
+}

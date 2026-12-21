@@ -1,0 +1,520 @@
+---
+import { ArrowUpRight, BookOpen, CodeXml, GraduationCap, Scale, Star } from '@lucide/astro';
+import type { SiteConfig } from '@/config/schema';
+import { formatMonthDate, toMonthDateAttribute } from '@/lib/utils/date';
+import type { Repository } from '@/types/repository';
+
+interface Props {
+  entry: SiteConfig['education'][number];
+  repository?: Repository;
+  /** Decorative diagram: the memory hierarchy, or a tracked skeleton. */
+  visual: 'memory' | 'skeleton';
+}
+
+const { entry, repository, visual } = Astro.props;
+const short = entry.level === 'master' ? 'MSc' : 'BSc';
+const title = entry.thesis.title || `${entry.thesis.area} thesis`;
+const summary = entry.thesis.summary || repository?.description || '';
+const repositoryUrl = entry.thesis.repository || repository?.githubUrl || '';
+const headingId = `thesis-${entry.id}`;
+
+/* Kinect-style skeleton: joint positions on a 24 × 30 grid, and the bones between them. */
+const joints: Record<string, [number, number]> = {
+  head: [12, 3],
+  neck: [12, 7],
+  spine: [12, 12],
+  hip: [12, 16],
+  shoulderL: [8, 8],
+  elbowL: [5, 12],
+  handL: [3, 16],
+  shoulderR: [16, 8],
+  elbowR: [19, 5],
+  handR: [21, 2],
+  hipL: [9, 17],
+  kneeL: [8, 22],
+  footL: [7, 27],
+  hipR: [15, 17],
+  kneeR: [17, 22],
+  footR: [19, 27]
+};
+const bones: [string, string][] = [
+  ['head', 'neck'],
+  ['neck', 'spine'],
+  ['spine', 'hip'],
+  ['neck', 'shoulderL'],
+  ['shoulderL', 'elbowL'],
+  ['elbowL', 'handL'],
+  ['neck', 'shoulderR'],
+  ['shoulderR', 'elbowR'],
+  ['elbowR', 'handR'],
+  ['hip', 'hipL'],
+  ['hipL', 'kneeL'],
+  ['kneeL', 'footL'],
+  ['hip', 'hipR'],
+  ['hipR', 'kneeR'],
+  ['kneeR', 'footR']
+];
+---
+
+<article
+  class:list={['thesis-dossier', `thesis-dossier--${visual}`]}
+  aria-labelledby={headingId}
+  data-thesis={entry.id}
+>
+  <header class="thesis-dossier__band">
+    <span class="thesis-dossier__kind">
+      <GraduationCap aria-hidden="true" size={15} />
+      {short} thesis
+    </span>
+    <span class="thesis-dossier__status" data-current={String(entry.current)}>
+      {entry.current ? 'In progress' : 'Completed'}
+    </span>
+    <span class="thesis-dossier__period mono">
+      <time datetime={toMonthDateAttribute(entry.start_date)}
+        >{formatMonthDate(entry.start_date)}</time
+      >
+      <span aria-hidden="true">→</span>
+      {
+        entry.current || !entry.end_date ? (
+          <span>present</span>
+        ) : (
+          <time datetime={toMonthDateAttribute(entry.end_date)}>
+            {formatMonthDate(entry.end_date)}
+          </time>
+        )
+      }
+    </span>
+  </header>
+
+  <div class="thesis-dossier__visual" aria-hidden="true">
+    {
+      visual === 'memory' ? (
+        <svg viewBox="0 0 120 56" shape-rendering="crispEdges">
+          <rect class="tv-board" x="1" y="1" width="118" height="54" />
+          {[0, 1].map((side) =>
+            [0, 1].map((row) => (
+              <g class="tv-hbm" transform={`translate(${side ? 62 : 12} ${10 + row * 20})`}>
+                <rect width="14" height="16" />
+                <path d="M2 4h10M2 8h10M2 12h10" />
+              </g>
+            ))
+          )}
+          <rect class="tv-die" x="31" y="9" width="26" height="38" />
+          {[0, 1, 2].map((row) =>
+            [0, 1].map((column) => (
+              <rect
+                class="tv-core"
+                style={`--core-delay: ${(row * 2 + column) * 0.35}s`}
+                x={35 + column * 10}
+                y={13 + row * 11}
+                width="8"
+                height="8"
+              />
+            ))
+          )}
+          <g class="tv-bus tv-bus--hbm">
+            <path d="M26 15h5M26 19h5M26 23h5M26 35h5M26 39h5M26 43h5" />
+            <path d="M57 15h5M57 19h5M57 23h5M57 35h5M57 39h5M57 43h5" />
+          </g>
+          <path class="tv-bus tv-bus--ddr" d="M76 28h24" />
+          <g class="tv-dimm">
+            <rect x="100" y="10" width="5" height="36" />
+            <rect x="108" y="10" width="5" height="36" />
+          </g>
+          <text x="13" y="52">
+            HBM
+          </text>
+          <text x="99" y="52">
+            DDR
+          </text>
+        </svg>
+      ) : (
+        <svg viewBox="0 0 120 56" shape-rendering="crispEdges">
+          <rect class="tv-board" x="1" y="1" width="118" height="54" />
+          <g class="tv-depth">
+            {Array.from({ length: 11 }, (_, index) => (
+              <path d={`M${10 + index * 10} 4v48`} />
+            ))}
+          </g>
+          {[
+            { x: 22, opacity: 0.28 },
+            { x: 36, opacity: 0.5 },
+            { x: 50, opacity: 1 }
+          ].map(({ x, opacity }) => (
+            <g class="tv-skeleton" transform={`translate(${x} 13)`} style={`opacity: ${opacity}`}>
+              {bones.map(([from, to]) => {
+                const a = joints[from]!;
+                const b = joints[to]!;
+                return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />;
+              })}
+              {Object.values(joints).map(([cx, cy]) => (
+                <rect x={cx - 1} y={cy - 1} width="2" height="2" />
+              ))}
+            </g>
+          ))}
+          <g class="tv-frames">
+            <rect x="84" y="12" width="26" height="6" />
+            <rect x="84" y="22" width="20" height="6" />
+            <rect x="84" y="32" width="14" height="6" />
+          </g>
+        </svg>
+      )
+    }
+  </div>
+
+  <div class="thesis-dossier__body">
+    <p class="thesis-dossier__degree">
+      {entry.degree} · {entry.institution}
+    </p>
+    <h3 id={headingId}>{title}</h3>
+    {summary && <p class="thesis-dossier__summary">{summary}</p>}
+
+    {
+      entry.thesis.keywords.length > 0 && (
+        <ul class="thesis-dossier__keywords" aria-label={`${short} thesis keywords`}>
+          {entry.thesis.keywords.map((keyword) => (
+            <li>{keyword}</li>
+          ))}
+        </ul>
+      )
+    }
+
+    <dl class="thesis-dossier__facts">
+      <div>
+        <dt><BookOpen aria-hidden="true" size={13} /> Area</dt>
+        <dd>{entry.thesis.area || entry.focus_topics[0]}</dd>
+      </div>
+      {
+        repository?.language && (
+          <div>
+            <dt>
+              <CodeXml aria-hidden="true" size={13} /> Written in
+            </dt>
+            <dd>{repository.language}</dd>
+          </div>
+        )
+      }
+      {
+        repository?.license && (
+          <div>
+            <dt>
+              <Scale aria-hidden="true" size={13} /> License
+            </dt>
+            <dd>{repository.license}</dd>
+          </div>
+        )
+      }
+      {
+        repository && repository.stars > 0 && (
+          <div>
+            <dt>
+              <Star aria-hidden="true" size={13} /> Stars
+            </dt>
+            <dd>{repository.stars}</dd>
+          </div>
+        )
+      }
+    </dl>
+
+    {
+      repositoryUrl && (
+        <a
+          class="button thesis-dossier__link"
+          href={repositoryUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Open {short} thesis repository
+          <ArrowUpRight aria-hidden="true" size={16} />
+        </a>
+      )
+    }
+  </div>
+</article>
+
+<style>
+  .thesis-dossier {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    grid-template-rows: auto auto 1fr;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    transition:
+      border-color var(--duration),
+      box-shadow var(--duration);
+  }
+
+  .thesis-dossier:hover,
+  .thesis-dossier:focus-within {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+  }
+
+  .thesis-dossier__band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.7rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--page-soft);
+    font-size: 0.68rem;
+  }
+
+  .thesis-dossier__kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--accent-text);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .thesis-dossier__status {
+    padding: 0.15rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text-soft);
+  }
+
+  .thesis-dossier__status[data-current='true'] {
+    border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+    color: var(--success);
+  }
+
+  .thesis-dossier__period {
+    display: inline-flex;
+    gap: 0.4rem;
+    margin-left: auto;
+    color: var(--text-faint);
+  }
+
+  .thesis-dossier__visual {
+    padding: 1rem 1.1rem 0;
+  }
+
+  .thesis-dossier__visual svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 11rem;
+  }
+
+  .tv-board {
+    fill: var(--page);
+    stroke: var(--border);
+    stroke-width: 0.6;
+  }
+
+  .thesis-dossier svg text {
+    fill: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 4.2px;
+    letter-spacing: 0.04em;
+  }
+
+  .tv-hbm rect {
+    fill: color-mix(in srgb, var(--term-cyan) 18%, var(--surface));
+    stroke: var(--term-cyan);
+    stroke-width: 0.8;
+  }
+
+  .tv-hbm path {
+    stroke: color-mix(in srgb, var(--term-cyan) 65%, transparent);
+    stroke-width: 0.8;
+  }
+
+  .tv-die {
+    fill: color-mix(in srgb, var(--term-violet) 12%, var(--surface));
+    stroke: var(--term-violet);
+    stroke-width: 0.8;
+  }
+
+  .tv-core {
+    fill: color-mix(in srgb, var(--term-violet) 35%, var(--surface));
+    animation: thesis-core 2.4s steps(2, jump-none) var(--core-delay, 0s) infinite alternate;
+  }
+
+  .tv-bus {
+    fill: none;
+    stroke-width: 1.4;
+    stroke-dasharray: 2 2;
+    animation: thesis-bus 0.6s linear infinite;
+  }
+
+  .tv-bus--hbm {
+    stroke: var(--term-cyan);
+  }
+
+  .tv-bus--ddr {
+    stroke: var(--term-amber);
+    stroke-width: 0.9;
+    stroke-dasharray: 2 6;
+    animation-duration: 2.4s;
+  }
+
+  .tv-dimm rect {
+    fill: color-mix(in srgb, var(--term-amber) 16%, var(--surface));
+    stroke: var(--term-amber);
+    stroke-width: 0.8;
+  }
+
+  .tv-depth path {
+    stroke: var(--border);
+    stroke-width: 0.5;
+  }
+
+  .tv-skeleton line {
+    stroke: var(--text-soft);
+    stroke-width: 1;
+  }
+
+  .tv-skeleton rect {
+    fill: var(--accent);
+  }
+
+  .tv-frames rect {
+    fill: color-mix(in srgb, var(--accent) 22%, var(--surface));
+    stroke: var(--accent);
+    stroke-width: 0.6;
+  }
+
+  /* The diagrams come alive only while the dossier is hovered or focused. */
+  .tv-core,
+  .tv-bus {
+    animation-play-state: paused;
+  }
+
+  .thesis-dossier:hover :is(.tv-core, .tv-bus),
+  .thesis-dossier:focus-within :is(.tv-core, .tv-bus) {
+    animation-play-state: running;
+  }
+
+  @keyframes thesis-core {
+    to {
+      fill: var(--term-violet);
+    }
+  }
+
+  @keyframes thesis-bus {
+    to {
+      stroke-dashoffset: -4;
+    }
+  }
+
+  .thesis-dossier__body {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: 1.1rem 1.1rem 1.25rem;
+  }
+
+  .thesis-dossier__degree {
+    margin: 0;
+    color: var(--text-faint);
+    font-size: 0.72rem;
+  }
+
+  .thesis-dossier h3 {
+    margin: 0.45rem 0 0;
+    font-size: clamp(1.15rem, 2.4vw, 1.45rem);
+    letter-spacing: -0.03em;
+    line-height: 1.28;
+    text-wrap: balance;
+  }
+
+  .thesis-dossier__summary {
+    margin: 0.7rem 0 0;
+    color: var(--text-soft);
+    font-size: 0.88rem;
+    line-height: 1.65;
+  }
+
+  .thesis-dossier__keywords {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0;
+    margin: 1rem 0 0;
+    list-style: none;
+  }
+
+  .thesis-dossier__keywords li {
+    padding: 0.22rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--page-soft);
+    color: var(--text-soft);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+  }
+
+  /* Flex rather than grid: a short last row stretches instead of leaving an empty cell. */
+  .thesis-dossier__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    margin: 1.1rem 0 1.25rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--border);
+  }
+
+  .thesis-dossier__facts > div {
+    flex: 1 1 7.5rem;
+    padding: 0.55rem 0.7rem;
+    background: var(--surface);
+  }
+
+  .thesis-dossier__facts dt {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--text-faint);
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .thesis-dossier__facts dd {
+    margin: 0.2rem 0 0;
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .thesis-dossier__link {
+    align-self: start;
+    margin-top: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tv-core,
+    .tv-bus {
+      animation: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .tv-board,
+    .tv-hbm rect,
+    .tv-die,
+    .tv-dimm rect,
+    .tv-frames rect {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    .tv-core,
+    .tv-skeleton rect {
+      fill: CanvasText;
+    }
+  }
+</style>

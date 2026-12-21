@@ -1,5 +1,5 @@
 ---
-import { BookOpen, ExternalLink, GraduationCap } from '@lucide/astro';
+import { ArrowDown, BookOpen, GraduationCap } from '@lucide/astro';
 import type { SiteConfig } from '@/config/schema';
 import { formatMonthDate, toMonthDateAttribute } from '@/lib/utils/date';
 
@@ -8,60 +8,109 @@ interface Props {
 }
 
 const { education } = Astro.props;
+
+const toSlug = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 ---
 
+{
+  /*
+  Each degree pairs its facts with a curated course selection, printed like `module avail` on
+  an HPC login node: one path header per track, and (L) marking a course that is in progress.
+  The terminal dressing is decorative; assistive technology gets headings and plain lists.
+*/
+}
 <ol class="education-list">
   {
-    education.map((entry, index) => (
-      <li>
-        <article class="education-card">
-          <div class="education-card__index">
-            <GraduationCap aria-hidden="true" size={21} />
-            <span class="mono">{String(index + 1).padStart(2, '0')}</span>
-          </div>
-          <div>
-            <p>{entry.level === 'master' ? 'Master of Science' : 'Bachelor of Science'}</p>
-            <h3>{entry.degree}</h3>
-            <strong>{entry.institution}</strong>
-            {entry.curriculum && <span>Curriculum: {entry.curriculum}</span>}
-            <div class="education-focus">
-              {entry.focus_topics.map((topic) => (
-                <span>{topic}</span>
-              ))}
-            </div>
-            <p class="thesis-detail">
-              <BookOpen aria-hidden="true" size={15} />
-              <span>
-                {entry.thesis.title
-                  ? `Thesis: ${entry.thesis.title}`
-                  : `Thesis area: ${entry.thesis.area}`}
-              </span>
-            </p>
-            {entry.thesis.repository && (
-              <a class="text-link" href={entry.thesis.repository} target="_blank" rel="noreferrer">
-                View thesis repository
-                <ExternalLink aria-hidden="true" size={14} />
-              </a>
-            )}
-          </div>
-          <p class="entry-period">
-            <time datetime={toMonthDateAttribute(entry.start_date)}>
-              {formatMonthDate(entry.start_date)}
-            </time>
-            <span aria-hidden="true">—</span>
-            {entry.current ? (
-              <span>Present</span>
-            ) : (
-              entry.end_date && (
-                <time datetime={toMonthDateAttribute(entry.end_date)}>
-                  {formatMonthDate(entry.end_date)}
+    education.map((entry, index) => {
+      const short = entry.level === 'master' ? 'msc' : 'bsc';
+      const degreeId = `degree-${entry.id}`;
+      const inProgress = new Set(entry.courses_in_progress);
+      return (
+        <li>
+          <article class="degree" aria-labelledby={degreeId} data-degree={entry.id}>
+            <div class="degree__facts">
+              <p class="degree__level">
+                <GraduationCap aria-hidden="true" size={16} />
+                <span>
+                  {entry.level === 'master' ? 'Master of Science' : 'Bachelor of Science'}
+                </span>
+                <span class="degree__index" aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+              </p>
+              <h3 id={degreeId}>{entry.degree}</h3>
+              <p class="degree__school">
+                <strong>{entry.institution}</strong>
+                {entry.curriculum && <span>Curriculum: {entry.curriculum}</span>}
+              </p>
+              <p class="degree__period">
+                <time datetime={toMonthDateAttribute(entry.start_date)}>
+                  {formatMonthDate(entry.start_date)}
                 </time>
-              )
+                <span aria-hidden="true">—</span>
+                {entry.current ? (
+                  <span>Present</span>
+                ) : (
+                  entry.end_date && (
+                    <time datetime={toMonthDateAttribute(entry.end_date)}>
+                      {formatMonthDate(entry.end_date)}
+                    </time>
+                  )
+                )}
+              </p>
+              <a class="degree__thesis" href={`#thesis-${entry.id}`}>
+                <BookOpen aria-hidden="true" size={15} />
+                <span>
+                  <small>Thesis</small>
+                  {entry.thesis.title || entry.thesis.area}
+                </span>
+                <ArrowDown aria-hidden="true" size={14} />
+              </a>
+            </div>
+
+            {entry.courses.length > 0 && (
+              <div class="module-avail">
+                <p class="module-avail__prompt" aria-hidden="true">
+                  <span>$</span> module avail
+                </p>
+                <h4 class="sr-only">
+                  Selected {entry.level === 'master' ? 'M.Sc.' : 'B.Sc.'} courses
+                </h4>
+                {entry.courses.map((track) => (
+                  <section class="module-avail__track" aria-label={`${track.track} courses`}>
+                    <p class="module-avail__path" aria-hidden="true">
+                      /{short}/{toSlug(track.track)}
+                    </p>
+                    <ul>
+                      {track.courses.map((course) => (
+                        <li data-in-progress={inProgress.has(course) ? 'true' : undefined}>
+                          {course}
+                          {inProgress.has(course) && (
+                            <span class="module-avail__flag">
+                              <span aria-hidden="true"> (L)</span>
+                              <span class="sr-only">, in progress</span>
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+                {inProgress.size > 0 && (
+                  <p class="module-avail__legend" aria-hidden="true">
+                    Where: <span>L</span> loaded, in progress this term
+                  </p>
+                )}
+              </div>
             )}
-          </p>
-        </article>
-      </li>
-    ))
+          </article>
+        </li>
+      );
+    })
   }
 </ol>
 
@@ -78,30 +127,29 @@ const { education } = Astro.props;
     list-style: none;
   }
 
-  .education-card {
+  .degree {
     display: grid;
-    min-height: 15rem;
-    grid-template-columns: 4rem minmax(0, 1fr) auto;
-    gap: 1.4rem;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: clamp(1.2rem, 4vw, 2.6rem);
     padding: clamp(1.2rem, 4vw, 2rem);
     background: var(--surface);
   }
 
-  .education-card__index {
+  .degree__facts {
     display: grid;
-    align-content: start;
-    justify-items: center;
-    gap: 0.7rem;
-    color: var(--accent-text);
+    gap: 0.55rem;
+    min-width: 0;
   }
 
-  .education-card__index span {
-    color: var(--text-faint);
-    font-size: 0.62rem;
-  }
-
-  .education-card > div > p {
+  .degree__facts > p {
     margin: 0;
+  }
+
+  .degree__level {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
     color: var(--accent-text);
     font-family: var(--font-mono);
     font-size: 0.64rem;
@@ -109,92 +157,170 @@ const { education } = Astro.props;
     text-transform: uppercase;
   }
 
-  .education-card h3 {
-    margin: 0.35rem 0;
-    font-size: clamp(1.05rem, 2.5vw, 1.3rem);
+  .degree__index {
+    margin-left: auto;
+    color: var(--text-faint);
   }
 
-  .education-card strong,
-  .education-card strong + span {
-    display: block;
+  .degree h3 {
+    margin: 0;
+    font-size: clamp(1.15rem, 2.6vw, 1.45rem);
+  }
+
+  .degree__school {
+    display: grid;
+    gap: 0.15rem;
     color: var(--text-soft);
     font-size: 0.78rem;
   }
 
-  .education-focus {
+  .degree__period {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 0.9rem;
-  }
-
-  .education-focus span {
-    padding: 0.3rem 0.5rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--text-soft);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-  }
-
-  .education-card > div > p.thesis-detail {
-    display: flex;
-    max-width: 50rem;
-    align-items: start;
-    gap: 0.45rem;
-    margin: 1.25rem 0 0;
-    color: var(--text-soft);
-    font-size: 0.8rem;
-    line-height: 1.55;
-  }
-
-  .thesis-detail :global(svg) {
-    flex: none;
-    margin-top: 0.12rem;
-  }
-
-  .education-card .text-link {
-    margin-top: 0.85rem;
-    font-size: 0.72rem;
-  }
-
-  .entry-period {
-    display: flex;
-    align-items: start;
-    flex-wrap: wrap;
-    justify-content: end;
     gap: 0.3rem;
-    margin: 0;
     color: var(--text-faint);
     font-family: var(--font-mono);
     font-size: 0.66rem;
-    white-space: nowrap;
   }
 
-  @media (max-width: 48rem) {
-    .education-card {
-      grid-template-columns: 2rem minmax(0, 1fr);
-    }
+  .degree__thesis {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.55rem;
+    margin-top: 0.6rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    color: var(--text);
+    font-size: 0.8rem;
+    line-height: 1.45;
+    text-decoration: none;
+    transition:
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
 
-    .education-card > .entry-period {
-      grid-column: 2;
-      justify-content: start;
-      white-space: normal;
+  .degree__thesis :global(svg) {
+    margin-top: 0.15rem;
+    color: var(--accent-text);
+  }
+
+  .degree__thesis small {
+    display: block;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .degree__thesis:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-raised);
+  }
+
+  .degree__thesis:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .module-avail {
+    min-width: 0;
+    padding: 1rem 1.1rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    /* Raised, not inset: amber and faint text keep 4.5:1 contrast in the light theme. */
+    background: var(--surface-raised);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+
+  .module-avail p {
+    margin: 0;
+  }
+
+  .module-avail__prompt {
+    color: var(--text-soft);
+  }
+
+  .module-avail__prompt span {
+    color: var(--term-violet);
+  }
+
+  .module-avail__track + .module-avail__track,
+  .module-avail__prompt + h4 + .module-avail__track {
+    margin-top: 0.85rem;
+  }
+
+  /* Lmod prints each module path between dashed rules. */
+  .module-avail__path {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--term-cyan);
+    font-size: 0.66rem;
+  }
+
+  .module-avail__path::before,
+  .module-avail__path::after {
+    flex: 1;
+    min-width: 1rem;
+    border-top: 1px dashed var(--border-strong);
+    content: '';
+  }
+
+  .module-avail__path::before {
+    flex: 0 0 1.25rem;
+  }
+
+  .module-avail ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+    gap: 0.3rem 1.2rem;
+    padding: 0.55rem 0 0 1.85rem;
+    margin: 0;
+    color: var(--text);
+    line-height: 1.45;
+    list-style: none;
+  }
+
+  .module-avail li[data-in-progress] {
+    color: var(--term-amber);
+  }
+
+  .module-avail__flag {
+    font-weight: 700;
+  }
+
+  .module-avail__legend {
+    margin-top: 1rem !important;
+    padding-top: 0.7rem;
+    border-top: 1px dashed var(--border);
+    color: var(--text-faint);
+    font-size: 0.62rem;
+  }
+
+  .module-avail__legend span {
+    color: var(--term-amber);
+    font-weight: 700;
+  }
+
+  @media (max-width: 56rem) {
+    .degree {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  @media (max-width: 38rem) {
-    .education-card {
-      grid-template-columns: 1fr;
+  @media (max-width: 30rem) {
+    .module-avail ul {
+      padding-left: 0.6rem;
     }
+  }
 
-    .education-card__index {
-      grid-template-columns: auto auto;
-      justify-content: start;
-    }
-
-    .education-card > .entry-period {
-      grid-column: 1;
+  @media (prefers-reduced-motion: reduce) {
+    .degree__thesis {
+      transition: none;
     }
   }
 </style>

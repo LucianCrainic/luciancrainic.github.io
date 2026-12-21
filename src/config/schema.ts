@@ -232,7 +232,12 @@ const thesisSchema = z
   .object({
     title: optionalPublicValue.default(''),
     area: optionalPublicValue.default(''),
-    repository: emptyOrUrl
+    repository: emptyOrUrl,
+    /** One or two sentences for the Research home's thesis dossier. */
+    summary: optionalPublicValue.default(''),
+    keywords: z.array(nonEmptyString).max(6).default([]),
+    /** Core tools, shown as one `module load` line on the current research job card. */
+    tools: z.array(nonEmptyString).max(5).default([])
   })
   .strict()
   .superRefine((thesis, context) => {
@@ -245,6 +250,14 @@ const thesisSchema = z
     }
   });
 
+/** A track of selected courses, shown as one `module avail` group on the Research home. */
+const courseTrackSchema = z
+  .object({
+    track: nonEmptyString,
+    courses: z.array(nonEmptyString).min(1).max(6)
+  })
+  .strict();
+
 const educationItemSchema = z
   .object({
     id: contentId,
@@ -256,10 +269,24 @@ const educationItemSchema = z
     end_date: monthDateSchema.nullable(),
     current: z.boolean(),
     focus_topics: z.array(nonEmptyString).min(1),
-    thesis: thesisSchema
+    thesis: thesisSchema,
+    /** A curated selection of courses, not the full transcript. */
+    courses: z.array(courseTrackSchema).max(4).default([]),
+    /** Selected courses still in progress; each must appear in `courses`. */
+    courses_in_progress: z.array(nonEmptyString).default([])
   })
   .strict()
   .superRefine((education, context) => {
+    const listed = new Set(education.courses.flatMap((track) => track.courses));
+    education.courses_in_progress.forEach((course, index) => {
+      if (!listed.has(course)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['courses_in_progress', index],
+          message: `In-progress course "${course}" is not listed in courses`
+        });
+      }
+    });
     if (education.current && education.end_date !== null) {
       context.addIssue({
         code: 'custom',

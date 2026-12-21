@@ -206,12 +206,16 @@ describe('site configuration', () => {
     expect(bachelors?.thesis.repository).toBe('https://github.com/LucianCrainic/BSc-Thesis');
   });
 
-  it('separates current academic tools and includes languages, interests, and highlights', () => {
+  it('keeps thesis tools on the thesis and includes languages, interests, and highlights', () => {
     const config = loadSiteConfig({ fresh: true });
 
-    expect(config.skills.find((group) => group.context === 'academic')).toMatchObject({
-      label: 'Current HPC and thesis tools'
-    });
+    expect(config.skills.filter((group) => group.context === 'academic')).toEqual([]);
+    expect(config.education.find((entry) => entry.current)?.thesis.tools).toEqual([
+      'Slurm',
+      'vLLM',
+      'llama.cpp',
+      'PyTorch'
+    ]);
     expect(config.languages).toEqual([
       { name: 'Italian', proficiency: 'Native' },
       { name: 'Romanian', proficiency: 'Native' },
@@ -276,6 +280,24 @@ describe('site configuration', () => {
     expect(() => parseSiteConfig(config, 'test.yml')).toThrow(
       'education.1.end_date: Education end date must not precede its start date'
     );
+  });
+
+  it('requires in-progress courses to be among the listed courses', () => {
+    const config = structuredClone(loadSiteConfig());
+    config.education[0]!.courses_in_progress = ['Quantum Computing'];
+
+    expect(() => parseSiteConfig(config, 'test.yml')).toThrow(
+      'education.0.courses_in_progress.0: In-progress course "Quantum Computing" is not listed in courses'
+    );
+  });
+
+  it('keeps each degree to a curated course selection', () => {
+    const { education } = loadSiteConfig();
+    for (const entry of education) {
+      const total = entry.courses.reduce((sum, track) => sum + track.courses.length, 0);
+      expect(total).toBeGreaterThan(0);
+      expect(total).toBeLessThanOrEqual(10);
+    }
   });
 
   it('reports the complete path for invalid configuration values', () => {

@@ -329,8 +329,40 @@ education:
       - High Performance Computing
     thesis:
       title: LLM Inference on CPUs with High-Bandwidth Memory
-      area: ''
-      repository: ''
+      area: High Performance Computing
+      repository: https://github.com/LucianCrainic/MSc-Thesis
+      summary: >
+        Benchmarks LLM inference workloads across GPU systems and CPUs with
+        High-Bandwidth Memory, measuring how CPU architecture and memory
+        bandwidth shape correctness, latency, and throughput.
+      keywords:
+        - LLM inference
+        - High-Bandwidth Memory
+        - Slurm
+        - Benchmarking
+      tools:
+        - Slurm
+        - vLLM
+        - llama.cpp
+        - PyTorch
+    courses:
+      - track: Systems and HPC
+        courses:
+          - High Performance Computing
+          - Advanced Architectures
+          - Distributed Systems
+          - Cloud Computing
+      - track: Networks
+        courses:
+          - Programmable Networks
+          - Network Infrastructures
+          - Autonomous Networking
+      - track: Vision
+        courses:
+          - Computer Vision
+          - Biometric Systems
+    courses_in_progress:
+      - Advanced Architectures
   - id: computer-science-bsc
     level: bachelor
     degree: B.Sc. in Computer Science
@@ -346,9 +378,31 @@ education:
     focus_topics:
       - Machine Learning
     thesis:
-      title: ''
+      title: Machine Learning for Human Movement Classification Based on Kinect Skeleton Data
       area: Machine Learning
       repository: https://github.com/LucianCrainic/BSc-Thesis
+      summary: >
+        Uses machine learning to classify human movements from the skeleton
+        joint data captured by a Kinect sensor.
+      keywords:
+        - Machine learning
+        - Kinect
+        - Skeleton data
+        - Classification
+    courses:
+      - track: Systems
+        courses:
+          - Computer Architecture
+          - Operating Systems
+          - Computer Networks
+      - track: Foundations
+        courses:
+          - Algorithm Design
+          - Automata, Computability and Complexity
+      - track: AI and interaction
+        courses:
+          - 'AI Lab: Computer Vision and NLP'
+          - Human-Computer Interaction
 
 skills:
   - id: programming-languages
@@ -386,27 +440,6 @@ skills:
       - PTC Windchill
       - MIL-STD-498
       - DO-178C
-  - id: hpc-thesis
-    label: Current HPC and thesis tools
-    context: academic
-    items:
-      - Linux
-      - Slurm
-      - vLLM
-      - llama.cpp
-      - LLM benchmarking
-      - CPU performance analysis
-      - Memory-bandwidth analysis
-      - High-Bandwidth Memory
-  - id: machine-learning
-    label: Machine learning coursework
-    context: academic
-    items:
-      - PyTorch
-      - Scikit-learn
-      - NumPy
-      - Pandas
-      - OpenCV
 
 highlights:
   - id: robot-framework

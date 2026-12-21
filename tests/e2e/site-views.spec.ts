@@ -13,7 +13,11 @@ async function openViewSwitch(page: Page) {
 }
 
 test.describe('work and research views', () => {
-  test('opens in the work view and switches to research from the header', async ({ page }) => {
+  test('opens in the work view and switches to research from the header', async ({
+    page,
+    isMobile
+  }) => {
+    test.skip(Boolean(isMobile), 'Small screens switch views from the mobile menu.');
     await expectSuccessfulDocument(page, '/');
     await expect(page.locator('html')).toHaveAttribute('data-view', 'work');
 
@@ -75,7 +79,8 @@ test.describe('work and research views', () => {
     }
 
     await page.goto('/blog/understanding-llm-inference-bottlenecks');
-    await expect(viewSwitch(page).locator('[data-view-link="research"]')).toHaveAttribute(
+    // The header chip is hidden on small screens, so address it by attribute, not by role.
+    await expect(page.locator('[data-view-switch] [data-view-link="research"]')).toHaveAttribute(
       'aria-current',
       'true'
     );
@@ -153,13 +158,20 @@ test.describe('work and research views', () => {
     test.skip(!isMobile, 'The mobile menu is covered in the mobile project.');
     await page.goto('/');
 
+    // The header's branch chip is desktop-only; the menu holds the same `git branch` listing.
+    await expect(viewSwitch(page)).toBeHidden();
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     const dialog = page.getByRole('dialog', { name: 'Navigation' });
     const views = dialog.getByRole('navigation', { name: 'Mobile site view' });
+    const command = views.locator('[data-branch-command]');
+    await expect(command).toHaveText('git branch');
     await expect(views.getByRole('link', { name: /^Work/ })).toHaveAttribute(
       'aria-current',
       'page'
     );
+    await expect(views.locator('[data-view-link="work"] .branch-switch__marker')).toHaveText('*');
+    await views.getByRole('link', { name: /^Research/ }).focus();
+    await expect(command).toHaveText('git checkout research');
     await views.getByRole('link', { name: /^Research/ }).click();
 
     await expect(page).toHaveURL(/\/research\/?$/);
@@ -174,7 +186,7 @@ test.describe('work and research views', () => {
 });
 
 test.describe('research overview', () => {
-  test('collects research, education, projects, writing, and interests', async ({ page }) => {
+  test('collects current research, education, theses, and writing', async ({ page }) => {
     await expectSuccessfulDocument(page, '/research');
 
     const currentResearch = page.locator('#current-research');
@@ -182,12 +194,14 @@ test.describe('research overview', () => {
     await expect(currentResearch).toContainText(
       'Correctness · Latency · Throughput · Memory bandwidth'
     );
-    await expect(
-      currentResearch.getByRole('link', { name: 'Open MSc thesis repository' })
-    ).toHaveAttribute('href', 'https://github.com/LucianCrainic/MSc-Thesis');
-    await expect(
-      currentResearch.getByRole('list', { name: 'Current HPC and thesis tools' })
-    ).toContainText('High-Bandwidth Memory');
+    // Minimal tooling: a single `module load` line instead of a chip cloud.
+    const thesisTools = currentResearch.getByRole('list', { name: 'Thesis tools' });
+    await expect(thesisTools.getByRole('listitem')).toHaveText([
+      'Slurm',
+      'vLLM',
+      'llama.cpp',
+      'PyTorch'
+    ]);
 
     const education = page.locator('#education');
     await expect(
@@ -201,36 +215,88 @@ test.describe('research overview', () => {
     await expect(education.locator('time[datetime="2020-10"]')).toHaveText('October 2020');
     await expect(education.locator('time[datetime="2024-03"]')).toHaveText('March 2024');
 
-    const thesisGaps = await education.locator('.education-card').evaluateAll((cards) =>
-      cards.map((card) => {
-        const focus = card.querySelector<HTMLElement>('.education-focus');
-        const thesis = card.querySelector<HTMLElement>('.thesis-detail');
-        if (!focus || !thesis) return 0;
-        return thesis.getBoundingClientRect().top - focus.getBoundingClientRect().bottom;
-      })
+    // Each degree lists a curated course selection, grouped by track, as `module avail`.
+    const mscDegree = education.locator('[data-degree="computer-science-msc"]');
+    await expect(mscDegree.getByRole('heading', { name: 'Selected M.Sc. courses' })).toBeAttached();
+    await expect(
+      mscDegree.getByRole('region', { name: 'Systems and HPC courses' }).getByRole('listitem')
+    ).toContainText(['High Performance Computing', 'Advanced Architectures']);
+    await expect(mscDegree.locator('li[data-in-progress]')).toHaveText(/Advanced Architectures/);
+    await expect(mscDegree.locator('li[data-in-progress] .sr-only')).toHaveText(', in progress');
+    const bscDegree = education.locator('[data-degree="computer-science-bsc"]');
+    await expect(
+      bscDegree.getByRole('listitem').filter({ hasText: 'Operating Systems' })
+    ).toHaveCount(1);
+    await expect(bscDegree.locator('li[data-in-progress]')).toHaveCount(0);
+    // The full transcript is not published: grades and routine courses stay out.
+    await expect(education).not.toContainText('/30');
+    await expect(education).not.toContainText('Differential Calculus');
+
+    // Thesis lines jump to the matching dossier further down the page.
+    await expect(mscDegree.getByRole('link', { name: /LLM Inference on CPUs/ })).toHaveAttribute(
+      'href',
+      '#thesis-computer-science-msc'
     );
-    expect(thesisGaps.every((gap) => gap >= 19.5)).toBe(true);
+    await expect(page.locator('#thesis-computer-science-msc')).toHaveCount(1);
 
+    // Selected research work: only the two theses, master first, then the projects link.
+    const selected = page.locator('#research-projects');
+    await expect(selected.locator('[data-project-card]')).toHaveCount(0);
+    await expect(selected.locator('[data-thesis]')).toHaveCount(2);
     expect(
-      await page
-        .locator('#research-projects [data-project-card]')
-        .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-id')))
-    ).toEqual([
-      'LucianCrainic/MSc-Thesis',
-      'LucianCrainic/BSc-Thesis',
-      'struggling-student/kathara-hw'
-    ]);
+      await selected
+        .locator('[data-thesis]')
+        .evaluateAll((items) => items.map((item) => item.getAttribute('data-thesis')))
+    ).toEqual(['computer-science-msc', 'computer-science-bsc']);
 
-    await expect(
-      page.getByRole('heading', { name: 'Jarvis: Personal Moodle Exam Assistant' })
-    ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Tiny-ViT' })).toBeVisible();
-    await expect(
-      page.locator('#latest-notes [data-blog-card], #latest-notes article').first()
-    ).toBeVisible();
-    await expect(page.getByText('Nature photography')).toBeVisible();
-    await expect(page.getByText('Urban photography')).toBeVisible();
+    const msc = selected.getByRole('article', {
+      name: 'LLM Inference on CPUs with High-Bandwidth Memory'
+    });
+    await expect(msc).toContainText('In progress');
+    await expect(msc.getByRole('list', { name: 'MSc thesis keywords' })).toContainText(
+      'High-Bandwidth Memory'
+    );
+    await expect(msc.getByRole('link', { name: 'Open MSc thesis repository' })).toHaveAttribute(
+      'href',
+      'https://github.com/LucianCrainic/MSc-Thesis'
+    );
 
+    const bsc = selected.getByRole('article', {
+      name: 'Machine Learning for Human Movement Classification Based on Kinect Skeleton Data'
+    });
+    await expect(bsc).toContainText('Completed');
+    await expect(bsc.getByRole('link', { name: 'Open BSc thesis repository' })).toHaveAttribute(
+      'href',
+      'https://github.com/LucianCrainic/BSc-Thesis'
+    );
+    await expect(
+      selected.getByRole('link', { name: /View all research projects/ })
+    ).toHaveAttribute('href', '/research/projects');
+
+    // Side projects and personal interests now live elsewhere on the site.
+    await expect(
+      page.getByRole('heading', { name: 'Built to learn, kept because they work.' })
+    ).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Away from the terminal.' })).toHaveCount(0);
+    await expect(page.getByText('Urban photography')).toHaveCount(0);
+
+    // Latest notes: the newest note sits in L1; empty tiers stay as invalid cache lines, and
+    // main memory links the full archive.
+    const notes = page.locator('#latest-notes');
+    const cached = notes.getByRole('list', { name: 'Latest notes, newest first' });
+    const cachedCount = await cached.getByRole('listitem').count();
+    expect(cachedCount).toBeGreaterThan(0);
+    expect(cachedCount).toBeLessThanOrEqual(3);
+    await expect(cached.locator('[data-tier="l1"] h3 a')).toHaveAttribute('href', /^\/blog\//);
+    await expect(notes.locator('.cache-line--empty')).toHaveCount(3 - cachedCount);
+    await expect(notes.locator('.cache-line--empty').first()).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
+    await expect(notes.getByRole('link', { name: /Browse all notes/ })).toHaveAttribute(
+      'href',
+      '/blog'
+    );
     await expect(page.locator('[data-view-crosslink="work"] a.button')).toHaveAttribute(
       'href',
       '/'
@@ -249,8 +315,10 @@ test.describe('research overview', () => {
           name: 'Studying systems. Measuring inference.'
         })
       ).toBeVisible();
-      await expect(staticPage.locator('#education .education-card')).toHaveCount(2);
-      await expect(staticPage.locator('svg.compute-topology')).toHaveAttribute('role', 'img');
+      await expect(staticPage.locator('#education [data-degree]')).toHaveCount(2);
+      await expect(staticPage.locator('#education .module-avail')).toHaveCount(2);
+      await expect(staticPage.locator('#research-projects [data-thesis]')).toHaveCount(2);
+      await expect(staticPage.getByRole('img', { name: /machine room/ })).toBeVisible();
     } finally {
       await context.close();
     }
