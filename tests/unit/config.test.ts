@@ -206,12 +206,16 @@ describe('site configuration', () => {
     expect(bachelors?.thesis.repository).toBe('https://github.com/LucianCrainic/BSc-Thesis');
   });
 
-  it('separates current academic tools and includes languages, interests, and highlights', () => {
+  it('keeps thesis tools on the thesis and includes languages, interests, and highlights', () => {
     const config = loadSiteConfig({ fresh: true });
 
-    expect(config.skills.find((group) => group.context === 'academic')).toMatchObject({
-      label: 'Current HPC and thesis tools'
-    });
+    expect(config.skills.filter((group) => group.context === 'academic')).toEqual([]);
+    expect(config.education.find((entry) => entry.current)?.thesis.tools).toEqual([
+      'Slurm',
+      'vLLM',
+      'llama.cpp',
+      'PyTorch'
+    ]);
     expect(config.languages).toEqual([
       { name: 'Italian', proficiency: 'Native' },
       { name: 'Romanian', proficiency: 'Native' },

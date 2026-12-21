@@ -464,9 +464,8 @@ add a mark, copy its path and hex from the Simple Icons package and add its alia
 **Assign profile content.** Each `highlights` entry needs `view: work` or `view: research`;
 the pages currently render only `work` highlights (on the Work home and About), while
 `research` highlights stay in the configuration for the CV and future use. Skill groups with
-`context: cv` appear on About; `context: academic` groups stay in the configuration but are
-not currently rendered (the Research home's `#SBATCH` job card loads the current thesis's
-`tools` instead). Education (with its selected courses) and the research copy (`profile.research_headline`,
+`context: cv` appear on About. The Research home's `#SBATCH` job card takes its tools from
+the current degree's `thesis.tools`, not from skill groups. Education (with its selected courses) and the research copy (`profile.research_headline`,
 `profile.research_intro`) appear on the Research home; `profile.research_summary`
 introduces About's research bridge. Languages and interests appear on About only.
 `profile.homepage_headline` and `profile.homepage_intro` stay professional.

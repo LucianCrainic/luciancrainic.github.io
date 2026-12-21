@@ -440,27 +440,6 @@ skills:
       - PTC Windchill
       - MIL-STD-498
       - DO-178C
-  - id: hpc-thesis
-    label: Current HPC and thesis tools
-    context: academic
-    items:
-      - Linux
-      - Slurm
-      - vLLM
-      - llama.cpp
-      - LLM benchmarking
-      - CPU performance analysis
-      - Memory-bandwidth analysis
-      - High-Bandwidth Memory
-  - id: machine-learning
-    label: Machine learning coursework
-    context: academic
-    items:
-      - PyTorch
-      - Scikit-learn
-      - NumPy
-      - Pandas
-      - OpenCV
 
 highlights:
   - id: robot-framework
