@@ -18,7 +18,7 @@ import {
   type Object3D
 } from 'three';
 import { SceneKit } from '../pixel-scene/kit';
-import { getPixelResolution, getTransitionFrame } from '../workspace-scene/timeline';
+import { getPixelResolution, getTransitionFrame } from '../pixel-scene/motion';
 import { createLevel, type CameraPreset, type LevelScene } from './models';
 import {
   CLUSTER_LEVELS,

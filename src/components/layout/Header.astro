@@ -1,9 +1,7 @@
 ---
 import {
-  BriefcaseBusiness,
   ChevronDown,
   ContactRound,
-  FlaskConical,
   GitBranch,
   GitFork,
   Mail,
@@ -38,7 +36,6 @@ const activeHref = getActiveNavigationHref(pathname, navigation);
 const isActive = (href: string) => href === activeHref;
 const isViewHome =
   pathMatchLength(pathname, currentView.home) > 0 && activeHref === currentView.home;
-const viewIcons = { work: BriefcaseBusiness, research: FlaskConical };
 // The current view is "page" on its own home and "true" on its other pages.
 const viewCurrent = (view: SiteView) =>
   view.id === currentView.id ? (isViewHome ? 'page' : 'true') : undefined;
@@ -202,29 +199,30 @@ const emailHref = social.email
         </button>
       </div>
 
-      <nav class="mobile-views" aria-label="Mobile site view">
-        <p class="control-label">View</p>
+      {/* The view switch lives here on small screens: the same `git branch` listing. */}
+      <nav class="mobile-branches" aria-label="Mobile site view" data-mobile-branches>
+        <p class="branch-switch__command" aria-hidden="true">
+          <span class="branch-switch__prompt">$</span>
+          <span data-branch-command>git branch</span>
+        </p>
         <ul>
           {
-            views.map((view) => {
-              const Icon = viewIcons[view.id];
-              return (
-                <li>
-                  <a
-                    href={view.home}
-                    data-menu-link
-                    data-view-link={view.id}
-                    aria-current={viewCurrent(view)}
-                  >
-                    <Icon aria-hidden="true" size={18} stroke-width={1.8} />
-                    <span>
-                      <strong>{view.label}</strong>
-                      <small>{view.description}</small>
-                    </span>
-                  </a>
-                </li>
-              );
-            })
+            views.map((view) => (
+              <li>
+                <a
+                  href={view.home}
+                  data-menu-link
+                  data-view-link={view.id}
+                  aria-current={viewCurrent(view)}
+                >
+                  <span class="branch-switch__marker" aria-hidden="true">
+                    {view.id === currentView.id ? '*' : ''}
+                  </span>
+                  <span class="branch-switch__name">{view.label}</span>
+                  <span class="branch-switch__description">{view.description}</span>
+                </a>
+              </li>
+            ))
           }
         </ul>
       </nav>
@@ -490,24 +488,34 @@ const emailHref = social.email
       { signal }
     );
 
+    bindCheckoutPreview(menu);
+    bindCheckoutPreview(header.querySelector('[data-mobile-branches]'));
     for (const link of links) {
-      const preview = () => {
-        if (!command) return;
-        const isCurrent = link.hasAttribute('aria-current');
-        command.textContent = isCurrent
-          ? defaultCommand
-          : `git checkout ${link.dataset.viewLink ?? ''}`;
-      };
-      const reset = () => {
-        if (command) command.textContent = defaultCommand;
-      };
-      link.addEventListener('pointerenter', preview);
-      link.addEventListener('focus', preview);
-      link.addEventListener('pointerleave', reset);
-      link.addEventListener('blur', reset);
       link.addEventListener('click', () => {
         menu.open = false;
       });
+    }
+  }
+
+  /**
+   * Previews `git checkout <view>` on a branch listing's command line while a branch other than
+   * the current one is hovered or focused. Used by the header menu and the mobile menu.
+   */
+  function bindCheckoutPreview(list: Element | null) {
+    const command = list?.querySelector('[data-branch-command]');
+    if (!list || !command) return;
+    const initial = command.textContent;
+    for (const link of list.querySelectorAll<HTMLAnchorElement>('[data-view-link]')) {
+      const update = (event: Event) => {
+        const entering = event.type === 'pointerenter' || event.type === 'focus';
+        command.textContent =
+          entering && !link.hasAttribute('aria-current')
+            ? `git checkout ${link.dataset.viewLink}`
+            : initial;
+      };
+      for (const type of ['pointerenter', 'focus', 'pointerleave', 'blur']) {
+        link.addEventListener(type, update);
+      }
     }
   }
 
@@ -960,46 +968,29 @@ const emailHref = social.email
     margin: 0;
   }
 
-  .mobile-views {
+  /* The mobile menu's view switch reuses the header panel's `git branch` styles. */
+  .mobile-branches {
+    padding: 1rem;
     border-bottom: 1px solid var(--border);
   }
 
-  .mobile-views ul {
+  .mobile-menu .mobile-branches ul {
+    padding: 0;
+  }
+
+  .mobile-menu .mobile-branches a {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-  }
-
-  .mobile-menu .mobile-views a {
-    min-height: 0;
-    align-items: start;
-    gap: 0.55rem;
-    padding: 0.7rem;
-    border: 1px solid var(--border);
-    font-size: 0.86rem;
-  }
-
-  .mobile-menu .mobile-views a[aria-current] {
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-    background: var(--accent-soft);
-  }
-
-  .mobile-views a svg {
-    flex: none;
-    margin-top: 0.1rem;
-    color: var(--accent-text);
-  }
-
-  .mobile-views a span {
-    display: grid;
-    gap: 0.2rem;
-  }
-
-  .mobile-views small {
+    min-height: 2.75rem;
+    grid-template-columns: 0.9rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 0.3rem;
     color: var(--text-soft);
-    font-size: 0.66rem;
     font-weight: 500;
-    line-height: 1.4;
+  }
+
+  .mobile-menu .mobile-branches a[aria-current] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
   }
 
   .mobile-menu nav a {
@@ -1066,6 +1057,16 @@ const emailHref = social.email
     text-decoration: none;
   }
 
+  /*
+   * On small screens the view switch moves into the mobile menu. The menu is a script-opened
+   * dialog, so without JavaScript the header chip (a native <details>) stays as the fallback.
+   */
+  @media (max-width: 54rem) and (scripting: enabled) {
+    .branch-switch {
+      display: none;
+    }
+  }
+
   @media (max-width: 54rem) {
     .desktop-nav,
     .desktop-theme,
@@ -1102,7 +1103,8 @@ const emailHref = social.email
   }
 
   @media (forced-colors: active) {
-    .branch-switch a[aria-current] {
+    .branch-switch a[aria-current],
+    .mobile-branches a[aria-current] {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }
@@ -1111,13 +1113,6 @@ const emailHref = social.email
   @media (max-width: 30rem) {
     .header-start {
       gap: 0.5rem;
-    }
-  }
-
-  /* Below 23rem the mobile menu's view cards take over. */
-  @media (max-width: 23rem) {
-    .branch-switch {
-      display: none;
     }
   }
 

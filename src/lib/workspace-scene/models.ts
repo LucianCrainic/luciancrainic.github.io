@@ -52,13 +52,9 @@ import {
   type LabFrame,
   type TrackPose
 } from './routines';
-import {
-  clamp01,
-  getScreenFrame,
-  type ScreenFrame,
-  type WorkspaceLocation,
-  type WorkspaceTheme
-} from './timeline';
+import { clamp01 } from '../pixel-scene/motion';
+import { type WorkspaceLocation, type WorkspaceTheme } from './timeline';
+import { getScreenFrame, type ScreenFrame } from './screen';
 
 export { SceneKit, type PixelCanvas };
 

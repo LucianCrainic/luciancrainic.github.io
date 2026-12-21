@@ -13,7 +13,11 @@ async function openViewSwitch(page: Page) {
 }
 
 test.describe('work and research views', () => {
-  test('opens in the work view and switches to research from the header', async ({ page }) => {
+  test('opens in the work view and switches to research from the header', async ({
+    page,
+    isMobile
+  }) => {
+    test.skip(Boolean(isMobile), 'Small screens switch views from the mobile menu.');
     await expectSuccessfulDocument(page, '/');
     await expect(page.locator('html')).toHaveAttribute('data-view', 'work');
 
@@ -75,7 +79,8 @@ test.describe('work and research views', () => {
     }
 
     await page.goto('/blog/understanding-llm-inference-bottlenecks');
-    await expect(viewSwitch(page).locator('[data-view-link="research"]')).toHaveAttribute(
+    // The header chip is hidden on small screens, so address it by attribute, not by role.
+    await expect(page.locator('[data-view-switch] [data-view-link="research"]')).toHaveAttribute(
       'aria-current',
       'true'
     );
@@ -153,13 +158,20 @@ test.describe('work and research views', () => {
     test.skip(!isMobile, 'The mobile menu is covered in the mobile project.');
     await page.goto('/');
 
+    // The header's branch chip is desktop-only; the menu holds the same `git branch` listing.
+    await expect(viewSwitch(page)).toBeHidden();
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     const dialog = page.getByRole('dialog', { name: 'Navigation' });
     const views = dialog.getByRole('navigation', { name: 'Mobile site view' });
+    const command = views.locator('[data-branch-command]');
+    await expect(command).toHaveText('git branch');
     await expect(views.getByRole('link', { name: /^Work/ })).toHaveAttribute(
       'aria-current',
       'page'
     );
+    await expect(views.locator('[data-view-link="work"] .branch-switch__marker')).toHaveText('*');
+    await views.getByRole('link', { name: /^Research/ }).focus();
+    await expect(command).toHaveText('git checkout research');
     await views.getByRole('link', { name: /^Research/ }).click();
 
     await expect(page).toHaveURL(/\/research\/?$/);

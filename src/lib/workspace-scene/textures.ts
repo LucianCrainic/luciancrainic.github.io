@@ -3,12 +3,8 @@
  * They are deliberately low resolution so they read as pixel art once upscaled.
  */
 import { createSeededRandom } from '../pixel-scene/random';
-import {
-  SCREEN_CODE_LINE_COUNT,
-  SCREEN_TEST_COUNT,
-  type ScreenFrame,
-  type WorkspaceTheme
-} from './timeline';
+import { type WorkspaceTheme } from './timeline';
+import { SCREEN_CODE_LINE_COUNT, SCREEN_TEST_COUNT, type ScreenFrame } from './screen';
 import { drawPixelText } from '../pixel-scene/pixel-font';
 
 export { drawPixelText };

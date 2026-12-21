@@ -19,22 +19,26 @@ import {
 } from '@/lib/workspace-scene/routines';
 import {
   PIXEL_TARGET_WIDTH,
-  SCREEN_CODE_LINE_COUNT,
-  SCREEN_TEST_COUNT,
-  SCREEN_TIMING,
   TRANSITION_TIMING,
+  getPixelResolution,
+  getTransitionFrame,
+  transitionDuration
+} from '@/lib/pixel-scene/motion';
+import {
   WORKSPACE_LOCATIONS,
   WORKSPACE_LOCATION_COPY,
   WORKSPACE_STILL_TIME,
-  getPixelResolution,
-  getScreenFrame,
-  getTransitionFrame,
   otherWorkspaceLocation,
   parseWorkspaceLocation,
-  runWorkspaceCommand,
-  screenLoopDuration,
-  transitionDuration
+  runWorkspaceCommand
 } from '@/lib/workspace-scene/timeline';
+import {
+  SCREEN_CODE_LINE_COUNT,
+  SCREEN_TEST_COUNT,
+  SCREEN_TIMING,
+  getScreenFrame,
+  screenLoopDuration
+} from '@/lib/workspace-scene/screen';
 
 describe('workspace scene locations', () => {
   it('parses only known locations', () => {

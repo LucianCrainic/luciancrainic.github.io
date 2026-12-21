@@ -5,7 +5,7 @@
  * Kept apart from `timeline.ts` because the tracks are built at module load; only the lazily
  * loaded renderer chunk imports this module, so none of it reaches the first paint.
  */
-import { clamp01, easeInOutSine } from './timeline';
+import { clamp01, easeInOutSine } from '../pixel-scene/motion';
 
 /* -------------------------------------------------------------------------------------------- */
 /* Tracks: keyframed movement for Lucian, the cats, and the furniture they use                  */

@@ -316,8 +316,11 @@ current view as a git-style branch chip (for example `work ▾`). It opens a sma
 listing of both views with their descriptions, and its command line previews
 `git checkout <view>` for the hovered or focused branch. The chip is a native `<details>`
 disclosure, so it works without JavaScript; the header script adds Escape, arrow-key,
-outside-click, and focus-out handling. It is hidden below 23rem, where the mobile menu's view
-cards take over. The footer lists both views, the command palette offers
+outside-click, and focus-out handling. Below 54rem, where the menu button replaces the
+desktop navigation, the chip is hidden and the mobile menu opens with the same `git branch`
+listing (current branch marked `*`, with the same checkout preview). The chip stays visible
+on small screens only when scripting is unavailable (`@media (scripting: enabled)`), because
+the mobile menu is a script-opened dialog. The footer lists both views, the command palette offers
 "Switch to … view" commands, and each view's home ends with a band linking to the other
 view.
 
@@ -1151,7 +1154,8 @@ The workspace scene is split so that nothing heavy reaches the first paint:
 ```text
 WorkspaceScene.astro           static shell, poster, location switch, lifecycle (initial JS)
 └─ lib/workspace-scene/
-   ├─ timeline.ts              pure: locations, terminal, transition, screen script, resolution
+   ├─ timeline.ts              pure: locations, copy, prompt, terminal (loaded with the shell)
+   ├─ screen.ts                pure, lazy: the monitor's writing, running, and passed loop
    ├─ routines.ts              pure, lazy: tracks for Lucian, the cats, and the chair; lab state
    ├─ textures.ts              2D canvas pixel textures: screens, lab instruments, windows, floors
    ├─ models.ts                three.js low-poly builders and poses: people, cats, desk, home, office
@@ -1222,6 +1226,7 @@ styles/pixel-scene.css         stage, poster, canvas, Starship prompt, tmux bar 
    ├─ pixel-scene/             shared lazy chunk with three.js (both renderers)
    │  ├─ kit.ts                SceneKit: cached flat materials, geometries, owned disposal
    │  ├─ pixel-font.ts         3×5 pixel font for readouts
+   │  ├─ motion.ts             easing, getTransitionFrame, getPixelResolution
    │  └─ random.ts             seeded generator for procedural props and textures
    └─ cluster-scene/
       ├─ timeline.ts           pure: levels, copy, terminal (loaded with the shell)
