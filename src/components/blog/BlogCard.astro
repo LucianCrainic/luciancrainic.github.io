@@ -57,7 +57,7 @@ const coverSrc = getBlogCoverSource(post.cover);
           aspectRatio="16 / 9"
           fallbackSrc="/images/artwork/blog-default.svg"
           objectFit="cover"
-          maxHeight="8.5rem"
+          maxHeight={featured ? '17rem' : '8.5rem'}
         />
       ) : (
         <BlogDefaultArtwork category={post.category} />
@@ -243,6 +243,60 @@ const coverSrc = getBlogCoverSource(post.cover);
 
   .blog-card[hidden] {
     display: none;
+  }
+
+  /*
+   * In a wide article grid (`container: blog-grid`), a featured card lays its artwork beside
+   * the text instead of above it.
+   */
+  @container blog-grid (min-width: 46rem) {
+    .blog-card--featured {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr auto;
+      column-gap: 1.5rem;
+      grid-template-areas:
+        'art meta'
+        'art body'
+        'art tags'
+        'art footer';
+    }
+
+    .blog-card--featured .blog-card__meta {
+      grid-area: meta;
+    }
+
+    .blog-card--featured .blog-card__art {
+      display: flex;
+      grid-area: art;
+      margin-top: 0;
+      align-items: center;
+    }
+
+    .blog-card--featured .blog-card__art > :global(*) {
+      width: 100%;
+    }
+
+    .blog-card--featured .blog-card__art :global(svg) {
+      max-height: 17rem;
+    }
+
+    .blog-card--featured .blog-card__body {
+      grid-area: body;
+    }
+
+    .blog-card--featured .blog-card__tags {
+      grid-area: tags;
+      align-self: start;
+    }
+
+    .blog-card--featured .blog-card__footer {
+      grid-area: footer;
+    }
+
+    .blog-card--featured .blog-card__title {
+      font-size: clamp(1.45rem, 2.6vw, 1.95rem);
+    }
   }
 
   @media (max-width: 26rem) {

@@ -1,12 +1,11 @@
 ---
-import { ArrowDown, ArrowRight, Camera, Cpu, Gauge, Mountain, Radar } from '@lucide/astro';
+import { ArrowDown, ArrowRight, Cpu } from '@lucide/astro';
 import BlogCard from '@/components/blog/BlogCard.astro';
 import SectionHeading from '@/components/common/SectionHeading.astro';
 import ViewCrosslink from '@/components/common/ViewCrosslink.astro';
-import ComputeTopology from '@/components/illustrations/ComputeTopology.astro';
 import EducationTimeline from '@/components/profile/EducationTimeline.astro';
-import HighlightGrid from '@/components/profile/HighlightGrid.astro';
-import ProjectCard from '@/components/projects/ProjectCard.astro';
+import ClusterScene from '@/components/research/ClusterScene.astro';
+import ThesisDossier from '@/components/research/ThesisDossier.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getBlogPosts } from '@/lib/blog';
 import { loadSiteConfig } from '@/lib/config';
@@ -15,17 +14,22 @@ import { getSiteView } from '@/lib/views';
 
 const config = loadSiteConfig();
 const researchRepositories = getViewRepositories(config, 'research');
-const featuredRepositories = researchRepositories
-  .filter((repository) => repository.featured)
-  .slice(0, 6);
-const thesisRepository = researchRepositories.find(
-  (repository) => repository.fullName === 'LucianCrainic/MSc-Thesis'
-);
 const currentEducation = config.education.find((item) => item.current);
 const academicTools = config.skills
   .filter((group) => group.context === 'academic')
   .flatMap((group) => group.items);
-const researchHighlights = config.highlights.filter((highlight) => highlight.view === 'research');
+/* Theses lead the selected work: master first, each matched to its synchronized repository. */
+const theses = [...config.education]
+  .sort((a, b) => (a.level === b.level ? 0 : a.level === 'master' ? -1 : 1))
+  .map((entry) => ({
+    entry,
+    repository: researchRepositories.find(
+      (repository) =>
+        Boolean(entry.thesis.repository) &&
+        repository.githubUrl.toLowerCase() === entry.thesis.repository.toLowerCase()
+    ),
+    visual: entry.level === 'master' ? ('memory' as const) : ('skeleton' as const)
+  }));
 const posts = await getBlogPosts({ includeDrafts: false });
 const latestPosts = posts.slice(0, 3);
 const workView = getSiteView(config.views, 'work');
@@ -43,13 +47,22 @@ const researchStructuredData = {
       '@type': 'CollegeOrUniversity',
       name
     }))
-  }
+  },
+  hasPart: theses
+    .filter(({ entry }) => entry.thesis.title)
+    .map(({ entry }) => ({
+      '@type': 'Thesis',
+      name: entry.thesis.title,
+      inSupportOf: entry.degree,
+      sourceOrganization: { '@type': 'CollegeOrUniversity', name: entry.institution },
+      ...(entry.thesis.repository ? { url: entry.thesis.repository } : {})
+    }))
 };
 ---
 
 <BaseLayout
   title="Research"
-  description="University studies, High Performance Computing research, side projects, and writing by Lucian Dorin Crainic."
+  description="University studies, MSc and BSc theses, High Performance Computing research, and writing by Lucian Dorin Crainic."
   structuredData={researchStructuredData}
 >
   <section class="research-hero" aria-labelledby="research-title">
@@ -68,20 +81,12 @@ const researchStructuredData = {
             See current research
             <ArrowDown aria-hidden="true" size={16} stroke-width={1.8} />
           </a>
-          <a class="button button--secondary" href="#education">Education</a>
+          <a class="button button--secondary" href="#research-projects">Read the theses</a>
         </div>
       </div>
 
       <div class="research-visual">
-        <ComputeTopology
-          decorative={false}
-          description="Abstract CPU tiles exchange LLM workload data with adjacent High-Bandwidth Memory stacks for correctness, latency, throughput, and memory-bandwidth analysis."
-        />
-        <div class="research-visual__legend">
-          <span><Cpu aria-hidden="true" size={14} /> CPU compute</span>
-          <span><Radar aria-hidden="true" size={14} /> Slurm workload flow</span>
-          <span><Gauge aria-hidden="true" size={14} /> Performance evidence</span>
-        </div>
+        <ClusterScene />
       </div>
     </div>
   </section>
@@ -103,30 +108,11 @@ const researchStructuredData = {
           reproducible Slurm workloads, benchmarking, and memory-bandwidth analysis.
         </p>
 
-        <dl class="ledger">
-          <div>
-            <dt>Program</dt>
-            <dd>Computer Science MSc</dd>
-          </div>
-          <div>
-            <dt>Method</dt>
-            <dd>Slurm workloads · CPU inference · HBM</dd>
-          </div>
-          <div>
-            <dt>Evidence</dt>
-            <dd>Correctness · Latency · Throughput · Memory bandwidth</dd>
-          </div>
-        </dl>
-
         <div class="cluster research-actions">
-          {
-            thesisRepository && (
-              <a class="button" href={thesisRepository.githubUrl} target="_blank" rel="noreferrer">
-                Open MSc thesis repository
-                <ArrowRight aria-hidden="true" size={16} />
-              </a>
-            )
-          }
+          <a class="text-link" href="#research-projects">
+            Read the MSc thesis dossier
+            <ArrowDown aria-hidden="true" size={16} />
+          </a>
           <a class="text-link" href="/blog?tag=hpc">
             Read research notes
             <ArrowRight aria-hidden="true" size={16} />
@@ -134,22 +120,38 @@ const researchStructuredData = {
         </div>
       </div>
 
-      <article class="thesis-card surface">
-        <div class="thesis-card__topline">
-          <Cpu aria-hidden="true" size={22} />
-          <span>MSc thesis</span>
+      {/* The research method, written as the batch script that would run it. */}
+      <article class="job-card" aria-labelledby="job-card-title">
+        <header class="job-card__bar">
+          <Cpu aria-hidden="true" size={15} />
+          <h3 id="job-card-title">{config.profile.thesis_focus}</h3>
+        </header>
+        <div class="job-card__script">
+          <p class="job-card__shebang mono" aria-hidden="true">#!/bin/bash</p>
+          <dl class="job-card__ledger">
+            <div>
+              <dt>Program</dt>
+              <dd>Computer Science MSc</dd>
+            </div>
+            <div>
+              <dt>Method</dt>
+              <dd>Slurm workloads · CPU inference · HBM</dd>
+            </div>
+            <div>
+              <dt>Evidence</dt>
+              <dd>Correctness · Latency · Throughput · Memory bandwidth</dd>
+            </div>
+          </dl>
+          {
+            academicTools.length > 0 && (
+              <ul class="job-card__tools" aria-label="Current HPC and thesis tools">
+                {academicTools.map((tool) => (
+                  <li>{tool}</li>
+                ))}
+              </ul>
+            )
+          }
         </div>
-        <h3>{config.profile.thesis_focus}</h3>
-        <p>{config.profile.research_summary}</p>
-        {
-          academicTools.length > 0 && (
-            <ul class="thesis-card__tools" aria-label="Current HPC and thesis tools">
-              {academicTools.map((tool) => (
-                <li>{tool}</li>
-              ))}
-            </ul>
-          )
-        }
       </article>
     </div>
   </section>
@@ -170,55 +172,40 @@ const researchStructuredData = {
     </div>
   </section>
 
-  <section class="section" id="research-projects" aria-label="Selected research work">
+  <section class="section" id="research-projects" aria-labelledby="research-projects-title">
     <div class="shell">
-      <SectionHeading
-        eyebrow="Selected Research Work"
-        title="Theses, coursework, and experiments."
-        description="University and research repositories across High Performance Computing, machine learning, and networked systems. Repository metadata comes from synchronized GitHub data."
-        linkHref="/research/projects"
-        linkLabel="View all research projects"
-      />
-      <div class="research-project-grid">
+      <div class="section-heading">
+        <div class="section-heading__copy">
+          <p class="eyebrow">Selected Research Work</p>
+          <h2 class="section-title" id="research-projects-title">Two theses, one thread.</h2>
+          <p class="section-heading__description">
+            From classifying human movement in Kinect skeleton data to measuring LLM inference on
+            High-Bandwidth Memory CPUs: the two theses behind my degrees at Sapienza.
+          </p>
+        </div>
+      </div>
+      <div class="thesis-grid">
         {
-          featuredRepositories.length > 0 ? (
-            featuredRepositories.map((repository) => (
-              <ProjectCard repository={repository} featuredLayout />
-            ))
-          ) : (
-            <div class="empty-state">
-              <h3>Research project data is being prepared.</h3>
-              <p>Featured repositories will appear after synchronization.</p>
-            </div>
-          )
+          theses.map(({ entry, repository, visual }) => (
+            <ThesisDossier entry={entry} repository={repository} visual={visual} />
+          ))
         }
       </div>
+      <a class="research-projects-link" href="/research/projects">
+        <span>
+          <strong>View all research projects</strong>
+          <small>
+            {
+              `Coursework, experiments, and side projects from ${researchRepositories.length} synchronized repositories.`
+            }
+          </small>
+        </span>
+        <ArrowRight aria-hidden="true" size={18} />
+      </a>
     </div>
   </section>
 
-  {
-    researchHighlights.length > 0 && (
-      <section class="highlights-section section" aria-labelledby="highlights-title">
-        <div class="shell split-heading">
-          <div>
-            <p class="eyebrow">Side projects</p>
-            <h2 class="section-title" id="highlights-title">
-              Built to learn, kept because they work.
-            </h2>
-          </div>
-          <p>
-            Selected projects from the CV, with live repository metadata available on the research
-            projects page.
-          </p>
-        </div>
-        <div class="shell">
-          <HighlightGrid highlights={researchHighlights} />
-        </div>
-      </section>
-    )
-  }
-
-  <section class="section" id="latest-notes" aria-label="Latest notes">
+  <section class="section latest-notes" id="latest-notes" aria-label="Latest notes">
     <div class="shell">
       <SectionHeading
         eyebrow="Latest Notes"
@@ -250,38 +237,6 @@ const researchStructuredData = {
     </div>
   </section>
 
-  <section class="interests-section section--compact" aria-labelledby="interests-title">
-    <div class="shell interests-grid">
-      <div>
-        <p class="eyebrow">Interests</p>
-        <h2 class="section-title" id="interests-title">Away from the terminal.</h2>
-        <p>
-          Running, riding, and photography offer a useful counterpoint to systems work and research.
-        </p>
-      </div>
-      <article class="interests-card">
-        <div class="interests-card__heading">
-          <Mountain aria-hidden="true" size={20} />
-          <h3>Personal interests</h3>
-        </div>
-        <ul class="interest-list">
-          {
-            config.interests.map((interest) => (
-              <li>
-                {interest.includes('photography') ? (
-                  <Camera aria-hidden="true" size={14} />
-                ) : (
-                  <span aria-hidden="true" />
-                )}
-                {interest}
-              </li>
-            ))
-          }
-        </ul>
-      </article>
-    </div>
-  </section>
-
   <ViewCrosslink
     target={workView}
     eyebrow="Professional work"
@@ -302,47 +257,9 @@ const researchStructuredData = {
     gap: clamp(2rem, 4.5vw, 4.5rem);
   }
 
-  .research-hero__copy {
-    min-width: 0;
-  }
-
+  .research-hero__copy,
   .research-visual {
     min-width: 0;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--page);
-  }
-
-  .research-visual :global(svg) {
-    border-bottom: 1px solid var(--border);
-  }
-
-  .research-visual__legend {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .research-visual__legend span {
-    display: inline-flex;
-    min-height: 3.2rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.38rem;
-    padding: 0.55rem;
-    border-right: 1px solid var(--border);
-    color: var(--text-faint);
-    font-size: 0.64rem;
-    text-align: center;
-  }
-
-  .research-visual__legend span:last-child {
-    border-right: 0;
-  }
-
-  .research-visual__legend :global(svg) {
-    flex: none;
-    color: var(--accent-text);
   }
 
   .current-research {
@@ -352,7 +269,7 @@ const researchStructuredData = {
 
   .current-research__grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(18rem, 0.9fr);
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 0.95fr);
     align-items: center;
     gap: clamp(2.25rem, 7vw, 6rem);
   }
@@ -368,135 +285,163 @@ const researchStructuredData = {
     margin-top: 1.5rem;
   }
 
-  .thesis-card {
-    padding: clamp(1.2rem, 4vw, 2rem);
-    background:
-      linear-gradient(var(--border) 1px, transparent 1px),
-      linear-gradient(90deg, var(--border) 1px, transparent 1px), var(--page);
-    background-size: 2rem 2rem;
+  /* A batch-script card: the ledger reads as #SBATCH directives on a terminal surface. */
+  .job-card {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--page);
+    box-shadow: var(--shadow-sm);
   }
 
-  .thesis-card__topline {
+  .job-card__bar {
     display: flex;
     align-items: center;
     gap: 0.55rem;
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--page-soft);
     color: var(--accent-text);
   }
 
-  .thesis-card__topline span {
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .thesis-card h3 {
-    max-width: 35rem;
-    margin: 1.25rem 0 0.6rem;
-    font-size: clamp(1.15rem, 3vw, 1.5rem);
+  .job-card__bar h3 {
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+    font-size: 0.82rem;
     line-height: 1.35;
   }
 
-  .thesis-card p {
-    margin: 0;
-    color: var(--text-soft);
-    font-size: 0.86rem;
-    line-height: 1.65;
+  .job-card__script {
+    padding: 1rem 1.1rem 1.2rem;
+    font-family: var(--font-mono);
   }
 
-  .thesis-card__tools {
+  .job-card__shebang {
+    margin: 0 0 0.6rem;
+    color: var(--text-faint);
+    font-size: 0.7rem;
+  }
+
+  /* One grid for every row, so the #SBATCH labels share a column width. */
+  .job-card__ledger {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.55rem 0.9rem;
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  .job-card__ledger > div {
+    display: contents;
+  }
+
+  .job-card__ledger dt {
+    color: var(--term-violet);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .job-card__ledger dt::before {
+    color: var(--text-faint);
+    font-weight: 400;
+    content: '#SBATCH ';
+  }
+
+  .job-card__ledger dd {
+    margin: 0;
+    color: var(--text-soft);
+  }
+
+  .job-card__tools {
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
-    padding: 0;
-    margin: 1.2rem 0 0;
+    padding: 0.9rem 0 0;
+    margin: 0.9rem 0 0;
+    border-top: 1px dashed var(--border);
     list-style: none;
   }
 
-  .thesis-card__tools li {
+  .job-card__tools li {
     padding: 0.25rem 0.45rem;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--surface);
     color: var(--text-soft);
-    font-family: var(--font-mono);
     font-size: 0.58rem;
   }
 
-  .education-section,
-  .highlights-section {
+  .education-section {
     border-bottom: 1px solid var(--border);
     background: var(--page-soft);
   }
 
-  .research-project-grid {
+  .thesis-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: stretch;
     gap: 1rem;
+  }
+
+  .research-projects-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1rem;
+    padding: 1rem 1.2rem;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--text);
+    text-decoration: none;
+    transition:
+      border-color var(--duration),
+      background-color var(--duration);
+  }
+
+  .research-projects-link:hover,
+  .research-projects-link:focus-visible {
+    border-style: solid;
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+
+  .research-projects-link span {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .research-projects-link strong {
+    font-size: 0.92rem;
+  }
+
+  .research-projects-link small {
+    color: var(--text-faint);
+    font-size: 0.72rem;
+  }
+
+  .research-projects-link :global(svg) {
+    flex: none;
+    color: var(--accent-text);
+    transition: transform var(--duration);
+  }
+
+  .research-projects-link:hover :global(svg) {
+    transform: translateX(3px);
+  }
+
+  .latest-notes {
+    border-top: 1px solid var(--border);
   }
 
   .research-blog-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
     gap: 1rem;
-  }
-
-  .interests-section {
-    border-top: 1px solid var(--border);
-  }
-
-  .interests-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 0.8fr);
-    align-items: start;
-    gap: clamp(1.5rem, 6vw, 5rem);
-  }
-
-  .interests-grid > div > p:last-child {
-    max-width: 38rem;
-    color: var(--text-soft);
-    line-height: 1.65;
-  }
-
-  .interests-card {
-    padding: 1.2rem;
-    border-left: 1px solid var(--border);
-  }
-
-  .interests-card__heading {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    color: var(--accent-text);
-  }
-
-  .interests-card h3 {
-    margin: 0;
-    color: var(--text);
-    font-size: 0.9rem;
-  }
-
-  .interest-list {
-    display: grid;
-    gap: 0.55rem;
-    padding: 0;
-    margin: 1.2rem 0 0;
-    list-style: none;
-  }
-
-  .interest-list li {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    color: var(--text-soft);
-    font-size: 0.74rem;
-  }
-
-  .interest-list li > span {
-    width: 0.35rem;
-    height: 0.35rem;
-    border-radius: 50%;
-    background: var(--border-strong);
+    container: blog-grid / inline-size;
   }
 
   @media (max-width: 68rem) {
@@ -520,47 +465,27 @@ const researchStructuredData = {
     }
   }
 
-  @media (max-width: 47.99rem) {
-    .research-hero {
-      padding-top: 2.3rem;
-    }
-
-    .interests-grid {
+  @media (max-width: 52rem) {
+    .thesis-grid {
       grid-template-columns: 1fr;
-    }
-
-    .interests-card {
-      padding-inline: 0;
-      border-top: 1px solid var(--border);
-      border-left: 0;
     }
   }
 
-  @media (max-width: 40rem) {
-    .research-project-grid {
-      grid-template-columns: 1fr;
+  @media (max-width: 30rem) {
+    .job-card__ledger {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0.1rem;
     }
 
-    .research-visual__legend {
-      grid-template-columns: 1fr;
-    }
-
-    .research-visual__legend span {
-      min-height: 2.75rem;
-      justify-content: start;
-      border-right: 0;
-      border-bottom: 1px solid var(--border);
-      padding-inline: 0.85rem;
-    }
-
-    .research-visual__legend span:last-child {
-      border-bottom: 0;
+    .job-card__ledger dd {
+      margin-bottom: 0.45rem;
     }
   }
 
-  @media (min-width: 40.01rem) and (max-width: 64rem) {
-    .research-project-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (prefers-reduced-motion: reduce) {
+    .research-projects-link,
+    .research-projects-link :global(svg) {
+      transition: none;
     }
   }
 </style>

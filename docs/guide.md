@@ -17,7 +17,7 @@ The project keeps authored content, external data, and presentation separate:
   categories, CV source, social links, media, and theme preferences.
 - The site is split into two views. **Work** (the default, at `/`) presents professional
   software testing and engineering; **Research** (at `/research`) collects university work,
-  HPC research, side projects, and the blog. Views are ordinary static routes; see
+  the MSc and BSc theses, HPC research, side projects, and the blog. Views are ordinary static routes; see
   [Work and research views](#work-and-research-views).
 - `src/config/schema.ts` and `src/lib/config/` validate the complete YAML document with Zod.
   Invalid configuration stops validation and the production build with a useful error.
@@ -76,7 +76,7 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 ├── public/
 │   ├── cv/                        # Build-time CV output
 │   ├── images/
-│   │   ├── artwork/               # Branded artwork, workspace posters, social preview
+│   │   ├── artwork/               # Branded artwork, scene posters, social preview
 │   │   ├── placeholders/          # Profile load-failure fallback
 │   │   ├── profile/               # Optimized public profile photograph
 │   │   ├── projects/
@@ -93,7 +93,7 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 │   ├── check-performance-budget.ts
 │   ├── generate-icons.ts
 │   ├── generate-readme.ts
-│   ├── generate-workspace-posters.ts
+│   ├── generate-scene-posters.ts
 │   ├── sync-cv.ts
 │   ├── sync-github.ts
 │   └── validate-content.ts
@@ -104,8 +104,9 @@ blogs repository ──> pinned submodule ──> content validation ──> art
 │   │   ├── home/                  # Homepage workspace scene shell
 │   │   ├── illustrations/         # Theme-aware inline SVG system
 │   │   ├── interactions/          # Command palette
-│   │   ├── profile/               # Education, skills, and highlight blocks
-│   │   └── projects/              # Project cards and the Yazi-style repository explorer
+│   │   ├── profile/               # Education and skills blocks
+│   │   ├── projects/              # Project cards and the Yazi-style repository explorer
+│   │   └── research/              # Research home cluster scene and thesis dossiers
 │   ├── config/
 │   ├── content.config.ts
 │   ├── generated/
@@ -180,27 +181,27 @@ git submodule update --init --recursive
 
 ## Commands
 
-| Command                           | Purpose                                                                |
-| --------------------------------- | ---------------------------------------------------------------------- |
-| `pnpm dev`                        | Start the Astro development server                                     |
-| `pnpm build`                      | Synchronize external data, validate content, and build the static site |
-| `pnpm build:site`                 | Build Astro without repeating synchronization or validation            |
-| `pnpm preview`                    | Preview the generated `dist/` directory                                |
-| `pnpm sync`                       | Run the GitHub repository and CV synchronization scripts               |
-| `pnpm sync:github`                | Refresh normalized GitHub repository data                              |
-| `pnpm sync:cv`                    | Refresh the configured CV PDF                                          |
-| `pnpm validate`                   | Validate site configuration, blog content, and generated inputs        |
-| `pnpm check:budgets`              | Check built JavaScript, CSS, and HTML against performance budgets      |
-| `pnpm generate:workspace-posters` | Recapture the workspace scene's static posters                         |
-| `pnpm generate:readme`            | Regenerate the README banners and stack badges                         |
-| `pnpm format`                     | Format supported files                                                 |
-| `pnpm format:check`               | Check formatting without changing files                                |
-| `pnpm lint`                       | Run ESLint                                                             |
-| `pnpm typecheck`                  | Run Astro and TypeScript checks                                        |
-| `pnpm test`                       | Run the Vitest unit suite once                                         |
-| `pnpm test:watch`                 | Run Vitest in watch mode                                               |
-| `pnpm test:e2e`                   | Run Playwright at desktop and mobile viewports                         |
-| `pnpm test:e2e:ui`                | Open the Playwright test UI                                            |
+| Command                       | Purpose                                                                |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `pnpm dev`                    | Start the Astro development server                                     |
+| `pnpm build`                  | Synchronize external data, validate content, and build the static site |
+| `pnpm build:site`             | Build Astro without repeating synchronization or validation            |
+| `pnpm preview`                | Preview the generated `dist/` directory                                |
+| `pnpm sync`                   | Run the GitHub repository and CV synchronization scripts               |
+| `pnpm sync:github`            | Refresh normalized GitHub repository data                              |
+| `pnpm sync:cv`                | Refresh the configured CV PDF                                          |
+| `pnpm validate`               | Validate site configuration, blog content, and generated inputs        |
+| `pnpm check:budgets`          | Check built JavaScript, CSS, and HTML against performance budgets      |
+| `pnpm generate:scene-posters` | Recapture the workspace and cluster scenes' static posters             |
+| `pnpm generate:readme`        | Regenerate the README banners and stack badges                         |
+| `pnpm format`                 | Format supported files                                                 |
+| `pnpm format:check`           | Check formatting without changing files                                |
+| `pnpm lint`                   | Run ESLint                                                             |
+| `pnpm typecheck`              | Run Astro and TypeScript checks                                        |
+| `pnpm test`                   | Run the Vitest unit suite once                                         |
+| `pnpm test:watch`             | Run Vitest in watch mode                                               |
+| `pnpm test:e2e`               | Run Playwright at desktop and mobile viewports                         |
+| `pnpm test:e2e:ui`            | Open the Playwright test UI                                            |
 
 Pass `--content-dir` when validating another checkout of the blogs repository directly:
 
@@ -228,8 +229,11 @@ Tests use fixtures and local generated data; they do not depend on the live GitH
 limits are deliberately conservative for a content-heavy static portfolio:
 
 - Initial client JavaScript: 40 KB
-- Deferred 3D workspace scene JavaScript (`workspace-scene-renderer.*.js`, mostly three.js):
-  600 KB uncompressed, roughly 140 KB gzipped
+- Deferred 3D scene JavaScript (`workspace-scene-renderer.*.js`,
+  `cluster-scene-renderer.*.js`, and the `pixel-scene.*.js` chunk they share): 600 KB
+  uncompressed, roughly 140 KB gzipped. `manualChunks` in `astro.config.mjs` names that shared
+  chunk: it holds three.js and `src/lib/pixel-scene/`, so keep browser code that runs before
+  a renderer loads out of that folder (shared shell helpers live in `src/lib/scene-shell.ts`).
 - Total emitted CSS: 176 KB (the Work home's demo, fetch, and git-graph sections, and About's
   career, toolbox, tools, and research-bridge sections)
 - Largest generated HTML document: 180 KB
@@ -238,8 +242,11 @@ limits are deliberately conservative for a content-heavy static portfolio:
 Run `pnpm check:budgets` after a build when adding a client-side dependency or a large
 configuration-driven dataset. Only chunks listed in `DEFERRED_CHUNK_PREFIXES` in
 `scripts/check-performance-budget.ts` are excluded from the initial budget; add a prefix there
-only for code that is imported dynamically after the page is interactive. Font, CV, and authored media files are tracked separately
-because their sizes depend on the configured content.
+only for code that is imported dynamically after the page is interactive. The initial budget
+totals every non-deferred chunk on the site, so renderer-only helpers belong in the deferred
+modules rather than in a scene's timeline, which its shell loads up front. Font, CV, and
+authored media files are tracked separately because their sizes depend on the configured
+content.
 
 ## Environment variables
 
@@ -299,10 +306,10 @@ to publish.
 
 The site has two views. Each owns a home page and its own primary navigation:
 
-| View     | Home        | Pages                                        | Content                                                             |
-| -------- | ----------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| Work     | `/`         | `/`, `/about`, `/projects`, `/cv`            | Current role, career path, tools built, CV skills, CV               |
-| Research | `/research` | `/research`, `/research/projects`, `/blog/*` | Current research, education, research projects, side projects, blog |
+| View     | Home        | Pages                                        | Content                                                      |
+| -------- | ----------- | -------------------------------------------- | ------------------------------------------------------------ |
+| Work     | `/`         | `/`, `/about`, `/projects`, `/cv`            | Current role, career path, tools built, CV skills, CV        |
+| Research | `/research` | `/research`, `/research/projects`, `/blog/*` | Current research, education, theses, research projects, blog |
 
 Work is the default view, so the site opens on it. Next to the wordmark, the header shows the
 current view as a git-style branch chip (for example `work ▾`). It opens a small `git branch`
@@ -454,13 +461,38 @@ with their brand colour, lifted toward the text colour in the dark theme; near-b
 follow the text colour. The hero intro marks each technology of the current role inline. To
 add a mark, copy its path and hex from the Simple Icons package and add its aliases.
 
-**Assign profile content.** Each `highlights` entry needs `view: work` or `view: research`.
-Skill groups with `context: cv` appear on About, and `context: academic` groups appear in
-Research's current-research card. Education and the research copy
-(`profile.research_headline`, `profile.research_intro`) appear on the Research home;
-`profile.research_summary` also introduces About's research bridge. Languages and interests
-appear on About and Research. `profile.homepage_headline` and `profile.homepage_intro` stay
-professional.
+**Assign profile content.** Each `highlights` entry needs `view: work` or `view: research`;
+the pages currently render only `work` highlights (on the Work home and About), while
+`research` highlights stay in the configuration for the CV and future use. Skill groups with
+`context: cv` appear on About, and `context: academic` groups appear in the Research home's
+`#SBATCH` job card. Education and the research copy (`profile.research_headline`,
+`profile.research_intro`) appear on the Research home; `profile.research_summary`
+introduces About's research bridge. Languages and interests appear on About only.
+`profile.homepage_headline` and `profile.homepage_intro` stay professional.
+
+**Theses.** Each `education` entry's `thesis` feeds the education timeline and a thesis
+dossier in the Research home's "Selected Research Work" section, master first. Besides
+`title`, `area`, and `repository`, a thesis takes an optional `summary` (one or two
+sentences; the synchronized repository description is the fallback) and up to six
+`keywords`. A dossier whose `repository` matches a synchronized research repository also
+shows that repository's language, license, and stars:
+
+```yaml
+education:
+  - id: computer-science-msc
+    thesis:
+      title: LLM Inference on CPUs with High-Bandwidth Memory
+      area: High Performance Computing
+      repository: https://github.com/LucianCrainic/MSc-Thesis
+      summary: >
+        Benchmarks LLM inference workloads across GPU systems and CPUs with …
+      keywords:
+        - LLM inference
+        - High-Bandwidth Memory
+```
+
+The section ends with a link to `/research/projects`, which lists every research
+repository.
 
 ### About page
 
@@ -749,6 +781,16 @@ The initial categories are `work`, `personal`, and `passion`. Their public label
 descriptions live under `blog.categories` in `site.yml`. Frontmatter must use one of the
 validated IDs.
 
+On `/blog`, each category is a tile with its article count. Tiles with articles link to
+`/blog?category=<id>`; with JavaScript, a click sets the filter in place, marks the tile with
+`aria-current`, and a second click clears it. Empty categories render as dimmed, unlinked
+tiles. Articles share one multi-row, multi-column grid (`.blog-grid`, a `blog-grid`
+container): the first `featured: true` post leads and, once the grid is at least 46rem wide,
+spans two columns with its artwork beside the text. The grid ends with a "More notes are on
+the way" tile that links the RSS feed and the six most used tags, which filter the same way.
+The Research home's "Latest notes" grid is also a `blog-grid` container, so a featured note
+gets the wide layout there too.
+
 Tags are lowercase URL-safe values such as `test-automation`, `hpc`, or `llm-inference`.
 Use one to twelve unique tags. Tags do not need a separate registry.
 
@@ -944,14 +986,34 @@ between the home room (with the two cats) and the office in three ways:
 `?workspace=office` deep-links to the office. Four static posters,
 `workspace-{home,office}-{light,dark}.webp` in `public/images/artwork/`, are captured from
 the real renderer, and `media.hero` points at the light home poster for non-interactive
-contexts. The CPU/HBM research story, with its `ComputeTopology` illustration, now opens the
-Research home at `/research`; the Work home ends with a band that links to it.
+contexts. The Work home ends with a band that links to the Research home.
 
-After changing a model, palette, camera, or still pose, regenerate the posters (the script
-reuses a running `pnpm dev` server or starts one):
+The Research home's hero uses `src/components/research/ClusterScene.astro`, a sibling
+pixel-art scene that zooms through three levels of an HPC system: the machine room
+(`cluster`), the inside of one compute node (`node`), and one CPU package (`package`). It
+shares the poster, prompt, and tmux chrome in `src/styles/pixel-scene.css` with the
+workspace scene, and is driven the same three ways:
+
+- the tmux windows `[1] cluster`, `[2] node`, `[3] package`, with the same Ctrl+B bindings
+  (`1`–`3`, `n`/`p` to step, `l` for the last window);
+- the Starship prompt, which shows `lucian@login01` or `lucian@node07`, the level's path
+  (`~/cluster`, `~/cluster/node07`, `~/cluster/node07/socket0`), the `research` branch, and
+  the `llm-bench` virtualenv. `runClusterCommand` in `src/lib/cluster-scene/timeline.ts`
+  resolves `cd` relative to the current level (`cd node07`, `cd node07/socket0`, `cd ..`,
+  `cd ../..`, `cd ~`, `cd -`) and also understands `ssh node07`, `ssh login01`, `ls`,
+  `pwd`, `hostname`, `sinfo`, `squeue`, `lstopo`, `help`, and `clear`;
+- a horizontal drag, swipe, or trackpad scroll: right to left goes one level deeper,
+  wrapping from the package back to the room.
+
+`?cluster=node` and `?cluster=package` deep-link to a level. Six posters,
+`cluster-{cluster,node,package}-{light,dark}.webp`, are captured from the real renderer.
+
+After changing a model, palette, camera, or still pose of either scene, regenerate the
+posters (the script reuses a running `pnpm dev` server or starts one). Pass `workspace` or
+`cluster` to capture only one scene:
 
 ```bash
-pnpm generate:workspace-posters
+pnpm generate:scene-posters
 ```
 
 ### Social preview
@@ -1116,7 +1178,58 @@ WorkspaceScene.astro           static shell, poster, location switch, lifecycle 
   skyline windows, and a stronger monitor glow. A `MutationObserver` on `data-theme` and the
   colour-scheme media query keep the scene in sync with the site theme.
 
-`ComputeTopology` remains the dedicated CPU/HBM visualization in the Research home's hero.
+### Research visualization architecture
+
+The Research home's cluster scene follows the same split and lifecycle as the workspace
+scene, and reuses its shared, three.js-free pieces:
+
+```text
+ClusterScene.astro             static shell, poster, level switch, terminal, lifecycle
+styles/pixel-scene.css         stage, poster, canvas, Starship prompt, tmux bar (both scenes)
+└─ lib/
+   ├─ scene-shell.ts           theme, WebGL2 check, swipe and wheel gestures (both shells)
+   ├─ pixel-scene/             shared lazy chunk with three.js (both renderers)
+   │  ├─ kit.ts                SceneKit: cached flat materials, geometries, owned disposal
+   │  ├─ pixel-font.ts         3×5 pixel font for readouts
+   │  └─ random.ts             seeded generator for procedural props and textures
+   └─ cluster-scene/
+      ├─ timeline.ts           pure: levels, copy, terminal (loaded with the shell)
+      ├─ descriptions.ts       accessible level descriptions, rendered into the HTML
+      ├─ schedule.ts           pure: Slurm schedule, packet paths (renderer only)
+      ├─ textures.ts           2D canvas textures: rack fronts, wall board, PCB, die, readout
+      ├─ models.ts             three.js builders for the three levels and packet fields
+      └─ cluster-scene-renderer.ts  camera presets, lights, loop, transitions (lazy chunk)
+```
+
+- **Levels.** Each level owns its floor (swapped at the transition's peak) and a list of
+  props (animated in build order by the workspace's `getTransitionFrame`). Each level also
+  has its own camera preset; the camera cuts at the most pixelated moment of a transition.
+  - **Cluster:** four CPU racks and a storage rack along the back wall, two GPU racks along
+    the left, an overhead cable tray, a cooling unit, a wall status board, and Lucian typing
+    at a crash cart whose monitor shows the queue. `CLUSTER_JOBS` is a deterministic 30 s
+    Slurm schedule; `getNodeAllocation` colours each node's light on the rack fronts by job,
+    and the status board counts allocated nodes. Packets travel the tray both ways.
+  - **Node:** a motherboard with two CPU sockets (four HBM stacks on each package) between
+    banks of DDR5 modules, four GPUs ringed by six HBM stacks and joined by a link bridge, an
+    InfiniBand adapter, and five spinning front fans. Packets show the memory story: short,
+    fast, busy HBM paths against long, slow DDR5 paths, plus PCIe, GPU-link, and network
+    traffic.
+  - **Package:** a compute die tiled with sixteen cores on a silicon interposer between four
+    HBM stacks of eight DRAM layers. A read wave climbs each stack, cores glow as they work,
+    eight wide lanes per stack feed the die, a single slow lane arrives from two
+    off-package DDR5 modules, and a readout compares the two bandwidths qualitatively
+    (`BANDWIDTH_BARS`; not measured values).
+- **Packets.** `createPacketField` groups lanes by colour into one `InstancedMesh` each, so a
+  level costs a handful of draw calls however many packets it shows. `pointOnPath`
+  interpolates by arc length.
+- **Theme.** Light mode is a lit machine room; dark mode dims the room so rack lights,
+  screens, packets, and coloured practical lights glow.
+- **Still frame.** `CLUSTER_STILL_TIME` (9 s) is the pose for posters, reduced motion, and
+  the first paint; the thesis benchmark job is running at that moment.
+
+The thesis dossiers below the hero carry two small decorative SVG diagrams (the memory
+hierarchy for the MSc thesis, a tracked skeleton for the BSc thesis). They animate only
+while their dossier is hovered or focused, and not at all with reduced motion.
 
 Illustrations use shared theme tokens, unique SVG IDs, semantic titles/descriptions when
 informative, and `aria-hidden` when decorative. To add one, create a typed Astro component
@@ -1128,8 +1241,11 @@ and responsive coverage as relevant.
 
 Motion communicates state rather than decorating every element:
 
-- The homepage workspace scene animates only while it intersects the viewport and the tab is
-  visible; its `requestAnimationFrame` loop stops otherwise and is disposed on navigation.
+- The Work home's workspace scene and the Research home's cluster scene animate only while
+  they intersect the viewport and the tab is visible; their `requestAnimationFrame` loops stop
+  otherwise and are disposed on navigation. Reduced motion freezes both on their still frame.
+- The blog index's "more notes" tile has a blinking terminal cursor, removed with reduced
+  motion; the thesis dossier diagrams animate only on hover or focus.
 - A one-pixel progress line beneath the sticky homepage navigation follows native page
   scrolling through a passive, requestAnimationFrame-throttled update.
 - The Simulate log and Automate pipeline play once when they scroll into view and replay from
@@ -1138,10 +1254,10 @@ Motion communicates state rather than decorating every element:
 - Project cards expose a compact verification trace; blog cards move from note to published.
 - Article pages show reading progress using a requestAnimationFrame-gated scroll update.
 
-Scripts avoid unbounded animation loops and layout-property animation; the workspace scene's
-render loop is the one continuous animation and is gated on visibility as described above.
-`prefers-reduced-motion: reduce` stops that loop, renders one deterministic still frame (the
-same pose as the posters, with the test suite passed), and makes location changes instant
+Scripts avoid unbounded animation loops and layout-property animation; the two scenes' render
+loops are the only continuous animations and are gated on visibility as described above.
+`prefers-reduced-motion: reduce` stops those loops, renders one deterministic still frame (the
+same pose as the posters), and makes location and level changes instant
 while keeping the switch, status, and accessible description fully available.
 
 ### Command palette

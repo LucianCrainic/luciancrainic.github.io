@@ -329,8 +329,17 @@ education:
       - High Performance Computing
     thesis:
       title: LLM Inference on CPUs with High-Bandwidth Memory
-      area: ''
-      repository: ''
+      area: High Performance Computing
+      repository: https://github.com/LucianCrainic/MSc-Thesis
+      summary: >
+        Benchmarks LLM inference workloads across GPU systems and CPUs with
+        High-Bandwidth Memory, measuring how CPU architecture and memory
+        bandwidth shape correctness, latency, and throughput.
+      keywords:
+        - LLM inference
+        - High-Bandwidth Memory
+        - Slurm
+        - Benchmarking
   - id: computer-science-bsc
     level: bachelor
     degree: B.Sc. in Computer Science
@@ -346,9 +355,17 @@ education:
     focus_topics:
       - Machine Learning
     thesis:
-      title: ''
+      title: Machine Learning for Human Movement Classification Based on Kinect Skeleton Data
       area: Machine Learning
       repository: https://github.com/LucianCrainic/BSc-Thesis
+      summary: >
+        Uses machine learning to classify human movements from the skeleton
+        joint data captured by a Kinect sensor.
+      keywords:
+        - Machine learning
+        - Kinect
+        - Skeleton data
+        - Classification
 
 skills:
   - id: programming-languages

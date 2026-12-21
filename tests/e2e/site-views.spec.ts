@@ -174,7 +174,7 @@ test.describe('work and research views', () => {
 });
 
 test.describe('research overview', () => {
-  test('collects research, education, projects, writing, and interests', async ({ page }) => {
+  test('collects current research, education, theses, and writing', async ({ page }) => {
     await expectSuccessfulDocument(page, '/research');
 
     const currentResearch = page.locator('#current-research');
@@ -182,9 +182,6 @@ test.describe('research overview', () => {
     await expect(currentResearch).toContainText(
       'Correctness · Latency · Throughput · Memory bandwidth'
     );
-    await expect(
-      currentResearch.getByRole('link', { name: 'Open MSc thesis repository' })
-    ).toHaveAttribute('href', 'https://github.com/LucianCrainic/MSc-Thesis');
     await expect(
       currentResearch.getByRole('list', { name: 'Current HPC and thesis tools' })
     ).toContainText('High-Bandwidth Memory');
@@ -211,26 +208,50 @@ test.describe('research overview', () => {
     );
     expect(thesisGaps.every((gap) => gap >= 19.5)).toBe(true);
 
+    // Selected research work: only the two theses, master first, then the projects link.
+    const selected = page.locator('#research-projects');
+    await expect(selected.locator('[data-project-card]')).toHaveCount(0);
+    await expect(selected.locator('[data-thesis]')).toHaveCount(2);
     expect(
-      await page
-        .locator('#research-projects [data-project-card]')
-        .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-id')))
-    ).toEqual([
-      'LucianCrainic/MSc-Thesis',
-      'LucianCrainic/BSc-Thesis',
-      'struggling-student/kathara-hw'
-    ]);
+      await selected
+        .locator('[data-thesis]')
+        .evaluateAll((items) => items.map((item) => item.getAttribute('data-thesis')))
+    ).toEqual(['computer-science-msc', 'computer-science-bsc']);
 
+    const msc = selected.getByRole('article', {
+      name: 'LLM Inference on CPUs with High-Bandwidth Memory'
+    });
+    await expect(msc).toContainText('In progress');
+    await expect(msc.getByRole('list', { name: 'MSc thesis keywords' })).toContainText(
+      'High-Bandwidth Memory'
+    );
+    await expect(msc.getByRole('link', { name: 'Open MSc thesis repository' })).toHaveAttribute(
+      'href',
+      'https://github.com/LucianCrainic/MSc-Thesis'
+    );
+
+    const bsc = selected.getByRole('article', {
+      name: 'Machine Learning for Human Movement Classification Based on Kinect Skeleton Data'
+    });
+    await expect(bsc).toContainText('Completed');
+    await expect(bsc.getByRole('link', { name: 'Open BSc thesis repository' })).toHaveAttribute(
+      'href',
+      'https://github.com/LucianCrainic/BSc-Thesis'
+    );
     await expect(
-      page.getByRole('heading', { name: 'Jarvis: Personal Moodle Exam Assistant' })
-    ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Tiny-ViT' })).toBeVisible();
+      selected.getByRole('link', { name: /View all research projects/ })
+    ).toHaveAttribute('href', '/research/projects');
+
+    // Side projects and personal interests now live elsewhere on the site.
+    await expect(
+      page.getByRole('heading', { name: 'Built to learn, kept because they work.' })
+    ).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Away from the terminal.' })).toHaveCount(0);
+    await expect(page.getByText('Urban photography')).toHaveCount(0);
+
     await expect(
       page.locator('#latest-notes [data-blog-card], #latest-notes article').first()
     ).toBeVisible();
-    await expect(page.getByText('Nature photography')).toBeVisible();
-    await expect(page.getByText('Urban photography')).toBeVisible();
-
     await expect(page.locator('[data-view-crosslink="work"] a.button')).toHaveAttribute(
       'href',
       '/'
@@ -250,7 +271,8 @@ test.describe('research overview', () => {
         })
       ).toBeVisible();
       await expect(staticPage.locator('#education .education-card')).toHaveCount(2);
-      await expect(staticPage.locator('svg.compute-topology')).toHaveAttribute('role', 'img');
+      await expect(staticPage.locator('#research-projects [data-thesis]')).toHaveCount(2);
+      await expect(staticPage.getByRole('img', { name: /machine room/ })).toBeVisible();
     } finally {
       await context.close();
     }

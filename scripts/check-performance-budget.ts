@@ -29,7 +29,12 @@ if (!fs.existsSync(DIST_DIRECTORY)) {
  * Chunks loaded on demand after the page is interactive. They are budgeted separately so the
  * initial JavaScript budget keeps guarding what every visitor downloads up front.
  */
-const DEFERRED_CHUNK_PREFIXES = ['workspace-scene-renderer.'] as const;
+const DEFERRED_CHUNK_PREFIXES = [
+  'workspace-scene-renderer.',
+  'cluster-scene-renderer.',
+  // three.js and src/lib/pixel-scene, named by manualChunks in astro.config.mjs.
+  'pixel-scene.'
+] as const;
 const isDeferredChunk = (file: string): boolean =>
   DEFERRED_CHUNK_PREFIXES.some((prefix) => path.basename(file).startsWith(prefix));
 
@@ -44,7 +49,7 @@ const budgets: Budget[] = [
     mode: 'total'
   },
   {
-    label: 'Deferred 3D workspace scene JavaScript',
+    label: 'Deferred 3D scene JavaScript',
     limitBytes: 600 * 1024,
     files: javascriptFiles.filter(isDeferredChunk),
     mode: 'total'

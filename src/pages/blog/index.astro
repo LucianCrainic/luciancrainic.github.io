@@ -1,5 +1,5 @@
 ---
-import { ArrowDown, BookOpenText, BriefcaseBusiness, Heart, Sparkles } from '@lucide/astro';
+import { BookOpenText, BriefcaseBusiness, Heart, Rss, Sparkles } from '@lucide/astro';
 import BlogCard from '@/components/blog/BlogCard.astro';
 import BlogFilters from '@/components/blog/BlogFilters.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
@@ -9,10 +9,14 @@ import { loadSiteConfig } from '@/lib/config';
 const config = loadSiteConfig();
 const posts = await getBlogPosts({ includeDrafts: false });
 const taxonomy = getBlogTaxonomy(posts, config.blog.categories);
+/* One grid for every article: the first featured post leads and spans two columns. */
 const featuredPost = posts.find((post) => post.featured);
-const remainingPosts = featuredPost
-  ? posts.filter((post) => post.slug !== featuredPost.slug)
+const orderedPosts = featuredPost
+  ? [featuredPost, ...posts.filter((post) => post.slug !== featuredPost.slug)]
   : posts;
+const topTags = taxonomy.tags.slice(0, 6);
+const categoryLabel = (id: string) =>
+  config.blog.categories.find((category) => category.id === id)?.label;
 const categoryIcons = {
   work: BriefcaseBusiness,
   personal: Heart,
@@ -60,65 +64,89 @@ const blogStructuredData = {
         </a>
       </div>
 
-      <div class="category-ledger" aria-label="Blog categories">
+      <nav class="category-tiles" aria-label="Browse by category">
         {
           config.blog.categories.map((category) => {
             const Icon = categoryIcons[category.id];
             const count = taxonomy.categories.find((item) => item.id === category.id)?.count ?? 0;
-            return (
-              <div>
-                <Icon aria-hidden="true" size={18} stroke-width={1.7} />
-                <span>
-                  <strong>{category.label}</strong>
-                  <small>{category.description}</small>
+            const content = (
+              <>
+                <span class="category-tile__head">
+                  <Icon aria-hidden="true" size={18} stroke-width={1.7} />
+                  <span class="category-tile__count mono">
+                    {String(count).padStart(2, '0')}
+                    <span class="sr-only">{count === 1 ? ' article' : ' articles'}</span>
+                  </span>
                 </span>
-                <span class="category-ledger__count mono">{count}</span>
-              </div>
+                <strong>{category.label}</strong>
+                <small>{category.description}</small>
+              </>
+            );
+            return count > 0 ? (
+              <a
+                class="category-tile"
+                href={`/blog?category=${category.id}`}
+                data-blog-filter-link={`category:${category.id}`}
+              >
+                {content}
+              </a>
+            ) : (
+              <span class="category-tile" data-empty="true">
+                {content}
+              </span>
             );
           })
         }
-      </div>
+      </nav>
     </div>
   </header>
 
-  <section class="blog-index section--compact" aria-label="Blog articles">
+  <section class="blog-index section--compact" aria-labelledby="blog-articles-title">
     <div class="shell">
       <BlogFilters posts={posts} taxonomy={taxonomy} categories={config.blog.categories} />
 
-      {
-        featuredPost && (
-          <div class="featured-wrap">
-            <div class="featured-label">
-              <span>Featured article</span>
-              <ArrowDown aria-hidden="true" size={15} />
-            </div>
-            <BlogCard
-              post={featuredPost}
-              featured
-              headingLevel={2}
-              categoryLabel={
-                config.blog.categories.find((category) => category.id === featuredPost.category)
-                  ?.label
-              }
-            />
-          </div>
-        )
-      }
+      <h2 class="blog-index__title" id="blog-articles-title">All articles</h2>
 
       {
-        remainingPosts.length > 0 && (
-          <div class="article-list">
-            <h2>Recent articles</h2>
-            <div class="blog-grid">
-              {remainingPosts.map((post) => (
-                <BlogCard
-                  post={post}
-                  categoryLabel={
-                    config.blog.categories.find((category) => category.id === post.category)?.label
-                  }
-                />
-              ))}
-            </div>
+        posts.length > 0 && (
+          <div class="blog-grid">
+            {orderedPosts.map((post) => (
+              <BlogCard
+                post={post}
+                featured={post.slug === featuredPost?.slug}
+                categoryLabel={categoryLabel(post.category)}
+              />
+            ))}
+
+            <aside class="next-tile" aria-labelledby="next-tile-title">
+              <p class="next-tile__prompt mono" aria-hidden="true">
+                $ tail -f notes.log<span class="next-tile__cursor">▍</span>
+              </p>
+              <h3 id="next-tile-title">More notes are on the way.</h3>
+              <p>
+                New articles land here as soon as they are published. Follow along by RSS, or browse
+                what is already here by topic.
+              </p>
+              {topTags.length > 0 && (
+                <ul class="next-tile__tags" aria-label="Popular tags">
+                  {topTags.map((tag) => (
+                    <li>
+                      <a
+                        class="tag"
+                        href={`/blog?tag=${encodeURIComponent(tag.id)}`}
+                        data-blog-filter-link={`tag:${tag.id}`}
+                      >
+                        #{tag.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <a class="text-link next-tile__rss" href="/rss.xml">
+                <Rss aria-hidden="true" size={15} />
+                Subscribe to the feed
+              </a>
+            </aside>
           </div>
         )
       }
@@ -175,94 +203,166 @@ const blogStructuredData = {
     color: var(--text);
   }
 
-  .category-ledger {
+  /* Category tiles double as filter shortcuts; the active one is marked with aria-current. */
+  .category-tiles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
     margin-top: clamp(2.5rem, 6vw, 4.5rem);
+  }
+
+  .category-tile {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 0.3rem;
+    padding: 1rem 1.1rem 1.1rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: var(--shadow-sm);
+    color: var(--text);
+    text-decoration: none;
+    transition:
+      border-color var(--duration),
+      box-shadow var(--duration),
+      transform var(--duration);
   }
 
-  .category-ledger > div {
-    display: grid;
-    min-height: 6.5rem;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 1rem;
-    border-right: 1px solid var(--border);
+  a.category-tile:hover,
+  a.category-tile:focus-visible {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
   }
 
-  .category-ledger > div:last-child {
-    border-right: 0;
+  a.category-tile[aria-current='true'] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
   }
 
-  .category-ledger svg {
-    color: var(--accent-text);
+  .category-tile[data-empty='true'] {
+    opacity: 0.62;
+    box-shadow: none;
   }
 
-  .category-ledger strong,
-  .category-ledger small {
-    display: block;
-  }
-
-  .category-ledger strong {
-    font-size: 0.82rem;
-  }
-
-  .category-ledger small {
-    margin-top: 0.2rem;
-    color: var(--text-faint);
-    font-size: 0.64rem;
-    line-height: 1.4;
-  }
-
-  .category-ledger__count {
-    color: var(--text-faint);
-    font-size: 0.68rem;
-  }
-
-  .featured-wrap {
-    display: grid;
-    grid-template-columns: minmax(8rem, 0.28fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 1rem;
-    margin-top: 2rem;
-  }
-
-  .featured-label {
+  .category-tile__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--border-strong);
+    margin-bottom: 0.55rem;
+    color: var(--accent-text);
+  }
+
+  .category-tile__count {
     color: var(--text-faint);
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    text-transform: uppercase;
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
-  .featured-wrap :global(.blog-card) {
-    min-height: 24rem;
+  a.category-tile[aria-current='true'] .category-tile__count {
+    color: var(--accent-text);
   }
 
-  .article-list {
-    margin-top: 3rem;
+  .category-tile strong {
+    font-size: 0.92rem;
   }
 
-  .article-list > h2 {
-    margin: 0 0 1rem;
+  .category-tile small {
+    color: var(--text-faint);
+    font-size: 0.7rem;
+    line-height: 1.45;
+  }
+
+  .blog-index__title {
+    margin: 2rem 0 1rem;
     font-size: 1rem;
     letter-spacing: -0.02em;
   }
 
+  /* A multi-row, multi-column grid; container queries let cards adapt to its width. */
   .blog-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
+    grid-auto-flow: dense;
     gap: 1rem;
+    container: blog-grid / inline-size;
+  }
+
+  @container blog-grid (min-width: 46rem) {
+    .blog-grid > :global(.blog-card--featured) {
+      grid-column: span 2;
+    }
+  }
+
+  .next-tile {
+    display: flex;
+    min-width: 0;
+    min-height: 22rem;
+    flex-direction: column;
+    padding: 1.25rem;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    background:
+      radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0) 0 0 / 1rem 1rem,
+      var(--page-soft);
+  }
+
+  .next-tile__prompt {
+    margin: 0;
+    color: var(--text-faint);
+    font-size: 0.68rem;
+  }
+
+  .next-tile__cursor {
+    margin-left: 0.2rem;
+    color: var(--accent);
+    animation: next-tile-blink 1.1s steps(2, jump-none) infinite;
+  }
+
+  .next-tile h3 {
+    margin: 1.1rem 0 0.5rem;
+    font-size: 1.2rem;
+    letter-spacing: -0.03em;
+  }
+
+  .next-tile > p:not(.next-tile__prompt) {
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 0.86rem;
+    line-height: 1.6;
+  }
+
+  .next-tile__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0;
+    margin: 1.1rem 0 0;
+    list-style: none;
+  }
+
+  .next-tile__tags a {
+    text-decoration: none;
+  }
+
+  .next-tile__tags a[aria-current='true'] {
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .next-tile__rss {
+    align-self: start;
+    margin-top: auto;
+    padding-top: 1.2rem;
+  }
+
+  @keyframes next-tile-blink {
+    to {
+      opacity: 0;
+    }
   }
 
   .blog-empty,
@@ -271,26 +371,22 @@ const blogStructuredData = {
   }
 
   @media (max-width: 46rem) {
-    .category-ledger {
+    .category-tiles {
       grid-template-columns: 1fr;
+      gap: 0.5rem;
     }
 
-    .category-ledger > div {
-      min-height: 5rem;
-      border-right: 0;
-      border-bottom: 1px solid var(--border);
+    .category-tile {
+      grid-template-columns: auto 1fr;
+      column-gap: 0.75rem;
     }
 
-    .category-ledger > div:last-child {
-      border-bottom: 0;
-    }
-
-    .featured-wrap {
-      grid-template-columns: 1fr;
-    }
-
-    .blog-grid {
-      grid-template-columns: 1fr;
+    .category-tile__head {
+      grid-row: span 2;
+      flex-direction: column;
+      align-items: start;
+      gap: 0.3rem;
+      margin: 0;
     }
   }
 
@@ -298,6 +394,16 @@ const blogStructuredData = {
     .blog-hero__title {
       align-items: start;
       flex-direction: column;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .category-tile {
+      transition: none;
+    }
+
+    .next-tile__cursor {
+      animation: none;
     }
   }
 </style>

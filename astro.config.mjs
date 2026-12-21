@@ -100,6 +100,22 @@ export default defineConfig({
     }
   },
   vite: {
-    plugins: [tailwindcss()]
+    plugins: [tailwindcss()],
+    build: {
+      rollupOptions: {
+        output: {
+          /*
+           * Both 3D scenes lazily import three.js and the shared pixel-scene kit. One stable
+           * chunk name lets the performance budget tell that deferred code from initial scripts.
+           */
+          manualChunks(id) {
+            if (id.includes('/node_modules/three/') || id.includes('/src/lib/pixel-scene/')) {
+              return 'pixel-scene';
+            }
+            return undefined;
+          }
+        }
+      }
+    }
   }
 });

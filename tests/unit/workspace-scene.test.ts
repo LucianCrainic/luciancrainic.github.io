@@ -1,3 +1,4 @@
+import { createSeededRandom } from '@/lib/pixel-scene/random';
 import {
   DESK_TRAVEL,
   HERO_DESK_SPOT,
@@ -25,7 +26,6 @@ import {
   WORKSPACE_LOCATIONS,
   WORKSPACE_LOCATION_COPY,
   WORKSPACE_STILL_TIME,
-  createSeededRandom,
   getPixelResolution,
   getScreenFrame,
   getTransitionFrame,

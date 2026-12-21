@@ -2,13 +2,16 @@
  * Tiny 2D canvas drawings used as nearest-filtered textures in the workspace scene.
  * They are deliberately low resolution so they read as pixel art once upscaled.
  */
+import { createSeededRandom } from '../pixel-scene/random';
 import {
   SCREEN_CODE_LINE_COUNT,
   SCREEN_TEST_COUNT,
-  createSeededRandom,
   type ScreenFrame,
   type WorkspaceTheme
 } from './timeline';
+import { drawPixelText } from '../pixel-scene/pixel-font';
+
+export { drawPixelText };
 
 type Context = CanvasRenderingContext2D;
 
@@ -402,53 +405,6 @@ export function drawPoster(ctx: Context, width: number, height: number): void {
 /* -------------------------------------------------------------------------------------------- */
 /* Hardware lab instruments                                                                      */
 /* -------------------------------------------------------------------------------------------- */
-
-/** 3×5 pixel glyphs, one row per string, for instrument readouts. */
-const GLYPHS: Record<string, readonly string[]> = {
-  '0': ['111', '101', '101', '101', '111'],
-  '1': ['010', '110', '010', '010', '111'],
-  '2': ['111', '001', '111', '100', '111'],
-  '3': ['111', '001', '111', '001', '111'],
-  '4': ['101', '101', '111', '001', '001'],
-  '5': ['111', '100', '111', '001', '111'],
-  '6': ['111', '100', '111', '101', '111'],
-  '7': ['111', '001', '001', '010', '010'],
-  '8': ['111', '101', '111', '101', '111'],
-  '9': ['111', '101', '111', '001', '111'],
-  '.': ['000', '000', '000', '000', '010'],
-  '-': ['000', '000', '111', '000', '000'],
-  ' ': ['000', '000', '000', '000', '000'],
-  A: ['010', '101', '111', '101', '101'],
-  B: ['110', '101', '110', '101', '110'],
-  D: ['110', '101', '101', '101', '110'],
-  E: ['111', '100', '110', '100', '111'],
-  F: ['111', '100', '110', '100', '100'],
-  G: ['111', '100', '101', '101', '111'],
-  H: ['101', '101', '111', '101', '101'],
-  M: ['101', '111', '111', '101', '101'],
-  N: ['110', '101', '101', '101', '101'],
-  O: ['111', '101', '101', '101', '111'],
-  P: ['110', '101', '110', '100', '100'],
-  R: ['110', '101', '110', '101', '101'],
-  S: ['111', '100', '111', '001', '111'],
-  T: ['111', '010', '010', '010', '010'],
-  V: ['101', '101', '101', '101', '010'],
-  Y: ['101', '101', '010', '010', '010'],
-  Z: ['111', '001', '010', '100', '111']
-};
-
-/** Draws text in the 3×5 pixel font, four pixels per character. */
-export function drawPixelText(ctx: Context, text: string, x: number, y: number, color: string) {
-  ctx.fillStyle = color;
-  [...text.toUpperCase()].forEach((character, index) => {
-    const glyph = GLYPHS[character] ?? GLYPHS[' '];
-    glyph?.forEach((row, rowIndex) => {
-      [...row].forEach((bit, column) => {
-        if (bit === '1') ctx.fillRect(x + index * 4 + column, y + rowIndex, 1, 1);
-      });
-    });
-  });
-}
 
 export const POWER_SUPPLY_TEXTURE = { width: 24, height: 14 } as const;
 

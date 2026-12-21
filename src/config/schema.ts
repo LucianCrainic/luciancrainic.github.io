@@ -232,7 +232,10 @@ const thesisSchema = z
   .object({
     title: optionalPublicValue.default(''),
     area: optionalPublicValue.default(''),
-    repository: emptyOrUrl
+    repository: emptyOrUrl,
+    /** One or two sentences for the Research home's thesis dossier. */
+    summary: optionalPublicValue.default(''),
+    keywords: z.array(nonEmptyString).max(6).default([])
   })
   .strict()
   .superRefine((thesis, context) => {

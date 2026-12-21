@@ -197,8 +197,8 @@ test.describe('homepage workspace scene', () => {
     await waitForRenderer(page);
 
     const geometry = await page.evaluate(() => {
-      const frame = document.querySelector('.workspace-frame')!.getBoundingClientRect();
-      const toolbar = document.querySelector('.workspace-toolbar')!;
+      const frame = document.querySelector('.scene-frame')!.getBoundingClientRect();
+      const toolbar = document.querySelector('.scene-toolbar')!;
       return {
         frameRight: frame.right,
         viewport: document.documentElement.clientWidth,
