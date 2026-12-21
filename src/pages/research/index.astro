@@ -1,10 +1,10 @@
 ---
 import { ArrowDown, ArrowRight, Cpu } from '@lucide/astro';
-import BlogCard from '@/components/blog/BlogCard.astro';
 import SectionHeading from '@/components/common/SectionHeading.astro';
 import ViewCrosslink from '@/components/common/ViewCrosslink.astro';
 import EducationTimeline from '@/components/profile/EducationTimeline.astro';
 import ClusterScene from '@/components/research/ClusterScene.astro';
+import NoteCache from '@/components/research/NoteCache.astro';
 import ThesisDossier from '@/components/research/ThesisDossier.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { getBlogPosts } from '@/lib/blog';
@@ -30,7 +30,9 @@ const theses = [...config.education]
     visual: entry.level === 'master' ? ('memory' as const) : ('skeleton' as const)
   }));
 const posts = await getBlogPosts({ includeDrafts: false });
-const latestPosts = posts.slice(0, 3);
+const categoryLabels = Object.fromEntries(
+  config.blog.categories.map((category) => [category.id, category.label])
+);
 const workView = getSiteView(config.views, 'work');
 const headlineLines = config.profile.research_headline.split(/(?<=\.)\s+/);
 const researchStructuredData = {
@@ -213,29 +215,8 @@ const researchStructuredData = {
         eyebrow="Latest Notes"
         title="Evidence, experiments, and engineering notes."
         description="Writing on test automation, systems, High Performance Computing, and the assumptions behind technical results."
-        linkHref="/blog"
-        linkLabel="Browse all notes"
       />
-      <div class="research-blog-grid">
-        {
-          latestPosts.length > 0 ? (
-            latestPosts.map((post) => (
-              <BlogCard
-                post={post}
-                featured={post.featured}
-                categoryLabel={
-                  config.blog.categories.find((category) => category.id === post.category)?.label
-                }
-              />
-            ))
-          ) : (
-            <div class="empty-state">
-              <h3>Writing is coming soon.</h3>
-              <p>Posts written as repository README files will appear here automatically.</p>
-            </div>
-          )
-        }
-      </div>
+      <NoteCache posts={posts} categoryLabels={categoryLabels} />
     </div>
   </section>
 
@@ -443,13 +424,6 @@ const researchStructuredData = {
 
   .latest-notes {
     border-top: 1px solid var(--border);
-  }
-
-  .research-blog-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-    gap: 1rem;
-    container: blog-grid / inline-size;
   }
 
   @media (max-width: 68rem) {

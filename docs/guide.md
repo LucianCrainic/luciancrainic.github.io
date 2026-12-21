@@ -811,8 +811,16 @@ tiles. Articles share one multi-row, multi-column grid (`.blog-grid`, a `blog-gr
 container): the first `featured: true` post leads and, once the grid is at least 46rem wide,
 spans two columns with its artwork beside the text. The grid ends with a "More notes are on
 the way" tile that links the RSS feed and the six most used tags, which filter the same way.
-The Research home's "Latest notes" grid is also a `blog-grid` container, so a featured note
-gets the wide layout there too.
+The Research home's "Latest notes" section (`src/components/research/NoteCache.astro`) shows
+the three newest published notes as a CPU cache hierarchy:
+
+- The newest note is the large L1 line, with its cover or the default artwork.
+- The next two are compact L2 and L3 lines.
+- A dashed "main memory" tile links `/blog`.
+
+A tier with no note yet renders as a dashed, decorative "invalid" line, so the layout keeps its
+shape while there are fewer than three posts. Hovering a note lights its cache-line cells in
+order, except under reduced motion.
 
 Tags are lowercase URL-safe values such as `test-automation`, `hpc`, or `llm-inference`.
 Use one to twelve unique tags. Tags do not need a separate registry.

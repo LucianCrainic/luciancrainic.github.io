@@ -1,0 +1,447 @@
+---
+import { ArrowRight, Clock3 } from '@lucide/astro';
+import BlogDefaultArtwork from '@/components/illustrations/BlogDefaultArtwork.astro';
+import Media from '@/components/media/Media.astro';
+import { getBlogCategoryLabel, getBlogCoverSource } from '@/lib/blog';
+import { formatDate } from '@/lib/utils/date';
+import type { BlogPostSummary } from '@/types/blog';
+
+interface Props {
+  /** Published notes, newest first; only the first three are shown. */
+  posts: readonly BlogPostSummary[];
+  /** Configured category labels, by category id. */
+  categoryLabels?: Readonly<Record<string, string>>;
+  /** Where the main-memory tile points: the full archive. */
+  archiveHref?: string;
+}
+
+const { posts, categoryLabels = {}, archiveHref = '/blog' } = Astro.props;
+
+/*
+ * The newest notes, shown as a CPU cache hierarchy: the latest note sits in L1, the next two
+ * in L2 and L3, and the full archive is "main memory", one cache miss away. A tier without a
+ * note renders as an invalid (empty) cache line, so the layout keeps its shape with one post.
+ */
+const TIERS = [
+  { id: 'l1', label: 'L1', state: 'newest' },
+  { id: 'l2', label: 'L2', state: 'hit' },
+  { id: 'l3', label: 'L3', state: 'hit' }
+] as const;
+const CELLS = 8;
+
+const slots = TIERS.map((tier, index) => ({ ...tier, post: posts[index] }));
+const filled = slots.filter((slot) => slot.post);
+const empty = slots.filter((slot) => !slot.post);
+
+/** A stable, decorative "tag" for a cache line, derived from the note's slug. */
+const lineTag = (slug: string) => {
+  let hash = 0x811c9dc5;
+  for (const character of slug) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 0x01000193) >>> 0;
+  }
+  return `0x${(hash & 0xffff).toString(16).padStart(4, '0')}`;
+};
+---
+
+<div class="note-cache" data-note-cache>
+  {
+    filled.length > 0 ? (
+      <ol class="note-cache__lines" aria-label="Latest notes, newest first">
+        {filled.map(({ id, label, state, post }) => {
+          const note = post!;
+          const headingId = `note-cache-${note.slug}`;
+          const coverSrc = id === 'l1' ? getBlogCoverSource(note.cover) : undefined;
+          return (
+            <li class="cache-line cache-line--note" data-tier={id} data-note={note.slug}>
+              <article aria-labelledby={headingId}>
+                <header class="cache-line__head" aria-hidden="true">
+                  <span class="cache-line__tier">{label}</span>
+                  <span class="cache-line__state">{state}</span>
+                  <span class="cache-line__cells">
+                    {Array.from({ length: CELLS }, (_, cell) => (
+                      <span style={`--cell: ${cell}`} />
+                    ))}
+                  </span>
+                  <span class="cache-line__tag">{lineTag(note.slug)}</span>
+                </header>
+
+                {id === 'l1' && (
+                  <div class="cache-line__art" aria-hidden={coverSrc ? undefined : 'true'}>
+                    {coverSrc ? (
+                      <Media
+                        src={coverSrc}
+                        alt={note.coverAlt}
+                        width={1280}
+                        height={720}
+                        aspectRatio="16 / 9"
+                        fallbackSrc="/images/artwork/blog-default.svg"
+                        objectFit="cover"
+                        maxHeight="15rem"
+                      />
+                    ) : (
+                      <BlogDefaultArtwork category={note.category} />
+                    )}
+                  </div>
+                )}
+
+                <p class="cache-line__meta">
+                  <span class="badge badge--accent">
+                    {categoryLabels[note.category] ?? getBlogCategoryLabel(note.category)}
+                  </span>
+                  <time datetime={note.published.toISOString()}>{formatDate(note.published)}</time>
+                  <span>
+                    <Clock3 aria-hidden="true" size={13} />
+                    {note.readingTime.text}
+                  </span>
+                </p>
+                <h3 id={headingId} class="cache-line__title">
+                  <a href={note.url}>{note.title}</a>
+                </h3>
+                <p class="cache-line__description">{note.description}</p>
+                {id === 'l1' && note.tags.length > 0 && (
+                  <p class="cache-line__tags mono" aria-label="Tags">
+                    {note.tags.slice(0, 3).map((tag) => (
+                      <span>#{tag}</span>
+                    ))}
+                  </p>
+                )}
+              </article>
+            </li>
+          );
+        })}
+      </ol>
+    ) : (
+      <p class="sr-only">No notes are published yet.</p>
+    )
+  }
+
+  {
+    empty.map(({ id, label }) => (
+      <div class="cache-line cache-line--empty" data-tier={id} aria-hidden="true">
+        <div class="cache-line__head">
+          <span class="cache-line__tier">{label}</span>
+          <span class="cache-line__state">invalid</span>
+          <span class="cache-line__cells">
+            {Array.from({ length: CELLS }, () => (
+              <span />
+            ))}
+          </span>
+        </div>
+        <p class="cache-line__empty mono">
+          {id === 'l1' ? 'Writing is coming soon.' : 'The next note lands here.'}
+        </p>
+      </div>
+    ))
+  }
+
+  <a class="note-cache__memory" href={archiveHref} data-tier="dram">
+    <span class="cache-line__head" aria-hidden="true">
+      <span class="cache-line__tier">DRAM</span>
+      <span class="cache-line__state">main memory</span>
+    </span>
+    <span class="note-cache__memory-copy">
+      <strong>Browse all notes</strong>
+      <small>
+        {
+          posts.length > 3
+            ? `${posts.length - 3} older notes are one cache miss away.`
+            : 'Older notes are one cache miss away.'
+        }
+      </small>
+    </span>
+    <ArrowRight aria-hidden="true" size={18} />
+  </a>
+</div>
+
+<style is:global>
+  /*
+   * Global on purpose: these class names exist only in this component, and unscoped selectors
+   * keep the stylesheet small (Astro would add a scoping attribute to every compound selector).
+   */
+  .note-cache {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  /* Notes and empty lines share one grid: L1 fills the left column, the rest stack right. */
+  .note-cache__lines {
+    display: contents;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .cache-line,
+  .note-cache__memory {
+    position: relative;
+    min-width: 0;
+    padding: 1.1rem 1.2rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+
+  .cache-line[data-tier='l1'] {
+    grid-row: span 3;
+  }
+
+  .cache-line article,
+  .cache-line--empty {
+    display: grid;
+    gap: 0.7rem;
+    align-content: start;
+  }
+
+  .cache-line--note {
+    box-shadow: var(--shadow-sm);
+    transition:
+      border-color var(--duration),
+      transform var(--duration);
+  }
+
+  .cache-line--note:is(:hover, :focus-within) {
+    border-color: var(--border-strong);
+    transform: translateY(-2px);
+  }
+
+  /* The whole line is the link target; the heading's link carries the accessible name. */
+  .cache-line__title a::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    content: '';
+  }
+
+  .cache-line__title a:focus-visible {
+    outline: 0;
+  }
+
+  .cache-line__title a:focus-visible::after,
+  .note-cache__memory:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Cache-line header: tier, state, the line's bytes, and its tag. */
+  .cache-line__head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--text-faint);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .cache-line__tier {
+    padding: 0.15rem 0.4rem;
+    border: 1px solid var(--accent);
+    border-radius: 0.35rem;
+    color: var(--accent-text);
+    font-weight: 700;
+  }
+
+  .cache-line__cells {
+    display: flex;
+    flex: 1;
+    gap: 3px;
+    max-width: 9rem;
+  }
+
+  .cache-line__cells span {
+    flex: 1;
+    height: 0.45rem;
+    border-radius: 1px;
+    background: var(--accent);
+    opacity: var(--fill, 0.55);
+  }
+
+  .note-cache [data-tier='l2'] {
+    --fill: 0.4;
+  }
+
+  .note-cache [data-tier='l3'] {
+    --fill: 0.28;
+  }
+
+  .cache-line__tag {
+    margin-left: auto;
+    text-transform: none;
+  }
+
+  /* Hovering a note reads its line: the bytes light up in order. */
+  .cache-line--note:is(:hover, :focus-within) .cache-line__cells span {
+    animation: cache-read 0.9s calc(var(--cell) * 45ms) ease-out both;
+  }
+
+  @keyframes cache-read {
+    40% {
+      opacity: 1;
+    }
+  }
+
+  /* The default artwork draws its own frame, so the wrapper only clips and sizes it. */
+  .cache-line__art {
+    overflow: hidden;
+    border-radius: var(--radius-md);
+  }
+
+  .cache-line__art > *,
+  .cache-line__art svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .cache-line__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.7rem;
+    margin: 0.15rem 0 0;
+    color: var(--text-faint);
+    font-size: 0.72rem;
+  }
+
+  .cache-line__meta svg {
+    display: inline;
+    margin-right: 0.3rem;
+    vertical-align: -0.15em;
+  }
+
+  .cache-line__title {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+
+  .cache-line__title a {
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .cache-line__description {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    color: var(--text-soft);
+    font-size: 0.82rem;
+    line-height: 1.55;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines, 2);
+  }
+
+  [data-tier='l1'] .cache-line__title {
+    font-size: clamp(1.3rem, 2.6vw, 1.7rem);
+    line-height: 1.15;
+  }
+
+  [data-tier='l1'] .cache-line__description {
+    --lines: 4;
+  }
+
+  .cache-line__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+    margin: 0;
+    color: var(--text-faint);
+    font-size: 0.68rem;
+  }
+
+  /* An invalid line: no note in this tier yet. */
+  .cache-line--empty,
+  .note-cache__memory {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  .cache-line--empty .cache-line__tier {
+    border-color: var(--border-strong);
+    color: var(--text-faint);
+  }
+
+  .cache-line--empty .cache-line__cells span {
+    border: 1px solid var(--border-strong);
+    background: none;
+    opacity: 1;
+  }
+
+  .cache-line__empty {
+    margin: 0;
+    color: var(--text-faint);
+    font-size: 0.72rem;
+  }
+
+  .note-cache__memory {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.8rem 1rem;
+    border-color: var(--border-strong);
+    background: var(--page-soft);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .note-cache__memory .cache-line__head {
+    grid-column: 1 / -1;
+  }
+
+  .note-cache__memory-copy {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .note-cache__memory-copy small {
+    color: var(--text-soft);
+    font-size: 0.75rem;
+  }
+
+  .note-cache__memory > svg {
+    color: var(--accent-text);
+    transition: transform var(--duration);
+  }
+
+  .note-cache__memory:hover {
+    border-color: var(--accent);
+  }
+
+  .note-cache__memory:hover > svg {
+    transform: translateX(3px);
+  }
+
+  @media (max-width: 52rem) {
+    .note-cache {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cache-line[data-tier='l1'] {
+      grid-row: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cache-line--note,
+    .note-cache__memory > svg {
+      transition: none;
+    }
+
+    .cache-line--note:is(:hover, :focus-within),
+    .note-cache__memory:hover > svg {
+      transform: none;
+    }
+
+    .cache-line--note .cache-line__cells span {
+      animation: none !important;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .cache-line--note .cache-line__cells span {
+      background: CanvasText;
+    }
+  }
+</style>

@@ -268,9 +268,23 @@ test.describe('research overview', () => {
     await expect(page.getByRole('heading', { name: 'Away from the terminal.' })).toHaveCount(0);
     await expect(page.getByText('Urban photography')).toHaveCount(0);
 
-    await expect(
-      page.locator('#latest-notes [data-blog-card], #latest-notes article').first()
-    ).toBeVisible();
+    // Latest notes: the newest note sits in L1; empty tiers stay as invalid cache lines, and
+    // main memory links the full archive.
+    const notes = page.locator('#latest-notes');
+    const cached = notes.getByRole('list', { name: 'Latest notes, newest first' });
+    const cachedCount = await cached.getByRole('listitem').count();
+    expect(cachedCount).toBeGreaterThan(0);
+    expect(cachedCount).toBeLessThanOrEqual(3);
+    await expect(cached.locator('[data-tier="l1"] h3 a')).toHaveAttribute('href', /^\/blog\//);
+    await expect(notes.locator('.cache-line--empty')).toHaveCount(3 - cachedCount);
+    await expect(notes.locator('.cache-line--empty').first()).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
+    await expect(notes.getByRole('link', { name: /Browse all notes/ })).toHaveAttribute(
+      'href',
+      '/blog'
+    );
     await expect(page.locator('[data-view-crosslink="work"] a.button')).toHaveAttribute(
       'href',
       '/'
