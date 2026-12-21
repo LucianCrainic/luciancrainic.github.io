@@ -15,9 +15,8 @@ import { getSiteView } from '@/lib/views';
 const config = loadSiteConfig();
 const researchRepositories = getViewRepositories(config, 'research');
 const currentEducation = config.education.find((item) => item.current);
-const academicTools = config.skills
-  .filter((group) => group.context === 'academic')
-  .flatMap((group) => group.items);
+/* The job card loads only the current thesis's core tools, as one Lmod `module load` line. */
+const thesisTools = currentEducation?.thesis.tools ?? [];
 /* Theses lead the selected work: master first, each matched to its synchronized repository. */
 const theses = [...config.education]
   .sort((a, b) => (a.level === b.level ? 0 : a.level === 'master' ? -1 : 1))
@@ -143,12 +142,15 @@ const researchStructuredData = {
             </div>
           </dl>
           {
-            academicTools.length > 0 && (
-              <ul class="job-card__tools" aria-label="Current HPC and thesis tools">
-                {academicTools.map((tool) => (
-                  <li>{tool}</li>
-                ))}
-              </ul>
+            thesisTools.length > 0 && (
+              <div class="job-card__modules">
+                <span aria-hidden="true">module load</span>
+                <ul aria-label="Thesis tools">
+                  {thesisTools.map((tool) => (
+                    <li>{tool}</li>
+                  ))}
+                </ul>
+              </div>
             )
           }
         </div>
@@ -355,23 +357,29 @@ const researchStructuredData = {
     color: var(--text-soft);
   }
 
-  .job-card__tools {
+  .job-card__modules {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
-    padding: 0.9rem 0 0;
+    gap: 0.25rem 0.6rem;
+    padding: 0.85rem 0 0;
     margin: 0.9rem 0 0;
     border-top: 1px dashed var(--border);
+    font-size: 0.72rem;
+  }
+
+  .job-card__modules > span {
+    color: var(--text-faint);
+  }
+
+  .job-card__modules ul {
+    display: contents;
     list-style: none;
   }
 
-  .job-card__tools li {
-    padding: 0.25rem 0.45rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text-soft);
-    font-size: 0.58rem;
+  /* Module names are lowercase on a cluster; the text stays as configured. */
+  .job-card__modules li {
+    color: var(--term-cyan);
+    text-transform: lowercase;
   }
 
   .education-section {

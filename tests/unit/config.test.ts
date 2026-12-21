@@ -278,6 +278,24 @@ describe('site configuration', () => {
     );
   });
 
+  it('requires in-progress courses to be among the listed courses', () => {
+    const config = structuredClone(loadSiteConfig());
+    config.education[0]!.courses_in_progress = ['Quantum Computing'];
+
+    expect(() => parseSiteConfig(config, 'test.yml')).toThrow(
+      'education.0.courses_in_progress.0: In-progress course "Quantum Computing" is not listed in courses'
+    );
+  });
+
+  it('keeps each degree to a curated course selection', () => {
+    const { education } = loadSiteConfig();
+    for (const entry of education) {
+      const total = entry.courses.reduce((sum, track) => sum + track.courses.length, 0);
+      expect(total).toBeGreaterThan(0);
+      expect(total).toBeLessThanOrEqual(10);
+    }
+  });
+
   it('reports the complete path for invalid configuration values', () => {
     const config = structuredClone(loadSiteConfig());
     config.media.profile.alt = '';

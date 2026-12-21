@@ -340,6 +340,29 @@ education:
         - High-Bandwidth Memory
         - Slurm
         - Benchmarking
+      tools:
+        - Slurm
+        - vLLM
+        - llama.cpp
+        - PyTorch
+    courses:
+      - track: Systems and HPC
+        courses:
+          - High Performance Computing
+          - Advanced Architectures
+          - Distributed Systems
+          - Cloud Computing
+      - track: Networks
+        courses:
+          - Programmable Networks
+          - Network Infrastructures
+          - Autonomous Networking
+      - track: Vision
+        courses:
+          - Computer Vision
+          - Biometric Systems
+    courses_in_progress:
+      - Advanced Architectures
   - id: computer-science-bsc
     level: bachelor
     degree: B.Sc. in Computer Science
@@ -366,6 +389,20 @@ education:
         - Kinect
         - Skeleton data
         - Classification
+    courses:
+      - track: Systems
+        courses:
+          - Computer Architecture
+          - Operating Systems
+          - Computer Networks
+      - track: Foundations
+        courses:
+          - Algorithm Design
+          - Automata, Computability and Complexity
+      - track: AI and interaction
+        courses:
+          - 'AI Lab: Computer Vision and NLP'
+          - Human-Computer Interaction
 
 skills:
   - id: programming-languages

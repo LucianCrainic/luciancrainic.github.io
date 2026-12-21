@@ -464,8 +464,9 @@ add a mark, copy its path and hex from the Simple Icons package and add its alia
 **Assign profile content.** Each `highlights` entry needs `view: work` or `view: research`;
 the pages currently render only `work` highlights (on the Work home and About), while
 `research` highlights stay in the configuration for the CV and future use. Skill groups with
-`context: cv` appear on About, and `context: academic` groups appear in the Research home's
-`#SBATCH` job card. Education and the research copy (`profile.research_headline`,
+`context: cv` appear on About; `context: academic` groups stay in the configuration but are
+not currently rendered (the Research home's `#SBATCH` job card loads the current thesis's
+`tools` instead). Education (with its selected courses) and the research copy (`profile.research_headline`,
 `profile.research_intro`) appear on the Research home; `profile.research_summary`
 introduces About's research bridge. Languages and interests appear on About only.
 `profile.homepage_headline` and `profile.homepage_intro` stay professional.
@@ -493,6 +494,29 @@ education:
 
 The section ends with a link to `/research/projects`, which lists every research
 repository.
+
+**Courses.** The Research home's education section pairs each degree with a curated course
+selection, printed like Lmod's `module avail` output: one `/msc/<track>` path per track,
+with `(L)` ("loaded") marking a course in progress. List only the courses worth
+highlighting, not the transcript: grades stay out of the site. Each track holds up to six
+courses, a degree up to four tracks, and every `courses_in_progress` entry must name a listed
+course:
+
+```yaml
+education:
+  - id: computer-science-msc
+    courses:
+      - track: Systems and HPC
+        courses:
+          - High Performance Computing
+          - Advanced Architectures
+    courses_in_progress:
+      - Advanced Architectures
+```
+
+Each degree's thesis line links to its dossier (`#thesis-<education id>`). The current
+research job card ends with one `module load` line built from the current degree's
+`thesis.tools` (up to five, shown in lowercase like Lmod module names).
 
 ### About page
 

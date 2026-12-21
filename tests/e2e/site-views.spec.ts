@@ -182,9 +182,14 @@ test.describe('research overview', () => {
     await expect(currentResearch).toContainText(
       'Correctness · Latency · Throughput · Memory bandwidth'
     );
-    await expect(
-      currentResearch.getByRole('list', { name: 'Current HPC and thesis tools' })
-    ).toContainText('High-Bandwidth Memory');
+    // Minimal tooling: a single `module load` line instead of a chip cloud.
+    const thesisTools = currentResearch.getByRole('list', { name: 'Thesis tools' });
+    await expect(thesisTools.getByRole('listitem')).toHaveText([
+      'Slurm',
+      'vLLM',
+      'llama.cpp',
+      'PyTorch'
+    ]);
 
     const education = page.locator('#education');
     await expect(
@@ -198,15 +203,29 @@ test.describe('research overview', () => {
     await expect(education.locator('time[datetime="2020-10"]')).toHaveText('October 2020');
     await expect(education.locator('time[datetime="2024-03"]')).toHaveText('March 2024');
 
-    const thesisGaps = await education.locator('.education-card').evaluateAll((cards) =>
-      cards.map((card) => {
-        const focus = card.querySelector<HTMLElement>('.education-focus');
-        const thesis = card.querySelector<HTMLElement>('.thesis-detail');
-        if (!focus || !thesis) return 0;
-        return thesis.getBoundingClientRect().top - focus.getBoundingClientRect().bottom;
-      })
+    // Each degree lists a curated course selection, grouped by track, as `module avail`.
+    const mscDegree = education.locator('[data-degree="computer-science-msc"]');
+    await expect(mscDegree.getByRole('heading', { name: 'Selected M.Sc. courses' })).toBeAttached();
+    await expect(
+      mscDegree.getByRole('region', { name: 'Systems and HPC courses' }).getByRole('listitem')
+    ).toContainText(['High Performance Computing', 'Advanced Architectures']);
+    await expect(mscDegree.locator('li[data-in-progress]')).toHaveText(/Advanced Architectures/);
+    await expect(mscDegree.locator('li[data-in-progress] .sr-only')).toHaveText(', in progress');
+    const bscDegree = education.locator('[data-degree="computer-science-bsc"]');
+    await expect(
+      bscDegree.getByRole('listitem').filter({ hasText: 'Operating Systems' })
+    ).toHaveCount(1);
+    await expect(bscDegree.locator('li[data-in-progress]')).toHaveCount(0);
+    // The full transcript is not published: grades and routine courses stay out.
+    await expect(education).not.toContainText('/30');
+    await expect(education).not.toContainText('Differential Calculus');
+
+    // Thesis lines jump to the matching dossier further down the page.
+    await expect(mscDegree.getByRole('link', { name: /LLM Inference on CPUs/ })).toHaveAttribute(
+      'href',
+      '#thesis-computer-science-msc'
     );
-    expect(thesisGaps.every((gap) => gap >= 19.5)).toBe(true);
+    await expect(page.locator('#thesis-computer-science-msc')).toHaveCount(1);
 
     // Selected research work: only the two theses, master first, then the projects link.
     const selected = page.locator('#research-projects');
@@ -270,7 +289,8 @@ test.describe('research overview', () => {
           name: 'Studying systems. Measuring inference.'
         })
       ).toBeVisible();
-      await expect(staticPage.locator('#education .education-card')).toHaveCount(2);
+      await expect(staticPage.locator('#education [data-degree]')).toHaveCount(2);
+      await expect(staticPage.locator('#education .module-avail')).toHaveCount(2);
       await expect(staticPage.locator('#research-projects [data-thesis]')).toHaveCount(2);
       await expect(staticPage.getByRole('img', { name: /machine room/ })).toBeVisible();
     } finally {
